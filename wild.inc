@@ -171,7 +171,34 @@ pn9: ldy NL
  clc
  rts
 ; ---- pastas. psplit: S_FNAME = PASTA\NOME -> pasta em (S_D2L) (byte0: 1 = sem pasta, 0 = raiz), NOME em S_FNAME
-psplit: ldx #0
+psplit: jsr pnrm
+ jmp psn
+; pnrm: "/PASTA/NOME" vira "PASTA/NOME"; "/NOME" fica (raiz)
+pnrm: lda S_FNAME
+ cmp #$AF
+ bne pnx
+; barra no inicio = raiz; se ha outra barra depois, tira a primeira e separa PASTA/NOME (pastas so tem um nivel)
+ ldx #1
+pq1: lda S_FNAME,x
+ cmp #$AF
+ beq pq2
+ inx
+ cpx #20
+ bne pq1
+ beq pnx
+pq2: ldx #0
+pq3: lda S_FNAME+1,x
+ sta S_FNAME,x
+ inx
+ cpx #19
+ bne pq3
+ lda #$A0
+ sta S_FNAME+19
+pnx: rts
+; npath: como S_fpath, aceitando "/PASTA/NOME"
+npath: jsr pnrm
+ jmp S_fpath
+psn: ldx #0
 ps1: lda S_FNAME,x
  cmp #$AF
  beq ps2

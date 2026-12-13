@@ -148,7 +148,7 @@ tp3: lda PAT,y
  sta S_FNAME,y
  dey
  bpl tp3
- jsr S_fpath
+ jsr npath
  beq tp4
  jsr perr
  jmp sair

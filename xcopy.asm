@@ -144,10 +144,11 @@ x6: lda S_FNAME,y
 ; --- aviso de discos
  lda #0
  sta SWP
+; mesmo drive na origem e no destino = mesmo disco, sem pedir troca (como no MS-DOS)
  lda SD
  cmp DD
  bne p1
- inc SWP
+ jmp p3
 p1: lda EXS
  ora EXD
  bne p1a
@@ -286,9 +287,10 @@ y3: lda DNAME,y
  lda (S_ENTL),y
  cmp #4
  bne yex
+; pasta atual (1) ou raiz (0, destino "/PASTA")
  lda DFOL
- cmp #1
- bne yex
+ cmp #2
+ bcs yex
  ldy #19
 yf1: lda DNAME,y
  sta DFOL,y

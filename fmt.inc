@@ -66,120 +66,169 @@ e44: pha
  iny
  rts
 ptab: .byte $D5,$AA,$AD,$DE,$AA,$EB
-; --- rotinas de gravacao (todas na mesma pagina: nenhum desvio cruza pagina)
-.page
-wsy: lda #$FF
-ws1: sta $C08D,x
+; --- gravacao como o DOS 3.3 (INIT): cada setor em DUAS gravacoes separadas.
+; Gravacao 1: sincronismos + campo de endereco (14 bytes) + FF, desliga. Gravacao 2: 5 sincronismos + campo de dados
+; (D5 AA AD, 343 nibbles $96, DE AA EB) + FF, desliga. O SDisk II guarda um campo por gravacao: endereco e dados
+; separados como no DOS 3.3. Tempo contado instrucao por instrucao: 40 ciclos de um byte ao seguinte nos
+; sincronismos, 32 nos demais, inclusive nas passagens entre lacos e nas chamadas de wb.
+; O build confere que nenhum dos quatro lacos (fa1, fa2, fd1, fd2) cruza pagina (extras.py: lacos_na_pagina).
+FIDX = FT3
+F0SY = 250
+FNSY = 8
+; grava A (o tempo e contado por quem chama: 9 ciclos de pausa entre um wb e o lda seguinte)
+wb: sta $C08D,x
  cmp $C08C,x
- pha
+d12: rts
+; espera o ultimo byte sair (32 ciclos ou mais) e desliga a gravacao
+foff: pha
  pla
  pha
  pla
  pha
  pla
  nop
- cmp $00
- dey
- bne ws1
- rts
-wla: lda $0900,y
- sta $C08D,x
- cmp $C08C,x
- pha
- pla
- cmp $00
- iny
- cpy FEY
- bne wla
- rts
-wlp: lda $0A00,y
- sta $C08D,x
- cmp $C08C,x
- pha
- pla
- cmp $00
- iny
- cpy FEY
- bne wlp
- rts
-wz: lda #$96
-wz1: sta $C08D,x
- cmp $C08C,x
- pha
- pla
- pha
- pla
  nop
- nop
- dey
- bne wz1
+ lda $C08E,x
+ lda $C08C,x
  rts
-; grava a trilha atual (cabecote ja posicionado; tabelas montadas). A=0 ok, $55 disco protegido
-fmttrk: lda $C09D
- lda $C09E
- bpl fw1
- lda $C09C
- lda #$55
- rts
-fw1: ldx #$10
+; gravacao 1. Y = sincronismos, FIDX/FEY = inicio/fim do campo de endereco em $0900
+.fit 66
+fwa: lda $C08D,x
  lda #$FF
  sta $C08F,x
+fa1: pha
+ pla
+ sta $C08D,x
  cmp $C08C,x
  pha
  pla
  pha
  pla
+ nop
+ cmp $00
+ dey
+ bne fa1
+fa1e:
+ ldy FIDX
+fa2: lda $0900,y
+ sta $C08D,x
+ cmp $C08C,x
+ pha
+ pla
+ cmp $00
+ iny
+ cpy FEY
+ bne fa2
+fa2e:
+ cmp $00
+ lda #$FF
+ sta $C08D,x
+ cmp $C08C,x
+ jmp foff
+; gravacao 2: campo de dados zerado
+.fit 100
+fwd: lda $C08D,x
+ ldy #5
+ lda #$FF
+ sta $C08F,x
+fd1: pha
+ pla
+ nop
+ sta $C08D,x
+ cmp $C08C,x
  pha
  pla
  pha
  pla
  cmp $00
- ldy #GAP1
- jsr wsy
- ldy #GAP1
- jsr wsy
- lda #0
+ dey
+ bne fd1
+fd1e:
+ lda $0A00
+ jsr wb
+ pha
+ pla
+ nop
+ lda #$AA
+ jsr wb
+ pha
+ pla
+ nop
+ lda #$AD
+ jsr wb
+ pha
+ pla
+ cmp $00
+ lda #$96
+ ldy #171
+fd2: cmp $00
+ sta $C08D,x
+ cmp $C08C,x
+ jsr d12
+ pha
+ pla
+ nop
+ nop
+ sta $C08D,x
+ cmp $C08C,x
+ jsr d12
+ cmp $00
+ dey
+ bne fd2
+fd2e:
+ nop
+ nop
+ sta $C08D,x
+ cmp $C08C,x
+ jsr d12
+ cmp $00
+ lda #$DE
+ jsr wb
+ pha
+ pla
+ nop
+ lda #$AA
+ jsr wb
+ pha
+ pla
+ nop
+ lda #$EB
+ jsr wb
+ pha
+ pla
+ nop
+ lda #$FF
+ jsr wb
+ jmp foff
+; grava a trilha atual (cabecote ja posicionado; tabelas montadas). A=0 ok, $55 disco protegido
+fmttrk: ldx #$10
+ lda $C08D,x
+ lda $C08E,x
+ bpl fw1
+ lda $C08C,x
+ lda #$55
+ rts
+fw1: lda #0
  sta FSC
-fs1: lda FSC
+ ldy #F0SY
+fs1: sty FPV
+ lda FSC
  asl a
  asl a
  asl a
  asl a
- tay
+ sta FIDX
  clc
  adc #14
  sta FEY
- jsr wla
- ldy #5
- jsr wsy
- ldy #0
- lda #3
- sta FEY
- jsr wlp
- ldy #0
- jsr wz
- ldy #87
- jsr wz
- ldy #3
- lda #6
- sta FEY
- jsr wlp
- ldy #GAP3
- jsr wsy
+ ldy FPV
+ jsr fwa
+ jsr fwd
+ ldy #FNSY
  inc FSC
  lda FSC
  cmp #16
  bne fs1
- ldy #GAPT
- jsr wsy
- pha
- pla
- pha
- pla
- nop
- nop
- lda $C09E
- lda $C09C
  lda #0
  rts
 ; formata as 35 trilhas do drive atual (desenha a barra). C=1 se protegido

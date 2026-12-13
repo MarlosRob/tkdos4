@@ -1056,7 +1056,7 @@ exists: lda #<mex
 ctype: jsr getname
  bcc ty1
  jmp missing
-ty1: jsr S_fpath
+ty1: jsr npath
  beq ty1a
  jmp nofile
 ty1a: jsr S_ffind
@@ -1113,7 +1113,7 @@ cdel: jsr hasw
 cdl0: jsr getname
  bcc dl1
  jmp missing
-dl1: jsr S_fpath
+dl1: jsr npath
  beq dl1a
  jmp nofile
 dl1a: jsr S_fdel
@@ -1126,14 +1126,26 @@ dl2: rts
 cren: jsr getname
  bcc rn1
  jmp missing
-rn1: jsr S_fpath
+rn1: jsr npath
  beq rn1a
  jmp nofile
 rn1a: jsr f2n1
+; novo nome sem drive e sem pasta, como no MS-DOS
+ lda S_DRV
+ pha
  jsr getname
+ pla
  bcc rn2
  jmp missing
-rn2: jsr f2n2
+rn2: cmp S_DRV
+ bne rnb
+ ldy #19
+rnq: lda S_FNAME,y
+ cmp #$AF
+ beq rnb
+ dey
+ bpl rnq
+ jsr f2n2
  jsr S_ffind
  bcs rn3
  jmp exists
@@ -1151,6 +1163,28 @@ rn5: lda N2,y
  beq rn6
  jmp diskerr
 rn6: rts
+rnb: jmp ifbad
+; npath: como S_fpath, aceitando "/PASTA/NOME" (barra no inicio = raiz)
+npath: lda S_FNAME
+ cmp #$AF
+ bne npx
+ ldx #1
+np1: lda S_FNAME,x
+ cmp #$AF
+ beq np2
+ inx
+ cpx #20
+ bne np1
+ beq npx
+np2: ldx #0
+np3: lda S_FNAME+1,x
+ sta S_FNAME,x
+ inx
+ cpx #19
+ bne np3
+ lda #$A0
+ sta S_FNAME+19
+npx: jmp S_fpath
 ; todo COPY vai ao XCOPY.COM (pasta, drive, curinga, nome de pasta no destino)
 ccopy:
 cxx: jsr toroot

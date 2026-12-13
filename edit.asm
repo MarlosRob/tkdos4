@@ -2410,7 +2410,7 @@ mh1: .asc "TECLAS DO EDIT"
  .byte 0
  .asc " "
  .byte 0
- .asc "SETAS DIR/CIMA/BAIXO MOVEM; CTRL-G ESQ"
+ .asc "SETAS MOVEM; CTRL-G = ESQUERDA"
  .byte 0
  .asc "CTRL-K / CTRL-J  CIMA / BAIXO"
  .byte 0
