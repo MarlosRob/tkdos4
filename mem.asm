@@ -59,9 +59,9 @@ mm:
  .byte $8D,0
  .asc "8A00-8FFF BUFFER DE LOTE (.BAT)"
  .byte $8D,0
- .asc "9000-A3FF PROGRAMAS .COM"
+ .asc "9000-A5FF PROGRAMAS .COM"
  .byte $8D,0
- .asc "A400-BFFF BUFFER XCOPY / TELA 2"
+ .asc "A600-BFFF BUFFER XCOPY / TELA 2"
  .byte $8D,0
  .asc "C000-C0FF ENTRADA E SAIDA"
  .byte $8D,0

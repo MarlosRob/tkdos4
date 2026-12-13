@@ -1,3 +1,24 @@
+TK-DOS 4 - VERSAO h (13/12/2026): FORMAT NO SDISK II (WILD.COM NAO ENCONTRADO), COPY *.X /PASTA, COPY CON
+Tudo testado so no simulador (py65 + modelo do Disk II e modelo do SDisk II com pausa de gravacao), nao no TK2000 real
+nem no MiSTer.
+  1. FORMAT chegava a 100%, dizia "ERRO NA FORMATACAO. USE SCANDISK" e o disco ficava sem WILD.COM (DIR dava
+     "WILD.COM NAO ENCONTRADO"). Causa lida no codigo: o estagio 2, antes de gravar ou ler uma trilha, esperava um byte
+     do disco por no maximo ~22 ms (2048 voltas de 11 ciclos) e, sem byte, desistia com erro $11. O firmware do SDisk II
+     (Nishida, sdisk2.c) guarda as gravacoes em 5 buffers; na 5a gravacao para de mandar bytes enquanto grava tudo no
+     cartao SD, dentro da interrupcao. Essa pausa pode passar de 22 ms e a criacao do TKDOS4.SYS falhava. O RWTS do
+     DOS 3.3 nao tem esse limite. Agora a espera vai ate ~2,8 s. Vale para tudo que grava ou le trilha (FORMAT,
+     COPY, MOVE, REN, EDIT, DISKCOPY...). Efeito colateral: drive B: sem disco ou inexistente demora ate ~2,8 s para
+     mostrar "DRIVE SEM DISCO OU NAO EXISTE".
+     Modelo do SDisk no simulador (testes/modelos/sdiskmodel.py): pausa SDSTALL (em ciclos) depois de cada 5 gravacoes.
+     Com a versao g e pausa de 60.000 ciclos o simulador repete o defeito dele; com a versao h, pausas de 0, 60.000 e
+     500.000 ciclos formatam certo (1 e 2 drives, PT e EN). Nao medido: quanto dura a pausa do cartao SD dele.
+  2. COPY *.COM /DOS (curinga com destino "/PASTA") dava a mensagem de USO. Agora copia para dentro da pasta.
+  3. COPY CON ARQUIVO: digita um texto no teclado e grava como arquivo (como no MS-DOS). ENTER muda de linha, seta
+     esquerda apaga dentro da linha, CTRL-Z grava (mostra ^Z), CTRL-C cancela (mostra ^C). Aceita drive e pasta
+     (COPY CON A:/DOS/NOTA.TXT). Se o arquivo existe pergunta "SUBSTITUIR? (S/N)". Texto vazio = COPIA CANCELADA.
+     O arquivo fica no formato do EDIT (tipo texto, linhas terminadas em $0D): TYPE e EDIT o abrem. Ate 6.656 letras.
+  4. Para caber o COPY CON, o buffer do COPY passou de $A400-$BFFF (28 setores) para $A600-$BFFF (26 setores).
+
 TK-DOS 4 - VERSAO g (13/12/2026): FORMAT NO SDISK, COPY PARA "/PASTA", SUBSTITUIR, MOVE, REN COM CURINGA
 Tudo testado so no simulador (py65 + modelo do Disk II e modelo do SDisk II), nao no TK2000 real nem no MiSTer.
   1. FORMAT: o formatador gravava a trilha inteira numa sessao so. O SDisk II (firmware do Nishida) guarda um campo por

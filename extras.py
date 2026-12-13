@@ -73,6 +73,7 @@ lacos_na_pagina(rd("/tmp/w1/tkdos4/format.asm")+rd("/tmp/w1/tkdos4/blk.inc")+fmt
 
 lbl=prog(rd("/tmp/w1/tkdos4/label.asm"))
 xcp=prog(rd("/tmp/w1/tkdos4/xcopy.asm")+rd("/tmp/w1/tkdos4/wild.inc")+rd("/tmp/w1/tkdos4/blk.inc")+rd("/tmp/w1/tkdos4/fmt.inc")+ytab())
+assert 0x9000+len(xcp)<=0xA600,"XCOPY invade o buffer de copia em $A600"
 dcp=prog(rd("/tmp/w1/tkdos4/diskcopy.asm")+rd("/tmp/w1/tkdos4/blk.inc")+rd("/tmp/w1/tkdos4/fmt.inc")+ytab())
 lacos_na_pagina(rd("/tmp/w1/tkdos4/xcopy.asm")+rd("/tmp/w1/tkdos4/wild.inc")+rd("/tmp/w1/tkdos4/blk.inc")+rd("/tmp/w1/tkdos4/fmt.inc")+ytab(),"XCOPY")
 lacos_na_pagina(rd("/tmp/w1/tkdos4/diskcopy.asm")+rd("/tmp/w1/tkdos4/blk.inc")+rd("/tmp/w1/tkdos4/fmt.inc")+ytab(),"DISKCOPY")

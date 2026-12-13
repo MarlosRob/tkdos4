@@ -70,6 +70,7 @@ x2: lda S_FNAME,y
  sta SNAME,y
  dey
  bpl x2
+ jsr iscon
  lda #0
  sta WILD
  ldy #19
@@ -88,8 +89,10 @@ xw2: ldx PNX
 ; sem destino: copia para a pasta atual do drive atual, com o mesmo nome
  lda LBUF,x
  cmp #$8D
+ bne xdu
+ lda CONF
  beq xdf
- jmp usage
+xdu: jmp usage
 xdf: lda #$A0
  ldy #19
 xd1: sta S_FNAME,y
@@ -132,6 +135,9 @@ x3u: lda S_FNAME,y
  jmp x3a
 x3n: lda WILD
  beq x4
+; com curinga e destino /NOME (pasta na raiz): o nome e a pasta (versao h)
+ lda DFOL
+ beq x3v
  jmp usage
 x3a:
  ldy #19
@@ -147,6 +153,15 @@ x6: lda S_FNAME,y
 ; --- aviso de discos
  lda #0
  sta SWP
+; COPY CON: so o destino conta (sem troca de disco); FSL/FSH invalidos para a comparacao do "existe"
+ lda CONF
+ beq xc0
+ lda DD
+ sta SD
+ lda #$FF
+ sta FSL
+ sta FSH
+xc0:
 ; mesmo drive na origem e no destino = mesmo disco, sem pedir troca (como no MS-DOS)
  lda SD
  cmp DD
@@ -175,7 +190,10 @@ p3: lda SD
  beq x7
  lda SD
  jmp bad
-x7: lda #<SFOL
+x7: lda CONF
+ beq x7b
+ jmp y1
+x7b: lda #<SFOL
  sta S_D2L
  lda #>SFOL
  sta S_D2H
@@ -303,7 +321,10 @@ yf1: lda DNAME,y
  bpl yf1
  jmp y2
 yex: jmp existe
-y4: jsr S_ffree
+y4: lda CONF
+ beq y4b
+ jmp conin
+y4b: jsr S_ffree
  bcc y5
  jmp cheio
 y5: lda FNS
@@ -340,11 +361,11 @@ ytt: lda #$8D
  beq y7
  jsr wshow
 y7:
-; --- laco de copia em blocos de ate 28 setores (buffer em $A400-$BFFF; o programa precisa terminar antes de $A400)
+; --- laco de copia em blocos de ate 26 setores (buffer em $A600-$BFFF; o programa precisa terminar antes de $A600)
 cl: lda REM
- cmp #29
+ cmp #27
  bcc c1
- lda #28
+ lda #26
 c1: sta CK
  lda SWP
  beq c1a
@@ -364,7 +385,7 @@ c1b: lda FSL
  sta ASH
  lda CK
  sta CNT
- lda #$A4
+ lda #$A6
  sta DPG
  jsr rdr
  lda ERRS
@@ -389,7 +410,7 @@ c2b: lda DSL
  sta ASH
  lda CK
  sta CNT
- lda #$A4
+ lda #$A6
  sta DPG
  jsr wrr
  beq c3
@@ -686,6 +707,141 @@ wsh1: lda SNAME,y
  jsr pnum
  lda #$8D
  jmp COUT
+; --- COPY CON: origem CON (sem pasta) = teclado
+iscon: ldx #0
+ lda SFOL
+ cmp #1
+ bne isc9
+ ldy #19
+isc1: lda SNAME,y
+ cmp ncon,y
+ bne isc9
+ dey
+ bpl isc1
+ inx
+isc9: stx CONF
+ rts
+ncon: .byte $C3,$CF,$CE
+ .fill 17,$A0
+CONF: .byte 0
+; le o teclado ate CTRL-Z e grava como texto (tipo 1, carga $0800, linhas com $0D), como o EDIT
+; buffer $A600-$BFFF (26 paginas); CTRL-C cancela; seta para a esquerda apaga dentro da linha
+conin: lda #0
+ sta FL0
+ sta FL1
+ sta NL
+cn0: jsr ccur
+cn1: jsr WAITREL
+cn2: jsr SCAN
+ bcc cn2
+ cmp #$83
+ bne cn3
+ lda #$C3
+ jsr cnec
+ jmp cancel
+cn3: cmp #$9A
+ beq cnz
+ cmp #$88
+ beq cnb
+ cmp #$8D
+ beq cncr
+ cmp #$A0
+ bcc cn1
+ jsr cput
+ bcs cn1
+ jsr COUT
+ inc NL
+ jmp cn0
+cncr: jsr cput
+ bcs cn1
+ lda #$A0
+ jsr COUT
+ lda #$8D
+ jsr COUT
+ lda #0
+ sta NL
+ jmp cn0
+cnb: lda NL
+ beq cn1
+ dec NL
+ lda FL0
+ bne cnb1
+ dec FL1
+cnb1: dec FL0
+ lda #$A0
+ jsr COUT
+ lda #$88
+ jsr COUT
+ jsr COUT
+ jmp cn0
+cnz: lda #$DA
+ jsr cnec
+ lda FL0
+ ora FL1
+ bne cnw
+ jmp cancel
+cnw: ldy #19
+cnw1: lda DNAME,y
+ sta S_FNAME,y
+ dey
+ bpl cnw1
+ lda #1
+ sta S_FTYPE
+ lda #0
+ sta S_FLD0
+ lda #8
+ sta S_FLD1
+ lda FL0
+ sta S_FLN0
+ lda FL1
+ sta S_FLN1
+ lda #$A6
+ sta S_ESH
+ jsr S_fcreate
+ beq cnok
+ cmp #$77
+ bne cnw2
+ jmp semesp
+cnw2: cmp #$78
+ bne cnw3
+ jmp cheio
+cnw3: jmp errgrav
+cnok: lda #<mok
+ ldx #>mok
+ jmp efim
+; cursor "_" na posicao atual (o proximo caractere escreve por cima)
+ccur: lda #$DF
+ jsr COUT
+ lda #$88
+ jmp COUT
+; mostra ^ e a letra em A, e muda de linha
+cnec: pha
+ lda #$DE
+ jsr COUT
+ pla
+ jsr COUT
+ lda #$8D
+ jmp COUT
+; guarda A (sem o bit 7) no buffer; carry ligado = buffer cheio. Devolve A como veio.
+cput: pha
+ lda FL1
+ cmp #$1A
+ bcs cpf
+ adc #$A6
+ sta cst+2
+ pla
+ pha
+ and #$7F
+ ldx FL0
+cst: sta $A600,x
+ inc FL0
+ bne cp1
+ inc FL1
+cp1: pla
+ clc
+ rts
+cpf: pla
+ rts
 PAT: .fill 20,$A0
 mnc: .asc " ARQUIVO(S) COPIADO(S)"
  .byte $8D,0
@@ -885,4 +1041,6 @@ mse: .asc "SEM ESPACO NO DESTINO"
 mdv: .asc "DISCO ILEGIVEL NESTE DRIVE"
  .byte $8D,0
 mus: .asc "USO: COPY [A:|B:]ORIGEM [A:|B:][DESTINO]"
+ .byte $8D
+ .asc "     COPY CON [A:|B:]ARQUIVO (CTRL-Z GRAVA)"
  .byte $8D,0

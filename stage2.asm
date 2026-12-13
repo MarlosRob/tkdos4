@@ -811,7 +811,10 @@ msgre: .asc "REUSOU SETOR "
 sbd: .byte $54,$4B,$34,1,$30,2,1,2
 vname: .asc "TKDOS4"
 bitm: .byte 1,2,4,8,16,32,64,128
-; ---- presenca de dados no drive (antes de procurar campo): liga leitura e espera um nibble (bit 7) por ~2048 leituras (~22 ms).
+; ---- presenca de dados no drive (antes de procurar campo): liga leitura e espera um nibble (bit 7) por 4 x 65536 leituras (~2,8 s).
+; Versao h: era ~22 ms. O SDisk II (firmware Nishida, sdisk2.c writeBack/writeBackSub) guarda 5 setores gravados e, na 5a
+; gravacao, salva os 5 no cartao SD dentro da interrupcao, sem mandar nibble ao TK; isso pode passar de 22 ms.
+; O RWTS do DOS 3.3 nao tem esse limite (espera o bit 7 sem contar). Chamadores zeram HDR antes; HDR e o contador de fora.
 ; Sem nenhum nibble (drive ausente ou sem disco girando): descarta o retorno e sai da rotina chamadora com A=$11 (Z=0).
 prw: lda #$11
  .byte $2C
@@ -820,12 +823,16 @@ prr: lda #$11
  lda $C09E
  lda $C09C
  ldx #0
- ldy #8
+ ldy #0
 pb1: lda $C09C
  bmi pbok
  dex
  bne pb1
  dey
+ bne pb1
+ inc HDR
+ lda HDR
+ cmp #4
  bne pb1
  pla
  tax
@@ -833,9 +840,11 @@ pb1: lda $C09C
  pla
  txa
  rts
-pbok: pla
+pbok: lda #0
+ sta HDR
+ pla
  rts
- .fill 21,0
+ .fill 6,0
 .page
 wcore: lda $C09D
  lda $C09E

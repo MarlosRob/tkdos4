@@ -3,7 +3,11 @@
 # - cada sessao de gravacao (Q7 ligado) captura UM campo: do primeiro D5 ate 349 bytes (ou o fim da gravacao);
 # - campo D5 AA 96: so guarda o setor (sec) e marca formatting=1;
 # - campo D5 AA AD: com formatting=0 grava os dados no setor que estava passando; com formatting=1 nao grava, so zera a marca.
-import diskmodel as D
+# - (13/12 tarde) writeBack guarda os setores em 5 buffers (BUF_NUM=5); na 5a gravacao salva os 5 no cartao SD
+#   dentro da interrupcao (writeBackSub, cmd24 + waitFinish por setor), sem mandar nibble ao TK nesse tempo.
+#   Aqui: depois de cada 5 setores gravados, a leitura fica muda por SDSTALL ciclos (env, padrao 0).
+import diskmodel as D, os
+STALL=int(os.environ.get('SDSTALL','0'))
 INV={v:i for i,v in enumerate(D.TR)}
 def dec_sector(nib):
     vals=[]; prev=0
@@ -21,7 +25,7 @@ def dec_sector(nib):
 class SDisk(D.Disk):
     def __init__(self,dsk,cyc):
         self.img=bytearray(dsk); super().__init__(dsk,cyc)
-        self.formatting=0; self.sec=0; self.sess=None; self.stored=0; self.dropped=0; self.fmtfields=0; self.log=[]
+        self.formatting=0; self.sec=0; self.sess=None; self.stored=0; self.dropped=0; self.fmtfields=0; self.log=[]; self.nbuf=0; self.stall_until=0; self.stalls=0
     def _under(self,t,pos):
         tr=self.tracks[t]
         for k in range(1,D.TRACKLEN):
@@ -45,6 +49,8 @@ class SDisk(D.Disk):
                 if data is None or ps is None: self.log.append(('ruim',t,ps)); return
                 L=D.SKEW.index(ps); o=(t*16+L)*256
                 self.img[o:o+256]=bytes(data); self.tracks[t]=D.build_track(self.img,t); self.stored+=1
+                self.nbuf+=1
+                if self.nbuf==5: self.nbuf=0; self.stall_until=self.cyc()+STALL; self.stalls+=1
             else:
                 self.formatting=0; self.dropped+=1; self.log.append(('descartado',t,self.sec))
         elif f[2]==0x96 and len(f)>=9:
@@ -65,4 +71,5 @@ class SDisk(D.Disk):
                 if self.wlast is not None: self.wintervals.append(now-self.wlast)
                 self.wlast=now; self.sess[2].append(self.wlatch); self.wcount+=1; self.wlatch=None
             return 0
+        if off==0xC and not self.q7 and self.cyc()<self.stall_until: return 0
         return super().access(off)

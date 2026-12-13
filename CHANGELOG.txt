@@ -1,3 +1,16 @@
+TK-DOS 4 - VERSION h (13/12/2026)
+Tested only in the simulator (py65 + Disk II model and SDisk II model with a write pause), not on a real TK2000 nor on MiSTer.
+  1. FORMAT reached 100%, then "FORMAT ERROR. RUN SCANDISK", and the disk had no WILD.COM. Cause: stage 2 waited at most
+     ~22 ms for a disk byte before writing or reading a track. SDisk II firmware (Nishida, sdisk2.c) buffers 5 writes and,
+     on the 5th, stops sending bytes while it flushes them to the SD card inside its interrupt; that pause can exceed 22 ms.
+     DOS 3.3 RWTS has no such limit. The wait is now up to ~2.8 s (a missing drive B: takes that long to report).
+     The SDisk model (testes/modelos/sdiskmodel.py) pauses SDSTALL cycles after every 5 writes: version g reproduces the
+     failure at 60,000 cycles; version h formats correctly at 0, 60,000 and 500,000 (1 and 2 drives, PT and EN).
+  2. COPY *.COM /DOS (wildcard to "/FOLDER") gave the usage message; it now copies into the folder.
+  3. New COPY CON FILE: type text, ENTER for a new line, left arrow erases within the line, CTRL-Z saves, CTRL-C cancels.
+     Drive and folder accepted; asks before overwriting; saved as a text file like EDIT's (up to 6,656 characters).
+  4. COPY buffer moved from $A400-$BFFF (28 sectors) to $A600-$BFFF (26 sectors) to make room.
+
 TK-DOS 4 - VERSION g (13/12/2026)
 Tested only in the simulator (py65 + Disk II and SDisk II models), not on a real TK2000 nor on MiSTer.
   1. FORMAT writes each sector's address and data fields in separate write sessions, like DOS 3.3 (SDisk II firmware

@@ -10,7 +10,7 @@ a complete set of disk utilities, while keeping the original hardware untouched.
 
 ## Highlights
 
-- **MS-DOS style shell**: `DIR`, `TYPE`, `COPY`, `DEL`, `REN`, `MD`, `RD`, `CD`, `PATH`, `CLS`, `VER`, `ECHO`, `PAUSE`, `REM`, `EXIT`.
+- **MS-DOS style shell**: `DIR`, `TYPE`, `COPY` (including `COPY CON`), `DEL`, `REN`, `MD`, `RD`, `CD`, `PATH`, `CLS`, `VER`, `ECHO`, `PAUSE`, `REM`, `EXIT`.
 - **Folders and wildcards**: one level of folders, `*` and `?` patterns, `DIR /W /P /S`.
 - **Batch files** (`.BAT`) with `%1` style arguments, `GOTO`, `IF`, `CALL`, `SHIFT` and an `AUTOEXEC.BAT` at boot.
 - **Two drives** (`A:` and `B:`), with disk-swap prompts when only one drive is present.
