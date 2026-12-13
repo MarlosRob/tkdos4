@@ -1,0 +1,472 @@
+TK-DOS 4 - VERSAO e (13/12/2026): NOME DO DISCO NO FORMAT, FERRAMENTAS DE DISCO NO DISCO FORMATADO,
+CHKDSK E SCANDISK COM A: E B:
+Tudo testado so no simulador (py65 + modelo do Disk II), nao no TK2000 real nem no MiSTer.
+
+PEDIDOS DE 13/12 (depois da versao d)
+1. FORMAT pede o nome do disco, como no MS-DOS.
+   Feito: no fim aparece "NOME DO DISCO (ATE 11 LETRAS)" e "ENTER MANTEM: <nome atual>". O nome e gravado
+   onde o LABEL grava (cabecalho do volume, trilha 17 setor 0). O resumo final mostra "NOME DO DISCO: ...".
+2. CHKDSK e SCANDISK no disco recem-formatado, sem ferramenta nele.
+   Feito de dois jeitos:
+   a) o FORMAT grava no disco formatado CHKDSK, SCANDISK, DISKCOPY e FORMAT, alem de WILD e XCOPY
+      (vem da raiz ou da pasta DOS do disco do sistema; ficam na raiz do disco novo). Disco novo:
+      7 arquivos, 33.280 bytes ocupados, 110.080 livres (antes 124.160).
+      Mesmo disco: as ferramentas ficam no lugar (as da pasta DOS passam para a raiz).
+      Outro disco no mesmo drive: as 6 ferramentas (85 setores) nao cabem juntas na memoria livre
+      ($A000-$BFFF e $0900-$10FF = 40 paginas), entao vao em 3 levas: 6 pedidos de troca
+      (SISTEMA / DESTINO tres vezes). Com 2 drives (FORMAT B:) nao ha troca.
+   b) CHKDSK [A:|B:] e SCANDISK [A:|B:]: com a letra do outro drive verificam aquele disco e voltam.
+      Com a letra do proprio drive pedem "COLOQUE O DISCO A VERIFICAR", verificam e no fim pedem
+      "COLOQUE O DISCO DO SISTEMA". O DEFRAG do SCANDISK funciona no disco de B:.
+DEFEITO ACHADO NO TESTE E CORRIGIDO (existia na versao d)
+   CTRL-C numa troca de disco do FORMAT deixava na memoria o diretorio do disco formatado; com o disco do
+   sistema no drive, o DIR seguinte dizia "WILD.COM NAO ENCONTRADO" (versao d) ou travava no monitor
+   (versao e antes da correcao). Causa: o FORMAT saia sem montar o disco que estava no drive.
+   Correcao: no cancelamento o FORMAT monta o disco do drive (S_fsmount) antes de sair.
+MUDANCAS NO CODIGO
+   format.asm: rdlab (nome), keep1 procura tambem na pasta DOS, tabela KT com 6 entradas em $0800,
+   copia em levas (exn), fx9c monta o disco no cancelamento. extras.py: o FORMAT e montado sem a
+   rotina askfmt (so o XCOPY e o DISKCOPY usam) para caber antes de $A000 (4.094 bytes, ate $9FFD).
+   dsel.inc (novo): letra do drive e troca de disco do CHKDSK e do SCANDISK.
+   Sem mudanca: estagio 2 (trilha 0 igual), shell, WILD, XCOPY, DISKCOPY e demais programas
+   (conferido byte a byte contra a versao d).
+TESTES (simulador; cada linha e uma execucao)
+   - FORMAT no mesmo disco, nome TESTE1: 7 arquivos iguais aos originais, nome gravado.
+   - FORMAT com troca para disco DOS 3.3 (1 drive, 6 trocas): 7 arquivos iguais, 0 setores ilegiveis,
+     disco do sistema sem alteracao; o disco novo da partida e roda DIR e CHKDSK sozinho.
+   - FORMAT de disco virgem (ruido) com trocas: igual ao anterior, nome NOVO.
+   - FORMAT B: com 2 drives, nome "DADOS B": 7 arquivos iguais, CHKDSK B: sem erro.
+   - CTRL-C na 2a troca: "CANCELADO: FALTAM FERRAMENTAS" e DIR do disco do sistema certo.
+   - CHKDSK B: e SCANDISK B: (2 drives); CHKDSK A: /F e SCANDISK A: com troca (1 drive);
+     CTRL-C no pedido; CHKDSK B: com 1 drive = "DRIVE SEM DISCO OU NAO EXISTE".
+   - SCANDISK B: com DEFRAG: 11 arquivos movidos, todos iguais aos originais, CHKDSK B: sem erro.
+NAO TESTADO: TK2000 real e MiSTer (tempo real de disco, teclado real, troca fisica de disquete).
+
+TK-DOS 4 - VERSAO d (13/12/2026): FORMAT COM OUTRO DISCO, RESUMO DO FORMAT, COPY PARA PASTA, CD.. E CD/, .. NO COPY,
+CONTRABARRA, DIR /S
+Tudo testado so no simulador (py65 + modelo do Disk II), nao no TK2000 real nem no MiSTer.
+
+PEDIDOS DE 13/12 E CAUSA ACHADA NO CODIGO (versao c)
+  1. FORMAT A: com outro disco colocado depois de chamar o FORMAT dava erro / disco sem DIR. Causa: o formato local
+     (zloc + extras) supunha que o disco no drive era o mesmo lido no inicio; zerava setores e gravava as entradas de
+     WILD/XCOPY apontando para setores que nao existiam no disco novo (DIR caia no monitor).
+  2. COPY ARQ PASTA dizia "O ARQUIVO JA EXISTE". Causa: a copia interna do shell achava a entrada da pasta com esse
+     nome e a tomava por arquivo.
+  3. Dentro de pasta, CD\, CD.. e COPY ..\X falhavam. Causas: a palavra do comando so terminava em espaco (CD.. era
+     comando desconhecido); ".." nao era tratado como raiz no COPY; o TK2000 nao tem a tecla \ e o DOS nao a aceitava.
+  4. DIR /S nao existia (DIR /P ja existia: pausa a cada 20 linhas).
+  5. FORMAT nao mostrava resumo.
+
+CORRECOES
+  format.asm: le a trilha 0 e guarda o diretorio e o mapa de livres antes da pergunta CONFIRMA. Depois do S, remonta o
+    disco e compara: igual -> formato rapido de antes (mantem TKDOS4.SYS, WILD, XCOPY); diferente ou ilegivel -> formata
+    o disco inteiro, grava a trilha 0 e o TKDOS4.SYS que ficaram na RAM, pede o disco do sistema (le WILD e XCOPY para
+    a RAM) e o disco de destino (grava os dois). CTRL-C nessas perguntas: "CANCELADO: DISCO FICOU SEM WILD E XCOPY".
+    Resumo no fim: bytes no disco, ocupados pelo sistema e livres. Para caber abaixo de $A000 (onde o TKDOS4.SYS e
+    carregado), o FORMAT nao leva mais as tabelas yl/yh de 384 bytes que nao usava (extras.py, ptab). FORMAT.COM 3752 B.
+  sys_shell.asm: \ digitada vira /; a palavra do comando termina em qualquer caractere abaixo de "0" (CD.., CD/, DIR/W);
+    todo COPY vai para o XCOPY.COM (a copia interna saiu). Shell 3113 B.
+  xcopy.asm: destino com nome de pasta copia para dentro dela; ".." e a raiz; sem destino copia para a pasta atual com
+    o mesmo nome; titulo "COPIANDO" (e "COPIANDO ENTRE DRIVES" so quando os drives sao diferentes).
+  wild.inc: pasta ".." = raiz (vale na origem e no destino). wild.asm: CD /NOME entra em NOME a partir de qualquer
+    pasta; DIR /S (na raiz) lista a raiz e cada pasta.
+
+TESTES (simulador)
+  FORMAT A: mesmo disco; com troca para disco DOS 3.3, para TK-DOS da versao c e para disco virgem (trilhas com ruido):
+    0 setores ilegiveis, TKDOS4.SYS/WILD/XCOPY iguais aos originais, disco do sistema sem nenhum setor alterado,
+    disco formatado da partida e aceita MD/COPY. CTRL-C na troca: mensagem nova.
+  FORMAT B: com 2 drives, depois MD, CD, COPY A:X (sem destino), COPY A:DOS/MEM.COM M.COM, COPY *.TXT B:Q, DIR /S.
+  COPY HELLO.COM P1, COPY *.TXT P1, COPY ../X, COPY X .., COPY /LEIA.TXT, CD\P1, CD\DOS, CD.., CD/, DIR /S /P.
+  Regressao: PAR/CHAM/CP/VER (%1), B: e TYPE B: com um drive (mensagem, sem travar), COPY *.BAT B:, COPY entre drives
+    com pasta, A:->A: com troca, TYPE/REN/DEL com B:, DIR/W, CHKDSK sem erro nos discos.
+  Nao testado: TK2000 real, MiSTer, SDisk 2.
+
+TK-DOS 4 - CORRECOES: B:, FORMAT A:, COPY, AVISO DE TROCA, UM DRIVE SO, LETRA DO DRIVE, FORMAT MANTEM WILD E XCOPY (11/12/2026)
+(texto das entregas anteriores mantido abaixo)
+
+DEFEITOS RELATADOS E CAUSA ACHADA NO CODIGO
+  1. B: travava sem mensagem. Causa: com um drive so (ou drive 2 sem imagem no MiSTer), o laco de leitura do estagio 2
+     (rdtrack: "lda $C09C / bpl") esperava para sempre um byte com o bit 7 ligado. O limite de tempo antigo so contava
+     bytes recebidos; se nenhum chega, nunca estoura. A volta ao A: com mensagem ja existia, mas nunca era alcancada.
+  2. FORMAT A: dizia "TKDOS4.SYS NAO ENCONTRADO". Causa: format.asm aceitava o TKDOS4.SYS so ate 10 paginas (2560 B);
+     o sistema cresceu para 3260 B (13 paginas). Nao era problema de PATH.
+  3. COPY A:X B:Y travava: o mesmo laco do item 1 ao acessar o drive B ausente.
+  4. "COLOQUE O DISCO DE ORIGEM" no meio da tela: insk (blk.inc) escrevia sempre nas linhas 12 e 13, mesmo antes de o
+     XCOPY limpar a tela.
+  5. (achado nos testes) DEL, TYPE, REN, IF EXIST, GOTO e rodar programa ignoravam a letra do drive:
+     "DEL B:HELLO.COM" apagou HELLO.COM do A: (simulador, na entrega de 8/12). Causa: getname (sys_shell.asm) pulava
+     o "X:" e usava o drive atual.
+  6. (achado nos testes) Depois de FORMAT A:, DIR dizia "WILD.COM NAO ENCONTRADO". Causa: FORMAT so mantinha o
+     TKDOS4.SYS, e o shell delega DIR, CD, MD, RD, PATH, DEL com curinga ao WILD.COM e as copias com curinga, pasta
+     ou drive ao XCOPY.COM (sao os dois unicos .COM que o shell chama: sys_shell.asm, wnm e xcn).
+  7. %1 do .BAT: NAO reproduzido. ECHO %1 %2 %3, SHIFT, CALL, COPY A:%1 A:%2 e TYPE %1 funcionam no simulador,
+     com e sem ".BAT" digitado. Falta o texto exato do .BAT e a linha digitada para achar o caso.
+
+CORRECOES
+  stage2.asm: rdtrack e wrsec chamam prr/prw antes do laco: ~2048 leituras (~22 ms) esperando um byte do drive;
+    se nada chega, devolvem o erro novo $11 (sem dados no drive). Coube no lugar das mensagens tn1-tn3, que so o
+    disco de teste sem BOOT usa (foram para a area que o BOOT corta). Estagio 2 continua 3839 B; nenhum endereco
+    exportado (S_*) mudou. O motor fica sempre ligado e drvsel espera ~1 s antes de ler, entao o disco ja gira.
+  format.asm: limite do TKDOS4.SYS 10 -> 13 paginas (cabe: carrega em $A000-$ACFF). FORMAT B: com drive ausente
+    mostra a mensagem e volta ao drive atual (antes formatava "no vazio").
+  sys_shell.asm: B: (ou A:) sem dados -> "DRIVE SEM DISCO OU NAO EXISTE" e fica no drive anterior.
+    Letra do drive: getname, ao ver "B:" (ou "A:") diferente do drive atual, troca para ele so durante aquele comando;
+    dispatch guarda o drive antes e volta a ele no fim (rdrv), tambem dentro do IF. DEL B:X, TYPE B:X, REN B:X Y,
+    IF EXIST B:X agem no B: e o prompt continua no A:. Com um drive so, esses comandos com B: dizem "ERRO DE DISCO 17"
+    (17 = drive sem dados) e nada no A: e tocado.
+    Para caber: " NAO ENCONTRADO" virou um final comum a ROTULO, WILD.COM, XCOPY.COM e ARQUIVO (texto na tela igual).
+    Shell 3321 B (limite 3328, sobram 7).
+  blk.inc: aviso de troca de disco tem modo "logo abaixo do prompt" (bit 7 de A): usado pelo COPY antes da tela de copia.
+  xcopy.asm: destino ausente -> "DRIVE SEM DISCO OU NAO EXISTE" (nao oferece formatar um drive que nao existe).
+  diskcopy.asm: idem, e cancela.
+  format.asm: mantem tambem WILD.COM e XCOPY.COM (se existirem no disco). No proprio disco os dois ficam no lugar:
+    os setores deles nao sao zerados, voltam a ser marcados como usados e a entrada volta ao diretorio; o resto e
+    apagado como antes. Em FORMAT B: os dois sao lidos do drive atual e gravados no disco novo (ate 32 setores cada).
+    Tela: "(MANTEM TKDOS4.SYS, WILD E XCOPY)". FORMAT.COM 3624 B (limite: abaixo de $A000, onde carrega o sistema).
+  guia/gen.py: tabela de mensagens e paragrafo "com um drive so". PDF refeito.
+
+TESTADO (simulador py65 + modelo de disco por nibble; NAO e o TK real nem o MiSTer)
+  Um drive (drive 2 nao entrega dados, como o TK com um drive e o MiSTer sem imagem no drive 2):
+    B: -> mensagem e A>; DIR depois funciona. COPY A:HELLO.COM B:H.COM -> aviso abaixo do prompt, depois a mensagem, sem travar.
+    COPY A:HELLO.COM A:H2.COM -> avisos abaixo do prompt (tambem com a tela cheia, rolando), copia, DIR mostra H2.COM 64 B.
+    FORMAT A: -> 100%, "FORMATACAO CONCLUIDA"; o disco formatado da partida no simulador.
+    FORMAT B:, DISKCOPY A: B:, COPY *.COM B: -> mensagem, sem travar. DIR B:, FREE B:, LABEL B: -> "DISCO ILEGIVEL NESTE DRIVE".
+    PAR AA BB CC, PAR.BAT AA BB CC, CHAM X1, CP HELLO.COM H4.COM (COPY A:%1 A:%2), VER LEIA.TXT (TYPE %1).
+    TYPE B:LEIA.TXT e DEL B:HELLO.COM -> "ERRO DE DISCO 17"; DIR HELLO.COM no A: continua mostrando o arquivo.
+    LOTE.BAT com IF EXIST, GOTO e programa: igual a antes.
+  Dois drives: regressao R1-R6 (CHKDSK sem erro, COPY *.* A->B, FORMAT B:, DISKCOPY 100%, COPY para pasta em B:),
+    repetida com o shell final (Q1-Q6): mesmos ciclos e gravacoes; so muda o total de bytes no CHKDSK (+17, o shell).
+    DEL B:HELLO.COM apaga so no B: (DIR HELLO.COM no A: ainda mostra); REN B:LONGO.COM L2.COM renomeia no B:;
+    TYPE B:LEIA.TXT mostra o arquivo do B:; IF EXIST B:L2.COM ECHO ... funciona; dentro da pasta P1,
+    TYPE B:LEIA.TXT volta ao prompt "A/P1>".
+NAO TESTADO
+  TK real, SDisk 2 e MiSTer. Que o drive 2 ausente no TK real/SDisk 2 nao entrega bytes (se entregar lixo, o limite
+  antigo por contagem de bytes ja cobre e a mensagem e "DISCO ILEGIVEL NESTE DRIVE").
+
+  FORMAT mantendo WILD e XCOPY:
+    1 drive: FORMAT A: -> DIR mostra TKDOS4.SYS, WILD.COM, XCOPY.COM; MD P1, CD P1, CD .., COPY WILD.COM W2.COM, DIR /W
+    funcionam; o disco formatado da partida e o DIR mostra os 5 itens. 2 drives: FORMAT B: -> DIR B: e B: DIR /W
+    mostram os 3 arquivos. Verificador independente em Python (le as trilhas gravadas): 0 setores ilegiveis,
+    conteudo dos 3 arquivos igual ao original, mapa de livres exato, nos dois casos.
+TESTES: testes/t_1d.py (um drive), testes/r2d.py (dois drives), testes/reboot.py, testes/render_hgr.py; extras_t11.py
+  (lotes CP.BAT e VER.BAT). ROM do TK2000 e PROM Disk II P5: do repositorio publico MiSTer-devel/tk2000_mister
+  (nao vao no zip); os scripts leem /tmp/w1/rom.bin e /tmp/w1/mister/.../Disk II 16 Sector P5.bin.
+COMO RECOMPILAR: BOOT=1 SYS=sys_shell.asm OUT=disco.dsk python3 -I build.py  (DEFTEST=extras_t11.py para o disco de teste)
+
+TK-DOS 4 - VOLTA AO DOS: CALL 976 E & (08/12/2026)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  EXIT agora instala na pagina 3 uma rotina em $03D0 (8 bytes) e o gancho & em $03F5 (JMP $03D0), depois salta a ROM pelo vetor $03F2.
+  No BASIC: CALL 976 (= $03D0, mesmo endereco de reentrada do DOS 3.3) ou o comando & recarregam o DOS do disco.
+  Como: a rotina zera $03F4 (invalida a verificacao de partida a quente) e salta ao RESET da ROM ($FA62): partida a frio, que boota o disco.
+  PERDA: recarregar o DOS sobrescreve a RAM: o programa BASIC da memoria se perde (grave antes); data e hora voltam ao inicio.
+  Shell: 3260 B (limite $D00 = 3328; sobram ~68 B).
+  Guia de uso em PDF (TKDOS4_Guia_de_uso.pdf, 10 paginas) no pacote do disco; fonte do PDF (gen.py) em fontes/guia/.
+
+TESTADO (simulador; NAO e o TK real)
+  EXIT -> prompt ">" da ROM -> CALL 976 (simulado pondo o PC em $03D0) -> o DOS carrega de novo e roda o AUTOEXEC; idem via & ($03F5). Tela: tela_volta_ao_dos.png.
+  Regressao R1-R6: CHKDSK sem erro, DISKCOPY 560/560 iguais; unica diferenca contra a rodada anterior: bytes em arquivos (+34 B do TKDOS4.SYS maior). CHAM.BAT (%1, SHIFT, CALL) igual.
+NAO TESTADO
+  TK real/MiSTer. Que o prompt ">" e o do BASIC; que o BASIC deixa a pagina 3 intacta ate o CALL; que o RESET a frio do TK2000 reboota o SDisk 2 nesse caminho (no simulador usa a PROM P5 do slot 1);
+  que o comando & e o CALL 976 digitados no BASIC chegam a $03F5/$03D0 (so simulei o salto do PC).
+TK-DOS 4 - MARCO 1: CLS, EXIT, LOTE COM %1..%9, SHIFT, CALL, DIR /P (08/12/2026)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  CLS        limpa a tela.
+  EXIT       sai do DOS para o BASIC/monitor da ROM (salto pelo vetor de partida a quente $03F2).
+  Lote: %1 a %9 trocam pelos argumentos digitados depois do nome do .BAT (CHAM.BAT X1 Y1). %0 nao e tratado.
+  SHIFT      descarta o primeiro argumento (%2 vira %1).
+  CALL ARQ.BAT args   executa outro .BAT e VOLTA ao lote que chamou (com os argumentos dele de volta). Profundidade 1:
+                      CALL dentro de um lote chamado por CALL mostra "CALL MUITO FUNDO" e nao executa.
+                      O lote chamador e relido do disco na pasta ATUAL: se ele estava numa pasta do PATH e voce esta em outra, mostra
+                      "LOTE CHAMADOR NAO ACHADO" e o lote termina.
+  DIR /P     pausa a cada 20 linhas ("PRESSIONE UMA TECLA..."; CTRL-C cancela). DIR /W ja existia (corrijo o que eu disse antes: eu tinha dito que faltava).
+  /P nao pagina o modo /W.
+  CORRECAO IMPORTANTE (PERDA): o buffer de lote passou de 1280 B para 512 B (maximo .BAT = 2 setores). O shell cresceu ~430 B e o espaco veio do buffer.
+    Lote maior que 512 B mostra "LOTE GRANDE DEMAIS". Nenhum .BAT do disco passa disso (AUTOEXEC e LOTE.BAT sao pequenos).
+  Shell: 3226 B (limite agora $D00 = 3328 B; sobram ~100 B). Os proximos marcos que precisarem de espaco no shell vao exigir mover codigo para um .COM.
+  Fontes: sys_shell.asm (ctab, subst, cshift, ccall, cret), wild.asm (/P), build.py (limite), extras_m1.py (lotes de teste), testes/run_reg7.sh.
+
+TESTADO (simulador; NAO e o TK real)
+  CHAM.BAT X1 Y1: %1..%3 trocados, SHIFT, CALL volta e restaura os argumentos do chamador, CALL aninhado recusado (tela tela_lote_params_call.png).
+  DIR /P com 47 itens: pausa de 20 em 20 (tela_dir_p.png). CLS limpa; EXIT chega ao prompt ">" da ROM (tela_cls_exit.png).
+  .BAT de 460 B roda; de 620 B e de 1056 B recusados. Regressao R1-R6: CHKDSK sem erro, DISKCOPY 560/560 iguais, COPY entre drives, sem diferenca inesperada.
+NAO TESTADO
+  TK real/MiSTer em tudo. EXIT: nao sei se o prompt ">" e o do BASIC e se o BASIC funciona depois (o DOS deixa vetores/memoria alterados); so vi o salto no simulador.
+  CALL de pasta diferente; %n com argumento de 60+ caracteres; DIR /P em pasta; /P junto de /W.
+TK-DOS 4 - DATA E HORA, AUTOEXEC NOVO (08/12/2026)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  AUTOEXEC.BAT do disco agora e limpo: mostra "BEM-VINDO AO NOVO TK-DOS PARA TK2000", "PRESSIONE UMA TECLA...", depois pede a data e a hora (DATE, TIME).
+    O AUTOEXEC antigo de teste ficou no arquivo LOTE.BAT (para testes).
+  DATE e TIME (na pasta DOS, achados pelo PATH):
+    DATE            mostra "DATA ATUAL: dia-da-semana DD/MM/AAAA" e pergunta a nova data (ENTER mantem).  DATE 25/12/2026 ajusta direto.
+    TIME            mostra "HORA ATUAL: HH:MM:SS" e pergunta a nova hora (ENTER mantem).                  TIME 9:15 ou TIME 09:15:30 ajusta direto.
+    Aceita / - . como separador. Anos 1980 a 2099. Data ou hora invalida mostra mensagem e pergunta de novo.
+  O relogio vive dentro do shell (endereco $8006) e conta segundos pela espera de tecla.
+  LIMITES (leia):
+    - O TK2000 nao tem relogio de hora real (pelo manual/nucleo MiSTer; nao confirmado no seu aparelho). O relogio so ANDA enquanto o DOS espera uma tecla
+      (prompt, PAUSE, perguntas). Durante comandos (disco, COPY, DEFRAG, EDIT, programas) o tempo NAO e contado. Logo a hora atrasa.
+    - Ao desligar a data/hora se perdem; o AUTOEXEC pede de novo.
+    - A calibracao e 1023 passadas de espera = 1 segundo, medida no simulador em 998 ciclos por passada, para clock de 1,021 MHz (valor do manual, NAO confirmado ao digito).
+      O erro real do relogio no seu TK2000 nao foi medido.
+    - Data nao e gravada nos arquivos (DIR nao mostra data).
+    - Apos 31/12/2099 o relogio sai da faixa e mostra valor sem sentido.
+  Mudanca no shell: a espera de tecla do prompt agora faz a leitura por SCAN em laco (como o EDIT), em vez de RDKEY, para poder contar o tempo.
+    Se a repeticao ou o toque das teclas no prompt parecer diferente no seu TK, me avise.
+  Fontes: dt.asm (DATE e TIME, mesmo fonte com MODE=0/1), sys_shell.asm (tick), extras.py (AUTOEXEC e LOTE.BAT), testes/t_relogio.py.
+
+TESTADO (simulador; NAO e o TK real)
+  Dia da semana e viradas (fim de dia, mes de 28/30/31 dias, fevereiro de ano bissexto e nao bissexto, fim de ano) conferidos contra datetime do Python em 7 casos: todos OK.
+  Entradas invalidas (31/02, 25:00, ano 2100) recusadas; ajuste por argumento e por pergunta.
+  Regressao R1-R6 (pastas, 2 drives, FORMAT B:, DISKCOPY 560/560 iguais, COPY entre drives, erros): sem diferenca inesperada
+    (rodada antes dos ultimos ajustes de TEXTO do AUTOEXEC e da mensagem de hora).
+NAO TESTADO
+  TK real/MiSTer (inclusive o toque das teclas no prompt com o novo laco e a precisao do relogio); quanto a hora atrasa em uso real; DEFRAG neste layout de pasta DOS (10 arquivos);
+  EDIT em pasta / a partir da pasta DOS; lote maior que 1280 bytes.
+
+TK-DOS 4 - EDIT (SETA ESQ APAGA) E LOTE SEM ECO (08/12/2026)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  EDIT: a seta ESQUERDA (CTRL-H) agora APAGA o caractere antes do cursor, como no shell e no BASIC. Antes so movia o cursor (causa: tecla ligada a doleft).
+        CTRL-G move o cursor para a esquerda. CTRL-B continua apagando. A tela de ajuda do EDIT foi atualizada.
+  LOTE (AUTOEXEC.BAT e qualquer .BAT): o comando nao e mais repetido na tela quando ECHO esta desligado, so aparece o efeito.
+        ECHO OFF / ECHO ON ligam e desligam o eco do lote (como no MS-DOS); @ na frente de uma linha esconde so aquela linha.
+        Cada lote comeca com eco LIGADO; o AUTOEXEC.BAT do disco comeca com @ECHO OFF. Digitado no prompt, ECHO OFF/ON nao faz nada.
+  Mudanca de memoria: o buffer de lote foi de $8A00 para $8B00 (o shell cresceu). Tamanho maximo de um .BAT caiu de 1536 para 1280 bytes
+        (acima disso: LOTE GRANDE DEMAIS). Stage2 e programas .COM nao mudaram.
+
+TESTADO (simulador; NAO e o TK real)
+  Lote: linha com @ nao mostra o comando; ECHO ON mostra "A>ECHO ..." e o efeito; ECHO OFF volta a esconder; ECHO MARLOS no prompt mostra comando e efeito (comportamento normal do prompt).
+  EDIT: digitei ABCDE, duas setas ESQ deixaram ABC; CTRL-G + Z deu ABZC.
+  Regressao R1-R6 (pastas, 2 drives, FORMAT B:, DISKCOPY 560/560 iguais, COPY entre drives, erros): sem diferenca inesperada.
+NAO TESTADO
+  TK real/MiSTer (inclusive se a tecla ESQ do seu teclado gera $88, que e o que o codigo assume); .BAT maior que 1280 bytes (mensagem LOTE GRANDE DEMAIS); GOTO e IF dentro de lote
+  depois da mudanca do buffer alem do AUTOEXEC de teste; EDIT em pasta / a partir da pasta DOS.
+
+TK-DOS 4 - DEFRAG COM PASTAS (07/12/2026, 7a entrega do dia)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES (so o SCANDISK.COM mudou; stage2 e shell NAO mudaram)
+  DEFRAG (opcao do SCANDISK) agora funciona com pastas. Antes recusava disco com pasta.
+  - Junta arquivos da raiz e de todas as pastas, e as proprias pastas (cada pasta e movida inteira, com seus 8 setores), de modo
+    que os arquivos fiquem contiguos e o espaco livre fique junto no fim do disco.
+  - Limite: 255 itens (arquivos + pastas). Acima disso mostra "MUITOS ARQUIVOS: DEFRAG NAO FEITO" e nao altera nada.
+  - SCANDISK.COM e a pasta onde ele esta (DOS) NUNCA sao movidos: e o programa que recupera um DEFRAG interrompido, precisa estar sempre
+    legivel. Consequencia medida: se houver espaco livre antes deles, esse buraco fica (o DEFRAG compacta o resto, mas nao passa por cima).
+  - O diario de recuperacao (track 17, setores 10 e 11) ganhou o campo da pasta (bytes 8/9) e checksum em 10/11. Discos com DEFRAG
+    interrompido por versao ANTERIOR do SCANDISK nao sao recuperados por esta versao.
+
+TESTADO (simulador; NAO e o TK real)
+  - Disco com 3 pastas e arquivos fragmentados de proposito: 23 itens, 11 movidos; dados de todos os arquivos identicos antes/depois,
+    mapa de livres exato, posicoes iguais as de um verificador independente (o verificador foi testado com 3 defeitos de proposito e os acusou).
+  - Corte de energia: 14 pontos igualmente espacados no DEFRAG; nos 14 o SCANDISK recuperou, integridade OK, resultado igual ao do verificador.
+    Um corte inicial falhou (ERRO DE DISCO 51) porque o arquivo em movimento era o proprio SCANDISK.COM; causa corrigida com os itens fixados (acima).
+  - Disco so com raiz (sem pastas): DEFRAG ok. Segundo cenario (itens fixados no meio): 2 itens movidos, P2 e E2.BIN compactaram para depois de P1.
+  - Depois do DEFRAG: boot, CHKDSK sem erro (23 arquivos), FREE, DIR em pasta, COPY de arquivo de pasta para B: funcionam.
+  - Regressao R1-R6 (pastas, 2 drives, FORMAT B:, DISKCOPY 560/560 setores iguais, COPY entre drives, erros) sem diferenca inesperada, 6 min de simulacao.
+NAO TESTADO
+  TK real e MiSTer; tempo do DEFRAG em disco cheio; DEFRAG no modo de 1 drive; EDIT dentro de pasta / a partir da pasta DOS; mais de 255 itens;
+  disco com setor ruim durante o DEFRAG; fluxo completo do SCANDISK (superficie + DEFRAG) alem dos cenarios acima.
+  Folga: 1 byte livre no stage2 e 2 bytes no shell (qualquer mudanca nesses dois exige reorganizar).
+
+TK-DOS 4 - FREE E MEM (07/12/2026, 6a entrega do dia)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES (programas novos na pasta DOS; shell e stage2 NAO mudaram)
+  FREE [A:|B:]   mostra VOLUME, TOTAL (143.360 bytes), USADO (inclui o sistema), LIVRE, MAIOR BLOCO (maior sequencia de setores livres, em bytes)
+                 e quantos arquivos e pastas ha na raiz. Le o mapa de livres do volume (setor = 256 bytes). Dentro de uma pasta mostra a raiz.
+  MEM            mostra o mapa de memoria do DOS: 0000-FFFF por regiao. E um mapa FIXO escrito conforme o projeto: NAO mede o uso real.
+                 Informa que a RAM de 16K sob a ROM (C100-FFFF) nao e usada pelo DOS.
+  Nao ha HIMEM: o DOS precisa da ROM ligada (teclado e tela), entao nao pode usar a RAM sob a ROM.
+
+TESTADO (simulador; NAO e o TK real)
+  FREE no drive atual e em B: com outro disco: LIVRE igual ao do cabecalho do DIR nos dois (60.928 e 102.144); contagem de arquivos e pastas; dentro da pasta DOS;
+  letra de drive invalida mostra o uso; CHKDSK do disco novo sem erro. MEM: tela conferida.
+NAO TESTADO
+  TK real/MiSTer; FREE com drive sem disco (mensagem DISCO ILEGIVEL so por codigo, igual ao WILD); MAIOR BLOCO nao foi conferido contra contagem independente
+  (so contra o numero de setores livres); FREE nao conta arquivos dentro de pastas.
+
+TK-DOS 4 - FERRAMENTAS NA PASTA DOS + PATH NO AUTOEXEC (07/12/2026, 5a entrega do dia)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  Organizacao do disco   raiz: TKDOS4.SYS, AUTOEXEC.BAT, WILD.COM, XCOPY.COM (+ arquivos de exemplo). Pasta DOS: FORMAT, LABEL, DISKCOPY,
+                         CHKDSK, EDIT, SCANDISK. O AUTOEXEC agora comeca com "PATH DOS". Digitar FORMAT, CHKDSK etc. acha o programa na pasta DOS.
+  Por que WILD e XCOPY ficam na raiz   o shell so os procura na raiz. WILD.COM faz DIR, MD, CD e PATH: na pasta DOS o PATH nunca seria definido.
+                         XCOPY e chamado pelo COPY com drive/curinga/pasta pelo mesmo caminho.
+  build.py               variavel DOSFILES (lista separada por virgula; vazia = tudo na raiz, como antes).
+
+ATENCAO (consequencia medida)
+  SCANDISK roda a leitura, mas o DEFRAG se recusa em disco com pasta: "DISCO COM PASTAS: DEFRAG NAO FEITO". Como o disco agora tem a pasta DOS,
+  o DEFRAG NAO funciona neste disco (era a recusa ja anunciada). Para ter DEFRAG de novo e preciso tornar o DEFRAG ciente de pastas (trabalho novo).
+  COPY *.* nao copia a pasta DOS: disco B copiado por COPY *.* fica sem as ferramentas (DISKCOPY copia tudo).
+  FORMAT B: cria B so com TKDOS4.SYS (como antes): B nao tem a pasta DOS nem o AUTOEXEC.
+
+TESTADO (simulador; NAO e o TK real)
+  Boot com PATH DOS no AUTOEXEC; DIR mostra DOS <PASTA>; CHKDSK e LABEL rodando da pasta DOS; SCANDISK da pasta DOS (leitura 100% + recusa do DEFRAG);
+  FORMAT B: rodando da pasta DOS (B so com TKDOS4.SYS); DISKCOPY da pasta DOS (560/560 iguais); COPY *.* A->B; COPY entre drives para pasta; COPY GRANDE/ENORME; CHKDSK sem erro.
+NAO TESTADO
+  MiSTer/TK real; EDIT rodando da pasta DOS; tempo de boot (o PATH carrega o WILD.COM no AUTOEXEC) e de cada programa (busca remonta o volume);
+  queda de energia e 1 drive nao reexecutados.
+VISTO, NAO DIAGNOSTICADO: na tela do DIR apareceu sobra de texto de uma linha anterior ("BYTESUIVOS" no fim da linha do XCOPY.COM), depois de varias saidas
+  e rolagens (so na tela do simulador, uma vez; nao investiguei se e do DIR ou da rolagem da ROM).
+
+TK-DOS 4 - PATH (07/12/2026, 4a entrega do dia)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  PATH            sem argumento mostra a lista ("SEM PATH" se vazia). PATH BIN  |  PATH BIN;UTIL;X  define ate 3 pastas (separador ; ou espaco).
+                  Cada PATH novo SUBSTITUI a lista; PATH ; limpa. Fica na RAM: some ao reiniciar. O AUTOEXEC define: ponha uma linha PATH BIN nele.
+                  Nao confere se a pasta existe (pasta inexistente na lista e pulada na busca).
+  Busca           programa digitado (.COM ou .BAT): 1) pasta atual, 2) raiz, 3) pastas do PATH na ordem. O primeiro que achar roda.
+                  (antes so a raiz). Depois de rodar, volta para a pasta em que voce estava.
+  Limites         PATH precisa do WILD.COM na raiz (como MD/CD). Maximo 3 pastas, nome de pasta ate 20 letras.
+  stage2          MUDOU: rotina fpent + 60 bytes da lista (3839 de 3840: 1 byte de folga). TKDOS4.SYS 2558 de 2560 (2 bytes de folga).
+                  Muito apertado: o proximo recurso no shell ou no stage2 exige liberar espaco antes.
+
+TESTADO (simulador; NAO e o TK real)
+  PATH vazio, programa fora do PATH = COMANDO INVALIDO; PATH NOEXISTE;BIN (pasta inexistente pulada) acha o programa em BIN;
+  programa rodando de dentro de outra pasta (A/X>) via PATH; pasta atual tem prioridade sobre a raiz (X/HELLO.COM roda o dele, na raiz roda o outro);
+  PATH definido por arquivo .BAT; PATH ; limpa; PATH A;B;C;D guarda so 3; CHKDSK sem erro.
+  Regressao: COPY *.* A->B (17 iguais), FORMAT B: (so TKDOS4.SYS, 16 cab./16 dados em 35 trilhas), DISKCOPY (560/560 iguais), pastas (MD/COPY/RD/DEL/CHKDSK),
+  COPY entre drives para dentro de pasta, COPY GRANDE/ENORME com CHKDSK.
+NAO TESTADO
+  MiSTer / TK real; teclado real (o ';' do TK2000 nao foi conferido na tabela real: se nao existir, separe por espaco); tempo (cada pasta da busca remonta o volume:
+  varios segundos por pasta consultada, NAO medido); EDIT/SCANDISK/DEFRAG/queda de energia/1 drive: nao reexecutados apos esta mudanca do stage2.
+TK-DOS 4 - PASTAS (UM NIVEL) E CORRECAO DO FORMAT - 07/12/2026 (3a entrega do dia)
+(texto das entregas anteriores mantido abaixo)
+
+NOVIDADES
+  MD NOME         cria uma pasta na raiz (ocupa 2048 bytes = 8 setores; ate 64 arquivos dentro). So um nivel: MD dentro de pasta e recusado.
+  RD NOME         remove a pasta se estiver vazia ("PASTA NAO ESTA VAZIA" senao).
+  CD NOME         entra na pasta; CD .. ou CD / volta a raiz. O prompt mostra A/NOME> quando esta numa pasta.
+  Separador       a barra normal "/" (o TK2000 nao tem barra invertida no teclado): COPY HELLO.COM DOCS/H.COM, DIR DOCS/, DIR DOCS/*.COM,
+                  TYPE DOCS/L.TXT, DEL DOCS/*.*, REN DOCS/A B. "/NOME" = raiz. Drive antes: COPY X B:DOCS/Y.
+  DIR             mostra <PASTA> na lista longa (a lista /W nao marca pasta). DIR sem argumento agora tambem e feito pelo WILD.COM:
+                  disco sem WILD.COM NAO tem DIR (a listagem interna do stage2 foi retirada, ordem sua).
+  COPY            COPY *.* B: pula pastas; COPY de/para pasta e entre pastas de drives diferentes via XCOPY. Sem letra de drive em nenhum
+                  dos dois lados = mesmo disco, sem pedir troca.
+  DEL *.*         nao apaga pastas nem TKDOS4.SYS.
+  CHKDSK          confere tambem o conteudo de cada pasta.
+  Programas: EXECUTAM sempre da raiz (AUTOEXEC e .COM ficam na raiz). Trocar de drive volta o diretorio atual para a raiz.
+  SCANDISK/DEFRAG: DEFRAG se recusa em disco com pasta ("DISCO COM PASTAS: DEFRAG NAO FEITO"): ele nao conhece pastas.
+
+CORRECAO (regressao minha, achada nesta entrega)
+  FORMAT B: com o stage2 novo dava "ERRO NA FORMATACAO. USE SCANDISK". Causa medida: o formatador escrevia ~6044 nibbles por trilha e
+  deixava ~350 sem escrever; ali podia sobrar um cabecalho velho valido; o wrsec gravou o campo de dados do setor 4 depois desse
+  cabecalho velho, por cima do cabecalho do setor 0 (trilha 17). Correcao em fmt.inc: 400 bytes de sincronismo no inicio (2 x 200) e
+  138 no fim da trilha; escrita total ~6570 nibbles (cobre a volta inteira com +-3% de velocidade; a sobreposicao com o inicio cai so
+  no sincronismo). A rotina de gravacao continua numa unica pagina (216 bytes, conferido para FORMAT, XCOPY e DISKCOPY).
+  Mudou o layout de trilha formatada pelo FORMAT/DISKCOPY/COPY: GAP1 de 12 para 400 bytes. NAO provado no drive real.
+
+stage2: fsls retirado; novos fchdir, fpath; flushpg mapeia as paginas $76-$7D para a pasta atual; fsmount volta a raiz. 3686 de 3840 bytes.
+
+TESTADO (simulador py65 + modelo Disk II em nibbles, 2 drives; NAO e o TK real)
+  MD, COPY para pasta, CHKDSK com pasta, RD de pasta cheia (recusa), DEL P1/*.*, DIR da pasta, RD, CHKDSK sem erro (17 arquivos, 64.768 livres);
+  COPY *.* A->B com B limpo (17 arquivos iguais, CHKDSK sem erro nos dois); COPY cruzado A->B em pasta (X.COM, 3 .BIN em B:Q/), CHKDSK 23 arquivos sem erro;
+  FORMAT B: (B so com TKDOS4.SYS; 16 cabecalhos e 16 campos de dados em cada uma das 35 trilhas; 2 imagens de B diferentes);
+  DISKCOPY A->B (560/560 setores iguais); COPY GRANDE/ENORME entre drives com CHKDSK; disco de producao: MD/COPY/DIR/CD/CHKDSK e boot de B.
+NAO TESTADO
+  MiSTer / TK real / SDisk 2 (inclusive o novo layout de trilha formatada); teclado real; tempo por comando em pasta (cada operacao com
+  caminho remonta o volume: espera NAO medida); EDIT dentro de pasta; DEFRAG (so a recusa por codigo, sem teste rodado nesta entrega);
+  queda de energia, EDIT, SCANDISK, DEFRAG e DISKCOPY/FORMAT com 1 drive e troca NAO reexecutados apos as mudancas do stage2 e do fmt.inc;
+  pasta com 64 arquivos (limite); diretorio atual nao e guardado por drive; so 1 nivel.
+
+COMO RECOMPILAR: igual ao anterior (BOOT=1 SYS=sys_shell.asm OUT=disco.dsk python3 -I build.py; DEFTEST=extras_x.py para o disco de teste).
+  testes/t_dbg5.py grava cada nibble escrito na trilha 16-18 (ferramenta que achou a causa); pgchk.py confere que a rotina de gravacao cabe numa pagina.
+
+TK-DOS 4 - CURINGA (* e ?): DIR, DIR /W, DEL, COPY - 07/12/2026 (2a entrega do dia)
+(texto da entrega anterior mantido abaixo)
+
+NOVIDADES
+  DIR [A:|B:][PADRAO] [/W]   lista so os arquivos que casam (DIR *.COM, DIR LO*.*, DIR B:*.BIN). /W = 3 colunas so com nomes.
+                              Sem argumento, DIR e o de antes (interno). Sem arquivo que case: "ARQUIVO NAO ENCONTRADO".
+  DEL / DELETE PADRAO         com * ou ? apaga todos que casam. DEL *.* pergunta "APAGAR TODOS OS ARQUIVOS? (S/N)" e PRESERVA o TKDOS4.SYS.
+                              DEL com nome exato continua o de antes. Novo apelido: DEL.
+  COPY *.* B:  COPY *.COM B:  COPY A:*.TXT B:   copia todos que casam (destino so o drive; nome do destino = nome da origem).
+                              Arquivo que ja existe no destino e PULADO e contado no fim. Erro de disco/sem espaco para tudo.
+                              Com 1 drive (COPY *.* A:) pede a troca de disco a cada arquivo e a cada bloco (28 setores).
+  Regras do padrao: * vale o resto da parte (nome ou extensao); ? vale 1 letra; padrao com curinga e sem ponto vira ".*"
+                    (ou seja, * = *.*). Arquivo sem extensao casa com *.* .
+  Programas novos/alterados: WILD.COM (novo; precisa estar no drive atual), XCOPY.COM (curinga; buffer agora em $A400, blocos de 28
+  setores), TKDOS4.SYS (2354 bytes; chama WILD.COM). stage2 NAO foi alterado.
+
+TESTADO (simulador; NAO e o TK real): DIR *.COM, DIR /W, DIR LO*.*, DIR *.XYZ; DEL *.BAK (2 apagados), DEL *.* com N (cancela) e com S
+  (16 apagados, TKDOS4.SYS preservado, CHKDSK ok); COPY *.* A->B com B vazio (16 copiados + 1 pulado, 17 arquivos iguais byte a byte por
+  decodificador independente); COPY *.BIN A->B e B->A com CHKDSK sem erro nos dois; COPY L*.* A: com 1 drive, destino nao formatado,
+  13 trocas simuladas (3 arquivos iguais).
+NAO TESTADO: MiSTer/TK real; teclado real; tempo (cada arquivo remonta os dois volumes: espera de varios segundos por arquivo, NAO medida);
+  DEL com disco protegido contra gravacao; REN com curinga e COPY com destino com curinga (nao existem); lista de arquivos do COPY
+  limitada a 64 (tamanho do diretorio).
+
+TK-DOS 4 - FORMAT B:, FORMATACAO DE BAIXO NIVEL, AVISOS DE TROCA DE DISCO, CURSOR - 07/12/2026
+(texto da entrega anterior de 06/12 mantido abaixo)
+
+NOVIDADES DESTA ENTREGA
+  Cursor        o shell mostra um cursor (sublinhado) na linha de comando. Fixo, nao pisca.
+  FORMAT        FORMAT [A:|B:]. Com B: a partir do A: formata o outro drive (formatacao de baixo nivel: grava campos de endereco e dados
+                nas 35 trilhas, serve para disco virgem), grava a trilha 0 e o TKDOS4.SYS copiados do drive atual, cria volume "TKDOS4".
+                O disco B formatado assim da partida sozinho. Exige trilha 0 legivel no drive atual. FORMAT local mantem so TKDOS4.SYS.
+  COPY / DISKCOPY  destino nao formatado: pergunta "FORMATAR AGORA? (S/N)" e formata (COPY cria o volume; DISKCOPY formata as 35 trilhas).
+  Avisos        COPY e DISKCOPY pedem "COLOQUE O DISCO DE ORIGEM / DESTINO EM X:" e esperam tecla (CTRL-C cancela) antes de tocar nos discos.
+  1 drive       COPY X A: ... e DISKCOPY A: A: ficam na RAM e pedem a troca de disco por pedaco (COPY: blocos; DISKCOPY: passadas de 3 trilhas).
+                No fim pedem o disco do sistema de volta. Usam a RAM (nao o disco do sistema) enquanto voce troca.
+  stage2        MUDOU: laco de busca do cabecalho em rdtrack e wrsec (versao anterior perdia nibbles e nao achava alguns setores em
+                trilha recem-formatada). Usa 3835 de 3840 bytes (5 de folga).
+
+TESTADO (simulador py65 + modelo Disk II em nibbles; NAO e o TK real; modelo guarda gravacao por contagem de nibbles)
+  Formatar B virgem (560/560 setores decodificados por decodificador independente); COPY para B nao formatado (formata, cria volume,
+  arquivo igual); DISKCOPY A->B nao formatado (560/560 iguais); FORMAT B: a partir do A (trilha 0 e SYS iguais, A intacto, B da partida);
+  COPY cruzado A->B e B->A (40 e 100 setores, iguais byte a byte, CHKDSK sem erro); COPY com 1 drive e 7 avisos de troca simulados;
+  DISKCOPY A: A: com 25 trocas simuladas (560/560 iguais); disco de producao: boot, DIR e CHKDSK sem erro.
+  Regressao completa (EDIT, SCANDISK, DEFRAG, queda de energia) NAO foi reexecutada apos a mudanca do stage2.
+
+NAO TESTADO
+  MiSTer / TK2000 real / SDisk 2: toda a formatacao de baixo nivel (temporizacao real de bit, autossincronismo de 10 bits, encaixe da
+  trilha na volta: ~98,5% por calculo, nao medido); unidade sem disco; teclado real; trocas de disco reais; cursor so estatico.
+  Modo 1 drive: nao confere se o disco recolocado e o mesmo; disco errado seria gravado.
+  DISKCOPY nao copia disco com protecao. COPY: limite de 255 setores por arquivo.
+
+TK-DOS 4 - DOIS DRIVES, LABEL, COPY A<->B, DISKCOPY - 06/12/2026
+Este pacote: fontes + ferramentas de montagem e teste. O disco esta em TKDOS4_2drives_DISCO_20261206.zip.
+
+O QUE HA DE NOVO
+  A: / B:       troca o drive atual (o prompt mostra a letra). Se o disco do drive nao for lido, volta ao A: e avisa.
+  LABEL         LABEL = mostra o nome; LABEL NOME = grava (ate 11 letras); LABEL B:NOME = grava no outro drive. DIR mostra "VOLUME nome".
+  COPY          com ":" no comando: COPY ORIGEM B:  |  COPY A:ORIG B:DEST  |  COPY B:X A:  (qualquer sentido). Sem destino, usa o nome da origem.
+                Arquivos de ate 255 setores (limite do campo do diretorio), em blocos de 32 setores; o diretorio do destino so e gravado
+                no fim, depois de todos os dados (erro no meio = nada aparece no destino). Sem ":" continua o COPY antigo (ate 48 setores, 1 drive).
+                Executa XCOPY.COM (precisa estar no drive atual). Mostra "SETORES n/total".
+  DISKCOPY      DISKCOPY A: B:  ou  B: A:  - copia os 560 setores bloco a bloco, sem usar o sistema de arquivos: serve para disco
+                TK-DOS 3.3 / DOS 3.3 e qualquer disco de 16 setores com campos de endereco. Pede S/N (CTRL-C cancela).
+                Setor ilegivel na origem vira zeros no destino e e contado na mensagem final. Nao copia disco com protecao.
+                O destino precisa JA estar formatado (campos de endereco); DISKCOPY nao faz formatacao de baixo nivel.
+  FORMAT        formata o drive atual (mostra a letra no titulo). O drive precisa ter volume TK-DOS 4 valido (mantem TKDOS4.SYS e o nome).
+  Os programas (.COM) sao lidos do drive ATUAL: para rodar FORMAT em B:, o disco B precisa ter FORMAT.COM.
+
+COMO RECOMPILAR
+  BOOT=1 SYS=sys_shell.asm OUT=disco.dsk python3 -I build.py      (DEFTEST=extras_x.py inclui GRANDE.BIN 40 setores e ENORME.BIN 100 setores)
+  extras.py monta os .COM a partir dos .asm (asm6502.py; S_ = rotinas do stage2, geradas em pre.txt). blk.inc = rotinas de bloco
+  compartilhadas por XCOPY e DISKCOPY. O montador aceita rotulos duplicados em silencio: conferir duplicatas.
+
+TESTES (simulador py65 + modelo Disk II em nibbles com 2 drives, NAO e o TK real)
+  testes/t_2d.py DISCO_A DISCO_B "teclas" tmax   -> roda com 2 discos; grava t2d_out.pkl (trilhas de A e B depois) e hgr1.bin (tela)
+  testes/t_err.py blank|bad20 "teclas" tmax        -> B com nibbles invalidos / trilha 20 ilegivel
+  testes/render.py out.png                          -> converte hgr1.bin em PNG
+  O primeiro caractere do roteiro e consumido pelo PAUSE do AUTOEXEC (por isso "x\r" no inicio dos roteiros).
+  Resultados medidos (simulador): LABEL em A e B; COPY A->B e B->A de arquivos de 1, 40 e 100 setores, conteudo igual byte a byte
+  (decodificador independente); CHKDSK sem erro nos dois discos; erros: ja existe, nao encontrado, sem espaco, drive ilegivel;
+  DISKCOPY A->B de disco TK-DOS 4 (560/560 setores iguais), B->A de disco TK-DOS 3.3 (tk33.dsk, 560/560 iguais), trilha ilegivel
+  (16 setores zerados e avisados, demais iguais), N cancela (0 gravacoes); FORMAT em B: (A intacto).
+
+NAO TESTADO
+  MiSTer: montagem de segunda imagem de disco no drive 2 e a selecao de drive pelo nucleo; TK2000 real / SDisk 2 com dois drives.
+  Velocidade real (o motor so e religado ao trocar de drive: espera de 1 s + recalibracao a cada troca; DISKCOPY troca 2 vezes por
+  passada de 2 trilhas: estimativa de varios minutos, NAO medida).
+  Drive sem disco (a leitura de trilha sem nenhum dado legivel pode demorar; no simulador so foi testado disco com nibbles invalidos).
+  Teclado real (S/N, CTRL-C). Copia de disco com protecao. Queda de energia durante a copia (ver limite do diretorio/bitmap sem duplicata).
