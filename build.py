@@ -1,8 +1,9 @@
 import sys; sys.path.insert(0,'.'); sys.path.insert(0,'m')
 import asm6502 as A, diskmodel as D
 import os
+from lang_en import rd
 BOOT=os.environ.get('BOOT')=='1'
-src=open('stage2.asm').read()
+src=rd('stage2.asm')
 if BOOT:
     a=src.index('; ---- teste do sistema de arquivos'); z=src.index('p24: lda #0')
     src=src[:a]+src[z:]
@@ -31,7 +32,7 @@ for t in range(1,4):
 if BOOT:
     pre=''.join('S_%s = $%04X\n'%(k,v) for k,v in sym.items())
     open('pre.txt','w').write(pre)
-    sysimg,_,_=A.image(pre+open(''+os.environ.get('SYS','sys_stub.asm')).read(),0x8000)
+    sysimg,_,_=A.image(pre+rd(''+os.environ.get('SYS','sys_stub.asm')),0x8000)
     def put(s,data):
         t,p=divmod(s,16); off=(t*16+INV[p])*256; dsk[off:off+256]=data.ljust(256,b'\0')
     for t in range(1,4):
@@ -76,3 +77,5 @@ if BOOT:
 open(os.environ.get('OUT','tkdos4_2b.dsk'),'wb').write(dsk)
 open('syms.txt','w').write('\n'.join('%s=%04X'%(k,v) for k,v in sorted(sym.items())))
 print('estagio 2: %d bytes ($1100-$%04X)'%(len(img),0x1100+len(img)-1))
+if os.environ.get('LANG_TK')=='EN':
+    import lang_en; nu=[k for k in lang_en.T if k not in lang_en.USED]; print('EN: textos nao usados:',nu)

@@ -43,7 +43,9 @@ TK-DOS 4 uses its own file system on the standard Disk II layout (35 tracks × 1
 | `build.py`, `extras.py` | builds the bootable `.dsk` image |
 | `m/` | Disk II model and test runner used by the simulator tests |
 | `testes/` | regression and end-to-end test scripts |
-| `guia/` | user guide (PDF, Portuguese) and its generator |
+| `lang_en.py` | English screen texts used by the English build |
+| `guia/` | user guides in English (`TKDOS4_User_Guide.pdf`, `gen_en.py`) and Portuguese (`TKDOS4_Guia_de_uso.pdf`, `gen.py`) |
+| `CHANGELOG.txt` | release notes for every version (English) |
 | `LEIA-ME.txt` | release notes for every version (Portuguese) |
 
 ## Building
@@ -59,6 +61,19 @@ BOOT=1 SYS=sys_shell.asm OUT=TKDOS4.dsk python3 build.py
 
 Add `DEFTEST=extras_t11.py` to build the test disk with a large set of sample files.
 
+### English edition
+
+The same sources build an English disk: every screen message is translated at build time from the table in
+`lang_en.py`, so both editions run the same code.
+
+```sh
+LANG_TK=EN BOOT=1 SYS=sys_shell.asm OUT=TKDOS4_EN.dsk python3 build.py
+```
+
+On the English disk, yes is `Y`, thousands use a comma, folders show as `<DIR>`, and the sample files are
+`README.TXT`, `BATCH.BAT`, `TEST.BAT`, `DATA.BIN` and `LONG.COM`. Without `LANG_TK=EN` the build produces the
+Portuguese disk, byte-identical to the one built before the English table existed.
+
 ## Testing
 
 The test scripts run the real disk image on a 6502 simulator (py65) with a model of the Disk II controller.
@@ -67,7 +82,7 @@ included. Some scripts in `testes/` still use the author's working folders and m
 
 ## Status
 
-Current version: **e** (13 Dec 2026). All features were tested end to end in the simulator.
+Current version: **e** (13 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator.
 Testing on real TK2000 hardware is in progress.
 
 ## Author

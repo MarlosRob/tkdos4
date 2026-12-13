@@ -1,0 +1,491 @@
+TK-DOS 4 - ENGLISH EDITION (13/12/2026)
+Everything was tested only in the simulator (py65 + Disk II model), not on a real TK2000 nor on MiSTer.
+
+WHAT IT IS
+  The same code as version e (below) with every screen message in English. Nothing in the logic changed.
+  Messages in the history below are quoted as they appear on the English disk.
+HOW IT IS BUILT
+  lang_en.py holds the table of screen texts (Portuguese -> English, about 230 entries) and a few code patches.
+  build.py and extras.py read every source through lang_en.rd(): with LANG_TK=EN the texts are swapped while building;
+  without it the sources are used as they are and the Portuguese disk comes out byte-identical to version e.
+    LANG_TK=EN BOOT=1 SYS=sys_shell.asm OUT=disk.dsk python3 -I build.py   (DEFTEST=extras_t11.py for the test disk)
+  The build checks that every table entry was used ("EN: textos nao usados: []").
+DIFFERENCES FROM THE PORTUGUESE DISK
+  Yes is Y instead of S (FORMAT, DISKCOPY, COPY "FORMAT NOW?", DEL *.*, EDIT "SAVE CHANGES?", SCANDISK DEFRAG).
+  Thousands use a comma (91,392 BYTES FREE) instead of a dot.
+  Folders show as <DIR>. Weekdays and menus in English (EDIT: FILE / EDIT / HELP).
+  Sample files: BATCH.BAT (was LOTE.BAT), TEST.BAT (TESTE.BAT), README.TXT (LEIA.TXT), DATA.BIN (DADOS.BIN),
+  LONG.COM (LONGO.COM). AUTOEXEC.BAT shows "WELCOME TO THE NEW TK-DOS FOR THE TK2000".
+  Sizes: TKDOS4.SYS 3,078 B (3,113 in Portuguese), FORMAT.COM 4,094 B (same), stage2 3,839 B (same).
+DEFECT FOUND IN THE TEST AND FIXED
+  The first line of the EDIT help box was 38 characters and ran past the box (the box holds 33). It now reads
+  "ARROWS MOVE; CTRL-G = LEFT". The Portuguese line "SETAS DIR/CIMA/BAIXO MOVEM; CTRL-G ESQ" is also 38 characters.
+TESTS (simulator; each line is one run)
+  - Boot, AUTOEXEC, PAUSE, DATE, TIME, VER, DIR, DIR /W, DIR /P, DIR /S, TYPE, FREE, CD DOS, CD .., MEM, LABEL WORK,
+    MD, COPY into a folder, DEL *.BIN, DEL *.* answered N, BAD COMMAND, FILE NOT FOUND, FOLDER IS NOT EMPTY.
+  - TIME 25:00:00 -> INVALID TIME and asks again.
+  - FORMAT on the same disk, Y, label "MY DISK": 143,360 / 33,280 / 110,080 bytes, 7 files.
+  - Two drives: FORMAT B: (label DATA), DIR B:, CHKDSK B: (no errors), DISKCOPY A: B: (COPY COMPLETE, NO ERRORS),
+    DIR B:/W, FREE B:.
+  - Test disk: SCANDISK (560 sectors read, 0 with errors), DEL DATA.BIN, SCANDISK + DEFRAG with Y (50 files moved),
+    CHKDSK with no errors.
+  - EDIT: FILE menu and the HELP key box, screens checked.
+NOT TESTED: real TK2000 and MiSTer (real disk timing, real keyboard, physical disk swap).
+
+TK-DOS 4 - VERSION e (13/12/2026): VOLUME LABEL IN FORMAT, DISK TOOLS ON THE FORMATTED DISK,
+CHKDSK AND SCANDISK WITH A: AND B:
+Everything was tested only in the simulator (py65 + Disk II model), not on a real TK2000 nor on MiSTer.
+
+REQUESTS OF 13/12 (after version d)
+1. FORMAT asks for the volume label, as in MS-DOS.
+   Done: at the end "VOLUME LABEL (UP TO 11 CHARACTERS)" and "ENTER KEEPS: <current name>" appear. The name is written
+   where LABEL writes it (volume header, track 17 sector 0). The final summary shows "VOLUME LABEL: ...".
+2. CHKDSK and SCANDISK on a freshly formatted disk with no tools on it.
+   Done in two ways:
+   a) FORMAT writes CHKDSK, SCANDISK, DISKCOPY and FORMAT to the formatted disk, besides WILD and XCOPY
+      (taken from the root or the DOS folder of the system disk; they go to the root of the new disk). New disk:
+      7 files, 33,280 bytes used, 110,080 free (124,160 before).
+      Same disk: the tools stay in place (those in the DOS folder move to the root).
+      Another disk in the same drive: the 6 tools (85 sectors) do not fit together in free memory
+      ($A000-$BFFF and $0900-$10FF = 40 pages), so they go in 3 batches: 6 swap prompts
+      (SYSTEM / TARGET three times). With 2 drives (FORMAT B:) there is no swapping.
+   b) CHKDSK [A:|B:] and SCANDISK [A:|B:]: with the letter of the other drive they check that disk and return.
+      With the letter of their own drive they ask "INSERT DISK TO CHECK", check it and at the end ask
+      "INSERT SYSTEM DISK". SCANDISK's DEFRAG works on the B: disk.
+DEFECT FOUND IN THE TEST AND FIXED (it existed in version d)
+   CTRL-C at a FORMAT disk swap left the formatted disk's directory in memory; with the system disk in the drive, the
+   next DIR said "WILD.COM NOT FOUND" (version d) or hung in the monitor (version e before the fix).
+   Cause: FORMAT exited without mounting the disk that was in the drive.
+   Fix: on cancel, FORMAT mounts the disk in the drive (S_fsmount) before exiting.
+CODE CHANGES
+   format.asm: rdlab (label), keep1 also searches the DOS folder, KT table with 6 entries at $0800,
+   copy in batches (exn), fx9c mounts the disk on cancel. extras.py: FORMAT is assembled without the
+   askfmt routine (only XCOPY and DISKCOPY use it) so it fits below $A000 (4,094 bytes, up to $9FFD).
+   dsel.inc (new): drive letter and disk swap for CHKDSK and SCANDISK.
+   Unchanged: stage2 (same track 0), shell, WILD, XCOPY, DISKCOPY and the other programs
+   (checked byte by byte against version d).
+TESTS (simulator; each line is one run)
+   - FORMAT on the same disk, label TESTE1: 7 files equal to the originals, label written.
+   - FORMAT with a swap to a DOS 3.3 disk (1 drive, 6 swaps): 7 equal files, 0 unreadable sectors,
+     system disk unchanged; the new disk boots and runs DIR and CHKDSK by itself.
+   - FORMAT of a blank disk (noise) with swaps: same as above, label NOVO.
+   - FORMAT B: with 2 drives, label "DADOS B": 7 equal files, CHKDSK B: with no errors.
+   - CTRL-C at the 2nd swap: "CANCELLED: DISK TOOLS MISSING" and the system disk's DIR is right.
+   - CHKDSK B: and SCANDISK B: (2 drives); CHKDSK A: /F and SCANDISK A: with a swap (1 drive);
+     CTRL-C at the prompt; CHKDSK B: with 1 drive = "NO DISK IN DRIVE OR NO DRIVE".
+   - SCANDISK B: with DEFRAG: 11 files moved, all equal to the originals, CHKDSK B: with no errors.
+NOT TESTED: real TK2000 and MiSTer (real disk timing, real keyboard, physical floppy swap).
+
+TK-DOS 4 - VERSION d (13/12/2026): FORMAT WITH ANOTHER DISK, FORMAT SUMMARY, COPY INTO A FOLDER, CD.. AND CD/, .. IN COPY,
+BACKSLASH, DIR /S
+Everything was tested only in the simulator (py65 + Disk II model), not on a real TK2000 nor on MiSTer.
+
+REQUESTS OF 13/12 AND CAUSE FOUND IN THE CODE (version c)
+  1. FORMAT A: with another disk inserted after starting FORMAT gave an error / a disk without DIR. Cause: the in-place
+     format (zloc + extras) assumed the disk in the drive was the same one read at the start; it zeroed sectors and wrote
+     WILD/XCOPY entries pointing at sectors that did not exist on the new disk (DIR fell into the monitor).
+  2. COPY FILE FOLDER said "FILE ALREADY EXISTS". Cause: the shell's internal copy found the folder's entry with that
+     name and took it for a file.
+  3. Inside a folder, CD\, CD.. and COPY ..\X failed. Causes: the command word only ended at a space (CD.. was an
+     unknown command); ".." was not treated as the root in COPY; the TK2000 has no \ key and DOS did not accept it.
+  4. DIR /S did not exist (DIR /P already did: pause every 20 lines).
+  5. FORMAT showed no summary.
+
+FIXES
+  format.asm: reads track 0 and keeps the directory and the free map before the CONFIRM question. After Y, it remounts the
+    disk and compares: same -> the earlier quick format (keeps TKDOS4.SYS, WILD, XCOPY); different or unreadable -> formats
+    the whole disk, writes track 0 and the TKDOS4.SYS kept in RAM, asks for the system disk (reads WILD and XCOPY into
+    RAM) and for the target disk (writes both). CTRL-C at these prompts: "CANCELLED: DISK LEFT WITHOUT WILD AND XCOPY".
+    Summary at the end: bytes on disk, used by the system and free. To fit below $A000 (where TKDOS4.SYS is
+    loaded), FORMAT no longer carries the unused 384-byte yl/yh tables (extras.py, ptab). FORMAT.COM 3752 B.
+  sys_shell.asm: a typed \ becomes /; the command word ends at any character below "0" (CD.., CD/, DIR/W);
+    every COPY goes to XCOPY.COM (the internal copy was removed). Shell 3113 B.
+  xcopy.asm: a target that names a folder copies into it; ".." is the root; with no target, copies into the current
+    folder under the same name; title "COPYING" ("COPYING BETWEEN DRIVES" only when the drives differ).
+  wild.inc: folder ".." = root (on source and target). wild.asm: CD /NAME enters NAME from any folder;
+    DIR /S (in the root) lists the root and each folder.
+
+TESTS (simulator)
+  FORMAT A: same disk; with a swap to a DOS 3.3 disk, to a version c TK-DOS disk and to a blank disk (noise tracks):
+    0 unreadable sectors, TKDOS4.SYS/WILD/XCOPY equal to the originals, system disk with no sector changed,
+    formatted disk boots and accepts MD/COPY. CTRL-C at the swap: new message.
+  FORMAT B: with 2 drives, then MD, CD, COPY A:X (no target), COPY A:DOS/MEM.COM M.COM, COPY *.TXT B:Q, DIR /S.
+  COPY HELLO.COM P1, COPY *.TXT P1, COPY ../X, COPY X .., COPY /README.TXT, CD\P1, CD\DOS, CD.., CD/, DIR /S /P.
+  Regression: PAR/CHAM/CP/VER (%1), B: and TYPE B: with one drive (message, no hang), COPY *.BAT B:, COPY between drives
+    with a folder, A:->A: with swaps, TYPE/REN/DEL with B:, DIR/W, CHKDSK with no errors on the disks.
+  Not tested: real TK2000, MiSTer, SDisk 2.
+
+TK-DOS 4 - FIXES: B:, FORMAT A:, COPY, SWAP PROMPT, SINGLE DRIVE, DRIVE LETTER, FORMAT KEEPS WILD AND XCOPY (11/12/2026)
+
+DEFECTS REPORTED AND CAUSE FOUND IN THE CODE
+  1. B: hung with no message. Cause: with one drive only (or drive 2 with no image on MiSTer), stage2's read loop
+     (rdtrack: "lda $C09C / bpl") waited forever for a byte with bit 7 set. The old timeout only counted bytes
+     received; if none arrives, it never expires. The return to A: with a message already existed but was never reached.
+  2. FORMAT A: said "TKDOS4.SYS NOT FOUND". Cause: format.asm accepted TKDOS4.SYS only up to 10 pages (2560 B);
+     the system had grown to 3260 B (13 pages). It was not a PATH problem.
+  3. COPY A:X B:Y hung: the same loop as item 1 when accessing the missing drive B.
+  4. "INSERT SOURCE DISK" in the middle of the screen: insk (blk.inc) always wrote on lines 12 and 13, even before
+     XCOPY cleared the screen.
+  5. (found in the tests) DEL, TYPE, REN, IF EXIST, GOTO and running a program ignored the drive letter:
+     "DEL B:HELLO.COM" deleted HELLO.COM from A: (simulator, in the 8/12 release). Cause: getname (sys_shell.asm) skipped
+     the "X:" and used the current drive.
+  6. (found in the tests) After FORMAT A:, DIR said "WILD.COM NOT FOUND". Cause: FORMAT only kept
+     TKDOS4.SYS, and the shell hands DIR, CD, MD, RD, PATH and DEL with wildcards to WILD.COM, and copies with wildcards,
+     folders or drives to XCOPY.COM (the only two .COM files the shell calls: sys_shell.asm, wnm and xcn).
+  7. %1 in .BAT: NOT reproduced. ECHO %1 %2 %3, SHIFT, CALL, COPY A:%1 A:%2 and TYPE %1 work in the simulator,
+     with and without ".BAT" typed. The exact .BAT text and the typed line are still needed to find the case.
+
+FIXES
+  stage2.asm: rdtrack and wrsec call prr/prw before the loop: ~2048 reads (~22 ms) waiting for a byte from the drive;
+    if nothing arrives, they return the new error $11 (no data in drive). It fit in place of the tn1-tn3 messages, which
+    only the test disk without BOOT uses (moved to the area that BOOT cuts). Stage2 is still 3839 B; no exported
+    address (S_*) changed. The motor stays on and drvsel waits ~1 s before reading, so the disk is already spinning.
+  format.asm: TKDOS4.SYS limit 10 -> 13 pages (it fits: loads at $A000-$ACFF). FORMAT B: with a missing drive
+    shows the message and returns to the current drive (before, it formatted "into nothing").
+  sys_shell.asm: B: (or A:) with no data -> "NO DISK IN DRIVE OR NO DRIVE" and stays on the previous drive.
+    Drive letter: getname, on seeing "B:" (or "A:") different from the current drive, switches to it for that command only;
+    dispatch saves the drive first and returns to it at the end (rdrv), also inside IF. DEL B:X, TYPE B:X, REN B:X Y,
+    IF EXIST B:X act on B: and the prompt stays on A:. With one drive only, these commands with B: say "DISK ERROR 17"
+    (17 = drive with no data) and nothing on A: is touched.
+    To fit: " NOT FOUND" became a shared ending for LABEL, WILD.COM, XCOPY.COM and FILE (same text on screen).
+    Shell 3321 B (limit 3328, 7 to spare).
+  blk.inc: the disk swap prompt has a "right below the prompt" mode (bit 7 of A): used by COPY before the copy screen.
+  xcopy.asm: missing target -> "NO DISK IN DRIVE OR NO DRIVE" (does not offer to format a drive that does not exist).
+  diskcopy.asm: same, and cancels.
+  format.asm: also keeps WILD.COM and XCOPY.COM (if they exist on the disk). On the same disk both stay in place:
+    their sectors are not zeroed, are marked used again and the entry goes back into the directory; the rest is
+    erased as before. In FORMAT B: both are read from the current drive and written to the new disk (up to 32 sectors each).
+    Screen: "(KEEPS TKDOS4.SYS, WILD AND XCOPY)". FORMAT.COM 3624 B (limit: below $A000, where the system loads).
+  guia/gen.py: message table and the "with one drive only" paragraph. PDF rebuilt.
+
+TESTED (py65 simulator + nibble disk model; NOT the real TK nor MiSTer)
+  One drive (drive 2 delivers no data, like a TK with one drive and MiSTer with no image in drive 2):
+    B: -> message and A>; DIR afterwards works. COPY A:HELLO.COM B:H.COM -> prompt below the command line, then the message, no hang.
+    COPY A:HELLO.COM A:H2.COM -> prompts below the command line (also with a full, scrolling screen), copies, DIR shows H2.COM 64 B.
+    FORMAT A: -> 100%, "FORMAT COMPLETE"; the formatted disk boots in the simulator.
+    FORMAT B:, DISKCOPY A: B:, COPY *.COM B: -> message, no hang. DIR B:, FREE B:, LABEL B: -> "UNREADABLE DISK IN THIS DRIVE".
+    PAR AA BB CC, PAR.BAT AA BB CC, CHAM X1, CP HELLO.COM H4.COM (COPY A:%1 A:%2), VER README.TXT (TYPE %1).
+    TYPE B:README.TXT and DEL B:HELLO.COM -> "DISK ERROR 17"; DIR HELLO.COM on A: still shows the file.
+    BATCH.BAT with IF EXIST, GOTO and a program: same as before.
+  Two drives: regression R1-R6 (CHKDSK with no errors, COPY *.* A->B, FORMAT B:, DISKCOPY 100%, COPY into a folder on B:),
+    repeated with the final shell (Q1-Q6): same cycles and writes; only the total bytes in CHKDSK changes (+17, the shell).
+    DEL B:HELLO.COM deletes only on B: (DIR HELLO.COM on A: still shows it); REN B:LONG.COM L2.COM renames on B:;
+    TYPE B:README.TXT shows B:'s file; IF EXIST B:L2.COM ECHO ... works; inside folder P1,
+    TYPE B:README.TXT returns to the "A/P1>" prompt.
+NOT TESTED
+  Real TK, SDisk 2 and MiSTer. That the missing drive 2 on a real TK/SDisk 2 delivers no bytes (if it delivers garbage, the
+  old byte-count timeout already covers it and the message is "UNREADABLE DISK IN THIS DRIVE").
+
+  FORMAT keeping WILD and XCOPY:
+    1 drive: FORMAT A: -> DIR shows TKDOS4.SYS, WILD.COM, XCOPY.COM; MD P1, CD P1, CD .., COPY WILD.COM W2.COM, DIR /W
+    work; the formatted disk boots and DIR shows the 5 items. 2 drives: FORMAT B: -> DIR B: and B: DIR /W
+    show the 3 files. Independent Python checker (reads the written tracks): 0 unreadable sectors,
+    contents of the 3 files equal to the original, exact free map, in both cases.
+TESTS: testes/t_1d.py (one drive), testes/r2d.py (two drives), testes/reboot.py, testes/render_hgr.py; extras_t11.py
+  (batch files CP.BAT and VER.BAT). TK2000 ROM and Disk II P5 PROM: from the public repository MiSTer-devel/tk2000_mister
+  (not included); the scripts read /tmp/w1/rom.bin and /tmp/w1/mister/.../Disk II 16 Sector P5.bin.
+HOW TO REBUILD: BOOT=1 SYS=sys_shell.asm OUT=disk.dsk python3 -I build.py  (DEFTEST=extras_t11.py for the test disk)
+
+TK-DOS 4 - BACK TO DOS: CALL 976 AND & (08/12/2026)
+
+NEW
+  EXIT now installs an 8-byte routine at $03D0 in page 3 and the & hook at $03F5 (JMP $03D0), then jumps to the ROM through vector $03F2.
+  In BASIC: CALL 976 (= $03D0, the same re-entry address as DOS 3.3) or the & command reload DOS from disk.
+  How: the routine zeroes $03F4 (invalidates the warm-start check) and jumps to the ROM RESET ($FA62): cold start, which boots the disk.
+  LOSS: reloading DOS overwrites RAM: the BASIC program in memory is lost (save it first); date and time start over.
+  Shell: 3260 B (limit $D00 = 3328; ~68 B to spare).
+  User guide in PDF (10 pages) in the disk package; PDF source (gen.py) in guia/.
+
+TESTED (simulator; NOT the real TK)
+  EXIT -> ROM ">" prompt -> CALL 976 (simulated by setting the PC to $03D0) -> DOS loads again and runs AUTOEXEC; same via & ($03F5).
+  Regression R1-R6: CHKDSK with no errors, DISKCOPY 560/560 equal; only difference from the previous round: bytes in files (+34 B, larger TKDOS4.SYS). CHAM.BAT (%1, SHIFT, CALL) same.
+NOT TESTED
+  Real TK/MiSTer. That the ">" prompt is BASIC's; that BASIC leaves page 3 intact until the CALL; that the TK2000 cold RESET reboots the SDisk 2 on this path (the simulator uses the P5 PROM in slot 1);
+  that & and CALL 976 typed in BASIC reach $03F5/$03D0 (only the PC jump was simulated).
+
+TK-DOS 4 - MILESTONE 1: CLS, EXIT, BATCH WITH %1..%9, SHIFT, CALL, DIR /P (08/12/2026)
+
+NEW
+  CLS        clears the screen.
+  EXIT       leaves DOS for the ROM BASIC/monitor (jump through the warm-start vector $03F2).
+  Batch: %1 to %9 are replaced by the arguments typed after the .BAT name (CHAM.BAT X1 Y1). %0 is not handled.
+  SHIFT      drops the first argument (%2 becomes %1).
+  CALL FILE.BAT args  runs another .BAT and RETURNS to the calling batch (with its arguments restored). Depth 1:
+                      CALL inside a batch started by CALL shows "CALL NESTED TOO DEEP" and does not run.
+                      The calling batch is re-read from disk in the CURRENT folder: if it was in a PATH folder and you are in another, it shows
+                      "CALLING BATCH FILE NOT FOUND" and the batch ends.
+  DIR /P     pauses every 20 lines ("PRESS ANY KEY..."; CTRL-C cancels). DIR /W already existed.
+  /P does not page /W mode.
+  IMPORTANT CHANGE (LOSS): the batch buffer went from 1280 B to 512 B (maximum .BAT = 2 sectors). The shell grew ~430 B and the space came from the buffer.
+    A batch larger than 512 B shows "BATCH FILE TOO LARGE". No .BAT on the disk is that large (AUTOEXEC and BATCH.BAT are small).
+  Shell: 3226 B (limit now $D00 = 3328 B; ~100 B to spare). Future milestones that need shell space will require moving code into a .COM.
+  Sources: sys_shell.asm (ctab, subst, cshift, ccall, cret), wild.asm (/P), build.py (limit), extras_m1.py (test batches), testes/run_reg7.sh.
+
+TESTED (simulator; NOT the real TK)
+  CHAM.BAT X1 Y1: %1..%3 replaced, SHIFT, CALL returns and restores the caller's arguments, nested CALL refused.
+  DIR /P with 47 items: pauses every 20. CLS clears; EXIT reaches the ROM ">" prompt.
+  A 460 B .BAT runs; 620 B and 1056 B ones are refused. Regression R1-R6: CHKDSK with no errors, DISKCOPY 560/560 equal, COPY between drives, no unexpected difference.
+NOT TESTED
+  Real TK/MiSTer in everything. EXIT: unknown whether the ">" prompt is BASIC's and whether BASIC works afterwards (DOS leaves vectors/memory changed); only the jump was seen in the simulator.
+  CALL from a different folder; %n with a 60+ character argument; DIR /P in a folder; /P together with /W.
+
+TK-DOS 4 - DATE AND TIME, NEW AUTOEXEC (08/12/2026)
+
+NEW
+  The disk's AUTOEXEC.BAT is now clean: shows the welcome line, "PRESS ANY KEY...", then asks for the date and time (DATE, TIME).
+    The old test AUTOEXEC was kept as BATCH.BAT (for tests).
+  DATE and TIME (in the DOS folder, found through PATH):
+    DATE            shows "CURRENT DATE: weekday DD/MM/YYYY" and asks for the new date (ENTER keeps it).  DATE 25/12/2026 sets it directly.
+    TIME            shows "CURRENT TIME: HH:MM:SS" and asks for the new time (ENTER keeps it).           TIME 9:15 or TIME 09:15:30 sets it directly.
+    Accepts / - . as separators. Years 1980 to 2099. An invalid date or time shows a message and asks again.
+  The clock lives inside the shell (address $8006) and counts seconds through the key wait.
+  LIMITS (read):
+    - The TK2000 has no real-time clock (per the manual/MiSTer core; not confirmed on your machine). The clock only RUNS while DOS waits for a key
+      (prompt, PAUSE, questions). During commands (disk, COPY, DEFRAG, EDIT, programs) time is NOT counted. So the clock falls behind.
+    - When switched off, date/time are lost; AUTOEXEC asks again.
+    - The calibration is 1023 wait passes = 1 second, measured in the simulator at 998 cycles per pass, for a 1.021 MHz clock (manual value, NOT confirmed to the digit).
+      The real clock error on your TK2000 was not measured.
+    - The date is not written to files (DIR shows no date).
+    - After 31/12/2099 the clock goes out of range and shows a meaningless value.
+  Shell change: the prompt's key wait now reads through SCAN in a loop (like EDIT) instead of RDKEY, so it can count time.
+  Sources: dt.asm (DATE and TIME, same source with MODE=0/1), sys_shell.asm (tick), extras.py (AUTOEXEC and BATCH.BAT), testes/t_relogio.py.
+
+TESTED (simulator; NOT the real TK)
+  Weekday and rollovers (end of day, months of 28/30/31 days, February in leap and non-leap years, end of year) checked against Python's datetime in 7 cases: all OK.
+  Invalid entries (31/02, 25:00, year 2100) refused; setting by argument and by question.
+  Regression R1-R6 (folders, 2 drives, FORMAT B:, DISKCOPY 560/560 equal, COPY between drives, errors): no unexpected difference
+    (run before the last TEXT adjustments of AUTOEXEC and of the time message).
+NOT TESTED
+  Real TK/MiSTer (including key feel at the prompt with the new loop and clock accuracy); how far the clock falls behind in real use; DEFRAG in this DOS folder layout (10 files);
+  EDIT in a folder / from the DOS folder; batch larger than 1280 bytes.
+
+TK-DOS 4 - EDIT (LEFT ARROW DELETES) AND BATCH WITHOUT ECHO (08/12/2026)
+
+NEW
+  EDIT: the LEFT arrow (CTRL-H) now DELETES the character before the cursor, as in the shell and in BASIC. Before, it only moved the cursor (cause: key bound to doleft).
+        CTRL-G moves the cursor left. CTRL-B still deletes. The EDIT help screen was updated.
+  BATCH (AUTOEXEC.BAT and any .BAT): the command is no longer repeated on screen when ECHO is off; only its effect appears.
+        ECHO OFF / ECHO ON turn the batch echo off and on (as in MS-DOS); @ in front of a line hides that line only.
+        Each batch starts with echo ON; the disk's AUTOEXEC.BAT starts with @ECHO OFF. Typed at the prompt, ECHO OFF/ON does nothing.
+  Memory change: the batch buffer moved from $8A00 to $8B00 (the shell grew). Maximum .BAT size dropped from 1536 to 1280 bytes
+        (above that: BATCH FILE TOO LARGE). Stage2 and the .COM programs did not change.
+
+TESTED (simulator; NOT the real TK)
+  Batch: a line with @ does not show the command; ECHO ON shows "A>ECHO ..." and the effect; ECHO OFF hides again; ECHO MARLOS at the prompt shows command and effect (normal prompt behaviour).
+  EDIT: typed ABCDE, two LEFT arrows left ABC; CTRL-G + Z gave ABZC.
+  Regression R1-R6 (folders, 2 drives, FORMAT B:, DISKCOPY 560/560 equal, COPY between drives, errors): no unexpected difference.
+NOT TESTED
+  Real TK/MiSTer (including whether your keyboard's LEFT key produces $88, which the code assumes); .BAT larger than 1280 bytes (BATCH FILE TOO LARGE message); GOTO and IF inside a batch
+  after the buffer change beyond the test AUTOEXEC; EDIT in a folder / from the DOS folder.
+
+TK-DOS 4 - DEFRAG WITH FOLDERS (07/12/2026, 7th release of the day)
+
+NEW (only SCANDISK.COM changed; stage2 and shell did NOT change)
+  DEFRAG (a SCANDISK option) now works with folders. Before, it refused a disk with folders.
+  - Packs the files of the root and of every folder, and the folders themselves (each folder is moved whole, with its 8 sectors), so
+    that files are contiguous and the free space ends up together at the end of the disk.
+  - Limit: 255 items (files + folders). Above that it shows "TOO MANY FILES: DEFRAG NOT DONE" and changes nothing.
+  - SCANDISK.COM and the folder it is in (DOS) are NEVER moved: it is the program that recovers an interrupted DEFRAG and must always be
+    readable. Measured consequence: if there is free space before them, that hole stays (DEFRAG packs the rest but does not move over it).
+  - The recovery journal (track 17, sectors 10 and 11) gained the folder field (bytes 8/9) and a checksum at 10/11. Disks with a DEFRAG
+    interrupted by an EARLIER SCANDISK version are not recovered by this version.
+
+TESTED (simulator; NOT the real TK)
+  - Disk with 3 folders and deliberately fragmented files: 23 items, 11 moved; data of all files identical before/after,
+    exact free map, positions equal to those of an independent checker (the checker was tested with 3 deliberate defects and caught them).
+  - Power cut: 14 evenly spaced points during DEFRAG; at all 14 SCANDISK recovered, integrity OK, result equal to the checker's.
+    An early cut failed (DISK ERROR 51) because the file being moved was SCANDISK.COM itself; cause fixed with the pinned items (above).
+  - Disk with root only (no folders): DEFRAG ok. Second scenario (pinned items in the middle): 2 items moved, P2 and E2.BIN packed after P1.
+  - After DEFRAG: boot, CHKDSK with no errors (23 files), FREE, DIR in a folder, COPY of a file from a folder to B: work.
+  - Regression R1-R6 (folders, 2 drives, FORMAT B:, DISKCOPY 560/560 sectors equal, COPY between drives, errors) with no unexpected difference, 6 min of simulation.
+NOT TESTED
+  Real TK and MiSTer; DEFRAG time on a full disk; DEFRAG in single-drive mode; EDIT inside a folder / from the DOS folder; more than 255 items;
+  disk with a bad sector during DEFRAG; the full SCANDISK flow (surface + DEFRAG) beyond the scenarios above.
+  Headroom: 1 byte free in stage2 and 2 bytes in the shell (any change to these two requires reorganizing).
+
+TK-DOS 4 - FREE AND MEM (07/12/2026, 6th release of the day)
+
+NEW (new programs in the DOS folder; shell and stage2 did NOT change)
+  FREE [A:|B:]   shows VOLUME, TOTAL (143,360 bytes), USED (includes the system), FREE, LARGEST RUN (longest run of free sectors, in bytes)
+                 and how many files and folders are in the root. Reads the volume's free map (sector = 256 bytes). Inside a folder it shows the root.
+  MEM            shows the DOS memory map: 0000-FFFF by region. It is a FIXED map written from the design: it does NOT measure real use.
+                 States that the 16K RAM under the ROM (C100-FFFF) is not used by DOS.
+  There is no HIMEM: DOS needs the ROM switched in (keyboard and screen), so it cannot use the RAM under the ROM.
+
+TESTED (simulator; NOT the real TK)
+  FREE on the current drive and on B: with another disk: FREE equal to the DIR header on both (60,928 and 102,144); file and folder count;
+  inside the DOS folder; an invalid drive letter shows usage; CHKDSK of the new disk with no errors. MEM: screen checked.
+NOT TESTED
+  Real TK/MiSTer; FREE with a drive with no disk (UNREADABLE DISK message only by code, same as WILD); LARGEST RUN was not checked against an independent count
+  (only against the number of free sectors); FREE does not count files inside folders.
+
+TK-DOS 4 - TOOLS IN THE DOS FOLDER + PATH IN AUTOEXEC (07/12/2026, 5th release of the day)
+
+NEW
+  Disk layout   root: TKDOS4.SYS, AUTOEXEC.BAT, WILD.COM, XCOPY.COM (+ sample files). DOS folder: FORMAT, LABEL, DISKCOPY,
+                CHKDSK, EDIT, SCANDISK. AUTOEXEC now starts with "PATH DOS". Typing FORMAT, CHKDSK etc. finds the program in the DOS folder.
+  Why WILD and XCOPY stay in the root   the shell only looks for them in the root. WILD.COM does DIR, MD, CD and PATH: in the DOS folder PATH would never be set.
+                XCOPY is called by COPY with a drive/wildcard/folder through the same path.
+  build.py      DOSFILES variable (comma-separated list; empty = everything in the root, as before).
+
+WARNING (measured consequence)
+  SCANDISK runs the read, but DEFRAG refuses a disk with folders: "DISK WITH FOLDERS: DEFRAG NOT DONE". Since the disk now has the DOS folder,
+  DEFRAG does NOT work on this disk (the refusal already announced). Making DEFRAG folder-aware is new work. (Done later: see 7/12, 7th release.)
+  COPY *.* does not copy the DOS folder: a B disk copied by COPY *.* has no tools (DISKCOPY copies everything).
+  FORMAT B: creates B with TKDOS4.SYS only (as before): B has no DOS folder nor AUTOEXEC.
+
+TESTED (simulator; NOT the real TK)
+  Boot with PATH DOS in AUTOEXEC; DIR shows DOS <DIR>; CHKDSK and LABEL running from the DOS folder; SCANDISK from the DOS folder (100% read + DEFRAG refusal);
+  FORMAT B: running from the DOS folder (B with TKDOS4.SYS only); DISKCOPY from the DOS folder (560/560 equal); COPY *.* A->B; COPY between drives into a folder; COPY of large files; CHKDSK with no errors.
+NOT TESTED
+  MiSTer/real TK; EDIT running from the DOS folder; boot time (PATH loads WILD.COM in AUTOEXEC) and the time of each program (the search remounts the volume);
+  power loss and single drive not re-run.
+SEEN, NOT DIAGNOSED: leftover text from an earlier line appeared on the DIR screen at the end of the XCOPY.COM line, after several exits
+  and scrolls (simulator screen only, once; not investigated whether it comes from DIR or from the ROM scroll).
+
+TK-DOS 4 - PATH (07/12/2026, 4th release of the day)
+
+NEW
+  PATH            with no argument shows the list (empty if none). PATH BIN  |  PATH BIN;UTIL;X  sets up to 3 folders (separator ; or space).
+                  Each new PATH REPLACES the list; PATH ; clears it. It lives in RAM: lost on restart. Put a PATH BIN line in AUTOEXEC.
+                  It does not check that the folder exists (a missing folder in the list is skipped in the search).
+  Search          a typed program (.COM or .BAT): 1) current folder, 2) root, 3) PATH folders in order. The first one found runs.
+                  (before, root only). After it runs, you are back in the folder you were in.
+  Limits          PATH needs WILD.COM in the root (like MD/CD). Maximum 3 folders, folder names up to 20 characters.
+  stage2          CHANGED: fpent routine + 60 bytes of list (3839 of 3840: 1 byte to spare). TKDOS4.SYS 2558 of 2560 (2 bytes to spare).
+                  Very tight: the next feature in the shell or stage2 requires freeing space first.
+
+TESTED (simulator; NOT the real TK)
+  Empty PATH, program outside PATH = BAD COMMAND; PATH NOEXISTE;BIN (missing folder skipped) finds the program in BIN;
+  program running from inside another folder (A/X>) through PATH; the current folder has priority over the root (X/HELLO.COM runs its own, in the root the other runs);
+  PATH set by a .BAT file; PATH ; clears; PATH A;B;C;D keeps only 3; CHKDSK with no errors.
+  Regression: COPY *.* A->B (17 equal), FORMAT B: (TKDOS4.SYS only, 16 headers/16 data fields on 35 tracks), DISKCOPY (560/560 equal), folders (MD/COPY/RD/DEL/CHKDSK),
+  COPY between drives into a folder, COPY of large files with CHKDSK.
+NOT TESTED
+  MiSTer / real TK; real keyboard (the TK2000's ';' was not checked in the real table: if it does not exist, separate with a space); time (each search folder remounts the volume:
+  several seconds per folder, NOT measured); EDIT/SCANDISK/DEFRAG/power loss/1 drive: not re-run after this stage2 change.
+
+TK-DOS 4 - FOLDERS (ONE LEVEL) AND FORMAT FIX - 07/12/2026 (3rd release of the day)
+
+NEW
+  MD NAME         creates a folder in the root (takes 2048 bytes = 8 sectors; up to 64 files inside). One level only: MD inside a folder is refused.
+  RD NAME         removes the folder if it is empty ("FOLDER IS NOT EMPTY" otherwise).
+  CD NAME         enters the folder; CD .. or CD / goes back to the root. The prompt shows A/NAME> inside a folder.
+  Separator       the forward slash "/" (the TK2000 keyboard has no backslash): COPY HELLO.COM DOCS/H.COM, DIR DOCS/, DIR DOCS/*.COM,
+                  TYPE DOCS/L.TXT, DEL DOCS/*.*, REN DOCS/A B. "/NAME" = root. Drive first: COPY X B:DOCS/Y.
+  DIR             shows <DIR> in the long list (the /W list does not mark folders). DIR with no argument is now also done by WILD.COM:
+                  a disk without WILD.COM has NO DIR (stage2's internal listing was removed, by your order).
+  COPY            COPY *.* B: skips folders; COPY from/to a folder and between folders on different drives via XCOPY. With no drive letter on
+                  either side = same disk, no swap prompt.
+  DEL *.*         deletes neither folders nor TKDOS4.SYS.
+  CHKDSK          also checks the contents of each folder.
+  Programs: ALWAYS run from the root (AUTOEXEC and .COM files are in the root). Changing drive sets the current directory back to the root.
+  SCANDISK/DEFRAG: DEFRAG refuses a disk with folders ("DISK WITH FOLDERS: DEFRAG NOT DONE"): it does not know folders.
+
+FIX (my regression, found in this release)
+  FORMAT B: with the new stage2 gave "FORMAT ERROR. RUN SCANDISK". Measured cause: the formatter wrote ~6044 nibbles per track and
+  left ~350 unwritten; an old valid header could remain there; wrsec wrote sector 4's data field after that old header,
+  over the header of sector 0 (track 17). Fix in fmt.inc: 400 sync bytes at the start (2 x 200) and
+  138 at the end of the track; total write ~6570 nibbles (covers the whole revolution at +-3% speed; the overlap with the start falls only
+  in the sync). The write routine is still within a single page (216 bytes, checked for FORMAT, XCOPY and DISKCOPY).
+  The layout of a track formatted by FORMAT/DISKCOPY/COPY changed: GAP1 from 12 to 400 bytes. NOT proven on a real drive.
+
+stage2: fsls removed; new fchdir, fpath; flushpg maps pages $76-$7D to the current folder; fsmount returns to the root. 3686 of 3840 bytes.
+
+TESTED (py65 simulator + nibble Disk II model, 2 drives; NOT the real TK)
+  MD, COPY into a folder, CHKDSK with a folder, RD of a full folder (refused), DEL P1/*.*, DIR of the folder, RD, CHKDSK with no errors (17 files, 64,768 free);
+  COPY *.* A->B with B empty (17 equal files, CHKDSK with no errors on both); cross COPY A->B into a folder (X.COM, 3 .BIN in B:Q/), CHKDSK 23 files with no errors;
+  FORMAT B: (B with TKDOS4.SYS only; 16 headers and 16 data fields on each of the 35 tracks; 2 different B images);
+  DISKCOPY A->B (560/560 sectors equal); COPY of large files between drives with CHKDSK; production disk: MD/COPY/DIR/CD/CHKDSK and boot from B.
+NOT TESTED
+  MiSTer / real TK / SDisk 2 (including the new formatted track layout); real keyboard; time per command in a folder (each operation with a
+  path remounts the volume: wait NOT measured); EDIT inside a folder; DEFRAG (refusal by code only, no test run in this release);
+  power loss, EDIT, SCANDISK, DEFRAG and DISKCOPY/FORMAT with 1 drive and swaps NOT re-run after the stage2 and fmt.inc changes;
+  folder with 64 files (limit); the current directory is not kept per drive; one level only.
+
+HOW TO REBUILD: same as before (BOOT=1 SYS=sys_shell.asm OUT=disk.dsk python3 -I build.py; DEFTEST=extras_x.py for the test disk).
+  testes/t_dbg5.py records every nibble written on tracks 16-18 (the tool that found the cause); pgchk.py checks that the write routine fits in one page.
+
+TK-DOS 4 - WILDCARDS (* AND ?): DIR, DIR /W, DEL, COPY - 07/12/2026 (2nd release of the day)
+
+NEW
+  DIR [A:|B:][PATTERN] [/W]   lists only matching files (DIR *.COM, DIR LO*.*, DIR B:*.BIN). /W = 3 columns of names only.
+                              With no argument, DIR is the earlier one (internal). No matching file: "FILE NOT FOUND".
+  DEL / DELETE PATTERN        with * or ? deletes every match. DEL *.* asks "DELETE ALL FILES? (Y/N)" and KEEPS TKDOS4.SYS.
+                              DEL with an exact name is as before. New alias: DEL.
+  COPY *.* B:  COPY *.COM B:  COPY A:*.TXT B:   copies every match (target is a drive only; target name = source name).
+                              A file that already exists on the target is SKIPPED and counted at the end. A disk error or a full disk stops everything.
+                              With 1 drive (COPY *.* A:) it asks for a disk swap for each file and each block (28 sectors).
+  Pattern rules: * matches the rest of the part (name or extension); ? matches 1 letter; a pattern with a wildcard and no dot becomes ".*"
+                 (so * = *.*). A file with no extension matches *.* .
+  New/changed programs: WILD.COM (new; must be on the current drive), XCOPY.COM (wildcards; buffer now at $A400, blocks of 28
+  sectors), TKDOS4.SYS (2354 bytes; calls WILD.COM). stage2 was NOT changed.
+
+TESTED (simulator; NOT the real TK): DIR *.COM, DIR /W, DIR LO*.*, DIR *.XYZ; DEL *.BAK (2 deleted), DEL *.* with N (cancels) and with Y
+  (16 deleted, TKDOS4.SYS kept, CHKDSK ok); COPY *.* A->B with B empty (16 copied + 1 skipped, 17 files equal byte by byte by an
+  independent decoder); COPY *.BIN A->B and B->A with CHKDSK with no errors on both; COPY L*.* A: with 1 drive, unformatted target,
+  13 simulated swaps (3 equal files).
+NOT TESTED: MiSTer/real TK; real keyboard; time (each file remounts both volumes: a wait of several seconds per file, NOT measured);
+  DEL on a write-protected disk; REN with wildcards and COPY with a wildcard target (they do not exist); COPY's file list
+  limited to 64 (directory size).
+
+TK-DOS 4 - FORMAT B:, LOW-LEVEL FORMAT, DISK SWAP PROMPTS, CURSOR - 07/12/2026
+
+NEW IN THIS RELEASE
+  Cursor        the shell shows a cursor (underline) on the command line. Fixed, it does not blink.
+  FORMAT        FORMAT [A:|B:]. With B: from A: it formats the other drive (low-level format: writes address and data fields
+                on all 35 tracks, works on a blank disk), writes track 0 and TKDOS4.SYS copied from the current drive, creates volume "TKDOS4".
+                A B disk formatted this way boots by itself. Requires a readable track 0 on the current drive. In-place FORMAT keeps only TKDOS4.SYS.
+  COPY / DISKCOPY  unformatted target: asks "FORMAT NOW? (Y/N)" and formats (COPY creates the volume; DISKCOPY formats the 35 tracks).
+  Prompts       COPY and DISKCOPY ask "INSERT SOURCE / TARGET DISK IN X:" and wait for a key (CTRL-C cancels) before touching the disks.
+  1 drive       COPY X A: ... and DISKCOPY A: A: work in RAM and ask for a disk swap per chunk (COPY: blocks; DISKCOPY: passes of 3 tracks).
+                At the end they ask for the system disk back. They use RAM (not the system disk) while you swap.
+  stage2        CHANGED: header search loop in rdtrack and wrsec (the earlier version lost nibbles and did not find some sectors on a
+                freshly formatted track). Uses 3835 of 3840 bytes (5 to spare).
+
+TESTED (py65 simulator + nibble Disk II model; NOT the real TK; the model stores writes by nibble count)
+  Format a blank B (560/560 sectors decoded by an independent decoder); COPY to an unformatted B (formats, creates the volume,
+  equal file); DISKCOPY A->B unformatted (560/560 equal); FORMAT B: from A (track 0 and SYS equal, A intact, B boots);
+  cross COPY A->B and B->A (40 and 100 sectors, equal byte by byte, CHKDSK with no errors); COPY with 1 drive and 7 simulated swap prompts;
+  DISKCOPY A: A: with 25 simulated swaps (560/560 equal); production disk: boot, DIR and CHKDSK with no errors.
+  Full regression (EDIT, SCANDISK, DEFRAG, power loss) was NOT re-run after the stage2 change.
+
+NOT TESTED
+  MiSTer / real TK2000 / SDisk 2: all of the low-level formatting (real bit timing, 10-bit self-sync, the track fitting in
+  one revolution: ~98.5% by calculation, not measured); a drive with no disk; real keyboard; real disk swaps; static cursor only.
+  1-drive mode: does not check that the disk put back is the same; a wrong disk would be written.
+  DISKCOPY does not copy copy-protected disks. COPY: limit of 255 sectors per file.
+
+TK-DOS 4 - TWO DRIVES, LABEL, COPY A<->B, DISKCOPY - 06/12/2026
+
+WHAT IS NEW
+  A: / B:       changes the current drive (the prompt shows the letter). If the drive's disk cannot be read, it returns to A: and warns.
+  LABEL         LABEL = shows the name; LABEL NAME = writes it (up to 11 characters); LABEL B:NAME = writes it on the other drive. DIR shows "VOLUME name".
+  COPY          with ":" in the command: COPY SOURCE B:  |  COPY A:SRC B:DEST  |  COPY B:X A:  (either direction). With no target, uses the source name.
+                Files up to 255 sectors (limit of the directory field), in blocks of 32 sectors; the target directory is only written
+                at the end, after all the data (an error midway = nothing appears on the target). Without ":" the old COPY is used (up to 48 sectors, 1 drive).
+                Runs XCOPY.COM (must be on the current drive). Shows "SECTORS n/total".
+  DISKCOPY      DISKCOPY A: B:  or  B: A:  - copies the 560 sectors block by block, without the file system: works for
+                TK-DOS 3.3 / DOS 3.3 disks and any 16-sector disk with address fields. Asks Y/N (CTRL-C cancels).
+                An unreadable sector on the source becomes zeros on the target and is counted in the final message. Does not copy copy-protected disks.
+                The target must ALREADY be formatted (address fields); DISKCOPY does no low-level format.
+  FORMAT        formats the current drive (shows the letter in the title). The drive must hold a valid TK-DOS 4 volume (keeps TKDOS4.SYS and the name).
+  Programs (.COM) are read from the CURRENT drive: to run FORMAT on B:, the B disk must hold FORMAT.COM.
+
+HOW TO REBUILD
+  BOOT=1 SYS=sys_shell.asm OUT=disk.dsk python3 -I build.py      (DEFTEST=extras_x.py adds GRANDE.BIN 40 sectors and ENORME.BIN 100 sectors)
+  extras.py assembles the .COM files from the .asm files (asm6502.py; S_ = stage2 routines, generated in pre.txt). blk.inc = block routines
+  shared by XCOPY and DISKCOPY. The assembler silently accepts duplicate labels: check for duplicates.
+
+TESTS (py65 simulator + nibble Disk II model with 2 drives, NOT the real TK)
+  Measured results (simulator): LABEL on A and B; COPY A->B and B->A of 1, 40 and 100 sector files, content equal byte by byte
+  (independent decoder); CHKDSK with no errors on both disks; errors: already exists, not found, disk full, unreadable drive;
+  DISKCOPY A->B of a TK-DOS 4 disk (560/560 sectors equal), B->A of a TK-DOS 3.3 disk (560/560 equal), unreadable track
+  (16 sectors zeroed and reported, the rest equal), N cancels (0 writes); FORMAT on B: (A intact).
+
+NOT TESTED
+  MiSTer: mounting a second disk image in drive 2 and drive selection by the core; real TK2000 / SDisk 2 with two drives.
+  Real speed (the motor is only restarted when changing drive: 1 s wait + recalibration on every change; DISKCOPY changes twice per
+  2-track pass: estimate of several minutes, NOT measured).
+  Drive with no disk (reading a track with no readable data may take time; in the simulator only a disk with invalid nibbles was tested).
+  Real keyboard (Y/N, CTRL-C). Copying copy-protected disks. Power loss during the copy.
