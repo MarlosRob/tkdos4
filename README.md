@@ -6,15 +6,17 @@ TK-DOS 4 brings an MS-DOS style command line to the Brazilian TK2000 (Microdigit
 5¼" Disk II drive. It replaces the old DOS 3.3 workflow with folders, wildcards, batch files, two-drive support and
 a complete set of disk utilities, while keeping the original hardware untouched.
 
+![TK-DOS 4 running (simulator)](docs/screenshots.png)
+
 ## Highlights
 
 - **MS-DOS style shell**: `DIR`, `TYPE`, `COPY`, `DEL`, `REN`, `MD`, `RD`, `CD`, `PATH`, `CLS`, `VER`, `ECHO`, `PAUSE`, `REM`, `EXIT`.
 - **Folders and wildcards**: one level of folders, `*` and `?` patterns, `DIR /W /P /S`.
-- **Batch files** (`.BAT`) with `%1`..`%9` arguments, `GOTO`, `IF`, `CALL`, `SHIFT` and an `AUTOEXEC.BAT` at boot.
+- **Batch files** (`.BAT`) with `%1` style arguments, `GOTO`, `IF`, `CALL`, `SHIFT` and an `AUTOEXEC.BAT` at boot.
 - **Two drives** (`A:` and `B:`), with disk-swap prompts when only one drive is present.
 - **Disk utilities**: `FORMAT` (asks for the volume name and copies the disk tools to the new disk), `DISKCOPY`, `XCOPY`,
   `CHKDSK [/F]`, `SCANDISK` (with defragmentation), `LABEL`, `FREE`, `MEM`, `EDIT` (text editor), `DATE` and `TIME`.
-- **Fast disk access**: a new RWTS that reads a whole track in one revolution and decodes it afterwards.
+- **Fast disk access**: a new RWTS that reads a whole track at once and decodes it afterwards.
 - **Return to BASIC and back**: `EXIT` goes to the TK2000 ROM BASIC; `CALL 976` or `&` returns to the DOS.
 
 ## Disk format
