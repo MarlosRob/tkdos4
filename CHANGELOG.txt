@@ -1,3 +1,12 @@
+TK-DOS 4 - VERSION g (13/12/2026)
+Tested only in the simulator (py65 + Disk II and SDisk II models), not on a real TK2000 nor on MiSTer.
+  1. FORMAT writes each sector's address and data fields in separate write sessions, like DOS 3.3 (SDisk II firmware
+     keeps one field per session and dropped the boot sector). Also used by DISKCOPY and COPY's format.
+  2. "/FOLDER", "/FOLDER/", "/FOLDER/NAME" and "/" work in COPY, DEL, REN and TYPE (COPY X A:/DOS copies into DOS).
+  3. COPY onto an existing file asks "OVERWRITE? (Y/N)"; copying a file onto itself is refused.
+  4. New MOVE command (copy, then delete the source; TKDOS4.SYS is never deleted). Wildcards accepted.
+  5. REN with wildcards (REN *.TXT *.BAK). 6. Portuguese EDIT help line fixed.
+
 TK-DOS 4 - ENGLISH EDITION (13/12/2026)
 Everything was tested only in the simulator (py65 + Disk II model), not on a real TK2000 nor on MiSTer.
 

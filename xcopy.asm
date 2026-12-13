@@ -33,6 +33,9 @@ BI = $03CE
 LPL = $03CF
 LPH = $03ED
 LST = $6000
+MV = $03EF
+SCAN = $F043
+WAITREL = $F01B
 
 .org $9000
  lda S_DRV
@@ -481,14 +484,56 @@ d2: lda DNAME,y
  lda S_ENTH
  jsr S_flushpg
  bne egt
+ jsr mvdel
  lda WILD
  bne wnext
  jsr sysk
  lda CUR
  jsr S_chdrv
+ lda MV
+ bne okm
  lda #<mok
  ldx #>mok
  jmp pm
+okm: lda #<mmv
+ ldx #>mmv
+ jmp pm
+; MOVE: apaga a origem depois da copia gravada (o TKDOS4.SYS fica)
+mvdel: lda MV
+ beq mqx
+ ldy #0
+mq1: lda SNAME,y
+ cmp sysn,y
+ bne mq2
+ iny
+ cpy #10
+ bne mq1
+ lda WILD
+ bne mqx
+ sta MV
+mqx: rts
+mq2: lda SD
+ jsr S_chdrv
+ bne mqe
+ lda #<SFOL
+ sta S_D2L
+ lda #>SFOL
+ sta S_D2H
+ ldx SD
+ jsr entf
+ bne mqe
+ ldy #19
+mq3: lda SNAME,y
+ sta S_FNAME,y
+ dey
+ bpl mq3
+ jsr S_fdel
+ beq mqx
+mqe: pla
+ pla
+ lda #<mmd
+ ldx #>mmd
+ jmp efim
 egt: jmp errgrav
 wnext: inc NCP
  jmp wnx2
@@ -526,9 +571,16 @@ wfin: jsr sysk
  jsr at
  lda NCP
  jsr pnum
+ lda MV
+ bne wfm
  lda #<mnc
  ldx #>mnc
  jsr pm
+ jmp wfn
+wfm: lda #<mnm
+ ldx #>mnm
+ jsr pm
+wfn:
  lda NSK
  beq wf1
  jsr pnum
@@ -661,12 +713,45 @@ vazio: lda WILD
 vz1: lda #<mvz
  ldx #>mvz
  jmp efim
-existe: lda WILD
+; destino ja existe: o mesmo arquivo da origem nao pode; senao pergunta se substitui (como no MS-DOS)
+existe: lda SD
+ cmp DD
+ bne ex2
+ ldy #22
+ lda (S_ENTL),y
+ cmp FSL
+ bne ex2
+ iny
+ lda (S_ENTL),y
+ cmp FSH
+ bne ex2
+ lda WILD
  beq ex1
  jmp wskip
-ex1: lda #<mex
- ldx #>mex
+ex1: lda #<msm
+ ldx #>msm
  jmp efim
+ex2: lda #<msu
+ ldx #>msu
+ jsr pm
+ jsr WAITREL
+ex3: jsr SCAN
+ bcc ex3
+ pha
+ jsr COUT
+ lda #$8D
+ jsr COUT
+ pla
+ cmp #$D3
+ beq ex4
+ lda WILD
+ beq ex5
+ jmp wskip
+ex5: jmp cancel
+ex4: jsr S_fdel
+ beq ex6
+ jmp errgrav
+ex6: jmp y4
 cheio: lda #<mch
  ldx #>mch
  jmp efim
@@ -770,6 +855,17 @@ mtd: .asc " ENTRE DRIVES"
  .byte 0
 mpg: .asc "SETORES "
  .byte 0
+msu: .asc "O ARQUIVO JA EXISTE NO DESTINO. SUBSTITUIR? (S/N) "
+ .byte 0
+msm: .asc "NAO DA PARA COPIAR UM ARQUIVO SOBRE ELE MESMO"
+ .byte $8D,0
+mmv: .asc "ARQUIVO MOVIDO"
+ .byte $8D,0
+mnm: .asc " ARQUIVO(S) MOVIDO(S)"
+ .byte $8D,0
+mmd: .asc "COPIADO, MAS A ORIGEM NAO FOI APAGADA"
+ .byte $8D,0
+sysn: .asc "TKDOS4.SYS"
 mok: .asc "ARQUIVO COPIADO"
  .byte $8D,0
 mel: .asc "ERRO DE LEITURA NA ORIGEM - NADA FOI GRAVADO NO DIRETORIO"

@@ -43,7 +43,10 @@ LAB = $7410
  cmp #6
  bne pv1
  jmp ppath
-pv1: cmp #3
+pv1: cmp #7
+ bne pv2
+ jmp rn7p
+pv2: cmp #3
  bcc tk
  jmp pasta
 tk: lda LBUF,x
@@ -168,7 +171,10 @@ tp5: lda S_FNAME,y
  sta PAT+2
 tp6: jsr wnorm
 tp9: lda VERB
- cmp #2
+ cmp #7
+ bne tp9b
+ jmp cren7
+tp9b: cmp #2
  bne tdir
  jmp cdel
 tdir: jmp cdir
@@ -838,6 +844,212 @@ mfu: .asc "SEM ESPACO OU DIRETORIO CHEIO"
  .byte $8D,0
 mpv: .asc "PASTA NAO ESTA VAZIA"
  .byte $8D,0
+; ---- REN com curinga (verbo 7): REN [d:][PASTA/]PADRAO NOVOPADRAO, como no MS-DOS
+; o novo padrao nao tem drive nem pasta; ? copia a letra do nome antigo, * copia o resto da parte (nome ou extensao)
+rn7p: ldx ARG
+ jsr pn
+ bcs r7u
+ sta TGT
+ ldy #19
+r71: lda S_FNAME,y
+ sta NPAT,y
+ dey
+ bpl r71
+ ldx PNX
+r72: lda LBUF,x
+ cmp #$A0
+ bne r73
+ inx
+ bne r72
+r73: lda LBUF+1,x
+ cmp #$BA
+ beq r7u
+ jsr pn
+ bcs r7u
+ ldy #19
+r74: lda S_FNAME,y
+ cmp #$AF
+ beq r7u
+ sta PAT,y
+ dey
+ bpl r74
+ jsr wnorm
+ ldy #19
+r75: lda PAT,y
+ tax
+ lda NPAT,y
+ sta PAT,y
+ txa
+ sta NPAT,y
+ dey
+ bpl r75
+ jmp tkp
+r7u: jmp usage
+cren7: lda #0
+ sta BI
+ sta ND
+ sta SKP
+ sta NDUP
+r7a: jsr eptr
+ ldy #0
+ lda (S_CMPL),y
+ beq r7n
+ jsr wmatch
+ bcc r7n
+ ldy #20
+ lda (S_CMPL),y
+ cmp #4
+ beq r7n
+ jsr issys
+ bcs r7b
+ inc SKP
+ jmp r7n
+r7b: jsr wren
+ jsr S_ffind
+ bcs r7c
+ inc NDUP
+ jmp r7n
+r7c: jsr eptr
+ ldy #19
+r7d: lda S_FNAME,y
+ sta (S_CMPL),y
+ dey
+ bpl r7d
+ lda S_CMPL+1
+ jsr S_flushpg
+ beq r7e
+ jsr S_pnum
+ lda #<mde
+ ldx #>mde
+ jsr pm
+ jmp sair
+r7e: inc ND
+r7n: inc BI
+ lda BI
+ cmp #64
+ bcc r7a
+ lda SKP
+ beq r7f
+ lda #<msy
+ ldx #>msy
+ jsr pm
+r7f: lda NDUP
+ beq r7g
+ jsr pnum
+ lda #<mrj
+ ldx #>mrj
+ jsr pm
+r7g: lda ND
+ bne r7h
+ lda SKP
+ ora NDUP
+ bne r7i
+ lda #<mnf
+ ldx #>mnf
+ jsr pm
+r7i: jmp sair
+r7h: jsr pnum
+ lda #<mrn
+ ldx #>mrn
+ jsr pm
+ jmp sair
+; wren: nome novo em S_FNAME a partir do antigo em (S_CMPL) e do padrao NPAT
+wren: ldy #0
+wr1: lda (S_CMPL),y
+ cmp #$AE
+ beq wr2
+ cmp #$A0
+ beq wr2
+ iny
+ cpy #20
+ bcc wr1
+wr2: sty OBE
+ ldy #19
+wr3: lda (S_CMPL),y
+ cmp #$A0
+ bne wr4
+ dey
+ bpl wr3
+wr4: iny
+ sty OEND
+ lda #0
+ sta OI
+ tax
+ tay
+ lda OBE
+ sta OLIM
+ jsr wrp
+ lda NPAT,x
+ cmp #$AE
+ bne wr9
+ jsr wput
+ inx
+ ldy OBE
+ cpy OEND
+ bcs wr5
+ iny
+wr5: lda OEND
+ sta OLIM
+ jsr wrp
+wr9: ldy OI
+ lda #$A0
+wra: cpy #20
+ bcs wrb
+ sta S_FNAME,y
+ iny
+ bne wra
+wrb: rts
+; wrp: uma parte do padrao (ate '.' ou fim); Y = posicao no nome antigo, OLIM = fim da parte antiga
+wrp: cpx #20
+ bcs wrq
+ lda NPAT,x
+ cmp #$AE
+ beq wrq
+ cmp #$A0
+ beq wrq
+ cmp #$AA
+ bne wrs
+wrt: cpy OLIM
+ bcs wru
+ lda (S_CMPL),y
+ jsr wput
+ iny
+ bne wrt
+wru: inx
+ cpx #20
+ bcs wrq
+ lda NPAT,x
+ cmp #$AE
+ bne wru
+wrq: rts
+wrs: cmp #$BF
+ bne wrv
+ cpy OLIM
+ bcs wrw
+ lda (S_CMPL),y
+wrv: jsr wput
+wrw: inx
+ iny
+ jmp wrp
+wput: sty OY
+ ldy OI
+ cpy #20
+ bcs wp9
+ sta S_FNAME,y
+ inc OI
+wp9: ldy OY
+ rts
+NPAT: .fill 20,$A0
+NDUP: .byte 0
+OBE: .byte 0
+OEND: .byte 0
+OLIM: .byte 0
+OI: .byte 0
+OY: .byte 0
+mrn: .asc " ARQUIVO(S) RENOMEADO(S)"
+ .byte $8D,0
+mrj: .asc " NAO RENOMEADO(S): NOME JA EXISTE"
+ .byte $8D,0
 sysn: .asc "TKDOS4.SYS"
 PAT: .fill 20,$A0
 PSX: .byte 0
@@ -865,5 +1077,5 @@ mde: .asc " = ERRO DE DISCO"
  .byte $8D,0
 mdv: .asc "DISCO ILEGIVEL NESTE DRIVE"
  .byte $8D,0
-mus: .asc "USO: DIR [A:|B:][PADRAO] [/W] [/P]  DEL PADRAO"
+mus: .asc "USO: DIR [A:|B:][PADRAO] [/W] [/P]  DEL PADRAO  REN PADRAO NOVO"
  .byte $8D,0

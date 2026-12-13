@@ -921,6 +921,9 @@ ctab: .asc "DIR"
  .asc "COPY"
  .byte 0
  .word ccopy
+ .asc "MOVE"
+ .byte 0
+ .word cmove
  .asc "REM"
  .byte 0
  .word crem
@@ -1123,7 +1126,12 @@ dl1a: jsr S_fdel
  jmp nofile
 dl3: jmp diskerr
 dl2: rts
-cren: jsr getname
+cren: jsr hasw
+ bcc crn0
+ lda #7
+ sta $03EF
+ jmp cwild
+crn0: jsr getname
  bcc rn1
  jmp missing
 rn1: jsr npath
@@ -1164,6 +1172,8 @@ rn5: lda N2,y
  jmp diskerr
 rn6: rts
 rnb: jmp ifbad
+cmove: lda #1
+ bne cmv2
 ; npath: como S_fpath, aceitando "/PASTA/NOME" (barra no inicio = raiz)
 npath: lda S_FNAME
  cmp #$AF
@@ -1186,7 +1196,8 @@ np3: lda S_FNAME+1,x
  sta S_FNAME+19
 npx: jmp S_fpath
 ; todo COPY vai ao XCOPY.COM (pasta, drive, curinga, nome de pasta no destino)
-ccopy:
+ccopy: lda #0
+cmv2: sta $03EF
 cxx: jsr toroot
  lda #<xcn
  sta S_D2L

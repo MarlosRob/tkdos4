@@ -1,3 +1,18 @@
+TK-DOS 4 - VERSAO g (13/12/2026): FORMAT NO SDISK, COPY PARA "/PASTA", SUBSTITUIR, MOVE, REN COM CURINGA
+Tudo testado so no simulador (py65 + modelo do Disk II e modelo do SDisk II), nao no TK2000 real nem no MiSTer.
+  1. FORMAT: o formatador gravava a trilha inteira numa sessao so. O SDisk II (firmware do Nishida) guarda um campo por
+     sessao e descartava a gravacao do setor de partida. Agora grava, como o DOS 3.3, o endereco e o dado de cada setor em
+     sessoes separadas, com 32 ciclos por byte (40 nos de sincronia). Vale para FORMAT, DISKCOPY e COPY que formata.
+  2. COPY ARQ A:/DOS dizia "O ARQUIVO JA EXISTE". Causa: "/DOS" era lido como arquivo DOS na raiz. Agora "/PASTA",
+     "/PASTA/", "/PASTA/NOME" e "/" funcionam em COPY, DEL, REN e TYPE. Mesmo drive na origem e no destino = mesmo disco
+     (nao pede troca de disco).
+  3. COPY sobre arquivo que ja existe pergunta "SUBSTITUIR? (S/N)", tambem com curinga. Copiar um arquivo sobre ele
+     mesmo da aviso e nao apaga nada.
+  4. MOVE [d:]ORIGEM [d:][DESTINO]: copia e apaga a origem (o TKDOS4.SYS nunca e apagado). Aceita curinga.
+  5. REN com curinga: REN *.TXT *.BAK, REN A?.TXT B?.TXT (como no MS-DOS). O nome novo nao aceita drive nem pasta.
+  6. EDIT: linha de ajuda em portugues cabia fora da caixa.
+  Diferenca que continua: COPY com curinga no nome de destino (COPY *.TXT *.BAK) nao existe.
+
 TK-DOS 4 - VERSAO e (13/12/2026): NOME DO DISCO NO FORMAT, FERRAMENTAS DE DISCO NO DISCO FORMATADO,
 CHKDSK E SCANDISK COM A: E B:
 Tudo testado so no simulador (py65 + modelo do Disk II), nao no TK2000 real nem no MiSTer.
