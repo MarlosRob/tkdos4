@@ -1,3 +1,26 @@
+TK-DOS 4 - VERSION i (14/12/2026): FORMAT B: ON A MECHANICAL DRIVE
+Tested only in the simulator (py65 + Disk II model with real sync timing, and SDisk II model), not on a real TK2000 nor on MiSTer.
+  1. FORMAT B: on a mechanical drive (SDisk as A) reached 100% and then "FORMAT ERROR"; B: then said the disk was
+     unreadable. DOS 3.3 INIT on the same disk worked. Cause (read in the code, reproduced in the simulator with drive B
+     holding a disk formatted by DOS 3.3 INIT): FORMAT writes each sector's address and data in separate write sessions
+     (needed for the SDisk); a 1-2 byte window between them is never written and keeps the old disk content. When that
+     old byte is D5, the stage 2 reader took it as the data prologue, failed AA AD and gave up on the sector; DOS 3.3 RWTS
+     keeps searching. Simulator (seed 1): DISK ERROR 34 on DIR of B. The SDisk is immune: it stores sectors, not tracks.
+     Fixes: (a) FORMAT (and DISKCOPY/XCOPY when they format) erases the whole track with one FF-only write session before
+     formatting, like DOS 3.3 INIT; with no D5 the SDisk stores nothing from it. About 0.2 s more per track.
+     (b) the reader searches the data field like DOS 3.3 RWTS: a D5 not followed by AA AD no longer ends the search.
+     Every stage 2 address used by .COM programs is the same as in version h.
+     (c) after any error FORMAT returns to the system drive, as on normal completion (in the simulator version h already
+     showed A> and drive A's files after the error; nothing changes on screen).
+     Simulator proof: 6 drive-B disks from DOS 3.3 INIT (seeds 1-6): FORMAT B:, B: and DIR correct; on all 35 tracks the
+     16 sectors have the data field right after the address and no old D5. A disk version h formatted badly (seed 1):
+     with version i, DIR and CHKDSK on B report no errors. Regression: 1-drive FORMAT on the SDisk (pause 0, 60,000 and
+     500,000 cycles, PT and EN), 2-drive R1-R6 (COPY, MD/RD, FORMAT B:, DISKCOPY identical sector by sector).
+     New tests: testes/t_dosb.py (FORMAT B: over a DOS 3.3 disk) and testes/scan_trilhas.py (reads the written tracks).
+     testes/modelos/diskmodel.py with DTEMPO=1 places each byte by time (a 40-cycle sync takes 1.25 bytes); without it
+     the model packs bytes and shows a false failure on sector 0.
+     Not measured: nothing ran on a real TK2000 or on a mechanical drive.
+
 TK-DOS 4 - VERSION h (13/12/2026)
 Tested only in the simulator (py65 + Disk II model and SDisk II model with a write pause), not on a real TK2000 nor on MiSTer.
   1. FORMAT reached 100%, then "FORMAT ERROR. RUN SCANDISK", and the disk had no WILD.COM. Cause: stage 2 waited at most

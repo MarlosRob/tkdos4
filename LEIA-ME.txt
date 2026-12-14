@@ -1,3 +1,28 @@
+TK-DOS 4 - VERSAO i (14/12/2026): FORMAT B: COM DRIVE MECANICO
+Tudo testado so no simulador (py65 + modelo do Disk II com tempo real dos sincronismos e modelo do SDisk II), nao no
+TK2000 real nem no MiSTer.
+  1. FORMAT B: num drive mecanico (SDisk no A) chegava a 100% e dava "ERRO NA FORMATACAO"; depois, B: dava
+     "DISCO ILEGIVEL NESTE DRIVE". O INIT do DOS 3.3 no mesmo disco funcionava. Causa lida no codigo e reproduzida no
+     simulador com o drive B tendo um disco formatado pelo INIT do DOS 3.3: o FORMAT grava o endereco e os dados de cada
+     setor em gravacoes separadas (preciso para o SDisk); entre elas fica uma janela de 1 ou 2 bytes que nao e gravada
+     e guarda o que o disco tinha antes. Quando esse byte antigo e D5, o leitor do estagio 2 tomava o D5 pelo inicio dos
+     dados, nao achava AA AD e desistia do setor; o RWTS do DOS 3.3 continua procurando. No simulador (semente 1): ERRO
+     DE DISCO 34 no DIR do B. O SDisk nao tem o problema porque guarda setores, nao a trilha gravada.
+     Correcoes: (a) o FORMAT (e DISKCOPY/XCOPY que formatam) apaga a trilha inteira com uma gravacao so de FF antes de
+     formatar, como o INIT do DOS 3.3; sem D5, o SDisk nao guarda nada dessa gravacao. Mais ~0,2 s por trilha.
+     (b) o leitor procura o campo de dados como o RWTS do DOS 3.3: um D5 que nao fecha D5 AA AD nao encerra a busca.
+     Todos os enderecos do estagio 2 usados pelos programas .COM ficaram iguais aos da versao h.
+     (c) depois de qualquer erro o FORMAT volta ao drive do sistema, como no fim normal (no simulador a versao h ja
+     mostrava A> e os arquivos do A depois do erro; nada muda na tela).
+     Provas no simulador: 6 discos B do INIT do DOS 3.3 (sementes 1 a 6): FORMAT B:, B: e DIR certos; nas 35 trilhas,
+     os 16 setores tem o campo de dados logo depois do endereco e nenhum D5 antigo. Disco que a versao h formatou mal
+     (semente 1): com a versao i, DIR e CHKDSK no B sem erro. Regressao: FORMAT com 1 drive no SDisk (pausa 0, 60.000
+     e 500.000 ciclos, PT e EN), R1 a R6 de 2 drives (COPY, MD/RD, FORMAT B:, DISKCOPY igual setor a setor).
+     Testes novos: testes/t_dosb.py (FORMAT B: em disco do DOS 3.3) e testes/scan_trilhas.py (le as trilhas gravadas).
+     O modelo testes/modelos/diskmodel.py com DTEMPO=1 posiciona cada byte pelo tempo (sincronismo de 40 ciclos ocupa
+     1,25 byte); sem isso o modelo junta os bytes e cria uma falha falsa no setor 0.
+     Nao medido: nada rodou no TK2000 real nem no drive mecanico dele.
+
 TK-DOS 4 - VERSAO h (13/12/2026): FORMAT NO SDISK II (WILD.COM NAO ENCONTRADO), COPY *.X /PASTA, COPY CON
 Tudo testado so no simulador (py65 + modelo do Disk II e modelo do SDisk II com pausa de gravacao), nao no TK2000 real
 nem no MiSTer.

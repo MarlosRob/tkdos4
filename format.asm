@@ -364,14 +364,7 @@ fx9c: jsr S_fsmount
  jmp pm
 fo3a: jsr rdlab
  jsr conta
- lda TGT
- cmp CUR
- beq fo3b
- lda CUR
- jsr S_chdrv
-fo3b: ldx #0
- ldy #12
- jsr at
+ jsr tocur
  lda #<mok
  ldx #>mok
  jsr pm
@@ -528,10 +521,25 @@ cn3: dey
 FRL: .byte 0
 FRH: .byte 0
 NOVA: .byte 0
-ferr2: pla
-ferr: ldx #0
+; volta ao drive do sistema se o destino era outro (fim normal e erro) e posiciona a linha 12
+tocur: lda TGT
+ cmp CUR
+ beq tc1
+ lda CUR
+ jsr S_chdrv
+tc1: ldx #0
  ldy #12
- jsr at
+ jmp at
+; X = X+32 (proxima entrada da tabela KT), Z=1 no fim (192)
+nx32: txa
+ clc
+ adc #32
+ tax
+ cpx #192
+ rts
+ferr2: pla
+; qualquer erro: volta ao drive do sistema (como no fim normal), para o B: com disco ruim nao prender o shell
+ferr: jsr tocur
  lda #<mer
  ldx #>mer
  jmp pm
@@ -737,11 +745,7 @@ qik1: lda KT,x
  lda DL
  cmp KT+24,x
  bcc qik4
-qik3: txa
- clc
- adc #32
- tax
- cpx #192
+qik3: jsr nx32
  bne qik1
  clc
  rts
@@ -764,11 +768,7 @@ mk1: lda KT,x
  jsr S_bmrun
  pla
  tax
-mk2: txa
- clc
- adc #32
- tax
- cpx #192
+mk2: jsr nx32
  bne mk1
  rts
 ; depois de gravar o sistema: no proprio disco devolve a entrada (o arquivo ficou no lugar);
@@ -804,11 +804,8 @@ ex2: lda KT,x
  jmp ex9
 exf: lda #$FF
  rts
-ex9: lda KOFF
- clc
- adc #32
- tax
- cpx #192
+ex9: ldx KOFF
+ jsr nx32
  beq ex10
  jmp ex1
 ex10: lda #0
@@ -829,11 +826,7 @@ ez0: lda #0
  bcc ez1
  lda #$FF
  sta KT+21,x
-ez1: txa
- clc
- adc #32
- tax
- cpx #192
+ez1: jsr nx32
  bne ez0
 ; ainda falta algum?
 eb: ldx #0
@@ -841,11 +834,7 @@ eb0: lda KT,x
  beq eb0n
  lda KT+21,x
  beq eb2
-eb0n: txa
- clc
- adc #32
- tax
- cpx #192
+eb0n: jsr nx32
  bne eb0
  lda #0
  rts
@@ -914,11 +903,8 @@ en2k: ldx KOFF
  beq en3
  lda #0
  jsr S_fchdir
-en3: lda KOFF
- clc
- adc #32
- tax
- cpx #192
+en3: ldx KOFF
+ jsr nx32
  beq zb1
  jmp en2
 zb1:
@@ -959,11 +945,8 @@ en5: stx KOFF
  ldx KOFF
  lda #$FF
  sta KT+21,x
-en6: lda KOFF
- clc
- adc #32
- tax
- cpx #192
+en6: ldx KOFF
+ jsr nx32
  bne en5
  jmp eb
 enfj: jmp enf

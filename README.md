@@ -45,7 +45,6 @@ TK-DOS 4 uses its own file system on the standard Disk II layout (35 tracks × 1
 | `testes/` | regression and end-to-end test scripts |
 | `lang_en.py` | English screen texts used by the English build |
 | `guia/` | user guides in English (`TKDOS4_User_Guide.pdf`, `gen_en.py`) and Portuguese (`TKDOS4_Guia_de_uso.pdf`, `gen.py`) |
-| `cobol80/` | COBOL-80 compiler for TK-DOS 4: sources (`cobol/`, `ferramentas/`), binaries and guide (`bin/`) |
 | `CHANGELOG.txt` | release notes for every version (English) |
 | `LEIA-ME.txt` | release notes for every version (Portuguese) |
 
@@ -83,22 +82,8 @@ included. Some scripts in `testes/` still use the author's working folders and m
 
 ## Status
 
-Current version: **e** (13 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator.
+Current version: **i** (14 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only, not on a real TK2000.
 Testing on real TK2000 hardware is in progress.
-
-## COBOL-80 compiler
-
-`cobol80/` holds a native 6502 COBOL-80 compiler for TK-DOS 4 (the language of Microsoft COBOL-80 V3.0, written from
-scratch; no Z80 code is translated). It compiles a `.CBL` source into a `.COM` program that runs on TK-DOS 4.
-
-- **V1.1** (14 Dec 2026, current): the runtime routines live in one shared file, `COBRT.LIB`, loaded at `$AB00-$BFFF`,
-  instead of inside every program; each compiled `.COM` is about 5 KB smaller. Programs compiled with V1.0 still run alone.
-- **V1.0** (13 Dec 2026): first release, in the previous commit.
-- `cobol80/bin/` has `COBOL.COM`, `COBOL.OVL`, `COBFIL.LIB`, `COBRT.LIB`, the guide (Portuguese PDF) and 8 example programs.
-  The delivery `.dsk` is not included, for the same boot-sector reason as above.
-- Build: build the TK-DOS 4 disk first (it writes `pre.txt`), then from `cobol80/cobol` run `TKDOS=../.. python3 cbuild.py`.
-  `cobol80/LEIAME.txt` lists every file (Portuguese).
-- Tested only in the simulator; not yet on a real TK2000. Compiling needs a TK2000 with 64K.
 
 ## Author
 

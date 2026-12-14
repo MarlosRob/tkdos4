@@ -10,62 +10,6 @@ FTK = $03EB
 GAP1 = 200
 GAPT = 138
 GAP3 = 9
-; A = trilha: monta as tabelas
-mkadr: sta FT2
- ldx #0
- ldy #0
-ma1: lda #$D5
- sta $0900,y
- iny
- lda #$AA
- sta $0900,y
- iny
- lda #$96
- sta $0900,y
- iny
- lda #$FE
- jsr e44
- lda FT2
- jsr e44
- txa
- jsr e44
- lda FT2
- eor #$FE
- sta FT3
- txa
- eor FT3
- jsr e44
- lda #$DE
- sta $0900,y
- iny
- lda #$AA
- sta $0900,y
- iny
- lda #$EB
- sta $0900,y
- iny
- iny
- iny
- inx
- cpx #16
- bne ma1
- ldx #5
-ma2: lda ptab,x
- sta $0A00,x
- dex
- bpl ma2
- rts
-e44: pha
- lsr a
- ora #$AA
- sta $0900,y
- iny
- pla
- ora #$AA
- sta $0900,y
- iny
- rts
-ptab: .byte $D5,$AA,$AD,$DE,$AA,$EB
 ; --- gravacao como o DOS 3.3 (INIT): cada setor em DUAS gravacoes separadas.
 ; Gravacao 1: sincronismos + campo de endereco (14 bytes) + FF, desliga. Gravacao 2: 5 sincronismos + campo de dados
 ; (D5 AA AD, 343 nibbles $96, DE AA EB) + FF, desliga. O SDisk II guarda um campo por gravacao: endereco e dados
@@ -208,7 +152,24 @@ fmttrk: ldx #$10
  lda $C08C,x
  lda #$55
  rts
-fw1: lda #0
+; apaga a trilha inteira numa gravacao so de FF (27 x 256 bytes de 32 ciclos, mais de uma volta; 36 ciclos a cada 256), como faz o INIT do DOS 3.3: nada do disco
+; antigo fica nas janelas entre as gravacoes. Sem D5, o SDisk II nao guarda nada dessa gravacao.
+fw1: ldx #27
+ lda #$FF
+ sta $C09F
+fe1: sta $C09D
+ cmp $C09C
+ jsr d12
+ pha
+ pla
+ dey
+ bne fe1
+ dex
+ bne fe1
+fe1e:
+ ldx #$10
+ jsr foff
+ lda #0
  sta FSC
  ldy #F0SY
 fs1: sty FPV
@@ -231,6 +192,63 @@ fs1: sty FPV
  bne fs1
  lda #0
  rts
+; (mkadr fica depois de fmttrk para fwa e fwd caberem na mesma pagina sem preenchimento)
+; A = trilha: monta as tabelas
+mkadr: sta FT2
+ ldx #0
+ ldy #0
+ma1: lda #$D5
+ sta $0900,y
+ iny
+ lda #$AA
+ sta $0900,y
+ iny
+ lda #$96
+ sta $0900,y
+ iny
+ lda #$FE
+ jsr e44
+ lda FT2
+ jsr e44
+ txa
+ jsr e44
+ lda FT2
+ eor #$FE
+ sta FT3
+ txa
+ eor FT3
+ jsr e44
+ lda #$DE
+ sta $0900,y
+ iny
+ lda #$AA
+ sta $0900,y
+ iny
+ lda #$EB
+ sta $0900,y
+ iny
+ iny
+ iny
+ inx
+ cpx #16
+ bne ma1
+ ldx #5
+ma2: lda ptab,x
+ sta $0A00,x
+ dex
+ bpl ma2
+ rts
+e44: pha
+ lsr a
+ ora #$AA
+ sta $0900,y
+ iny
+ pla
+ ora #$AA
+ sta $0900,y
+ iny
+ rts
+ptab: .byte $D5,$AA,$AD,$DE,$AA,$EB
 ; formata as 35 trilhas do drive atual (desenha a barra). C=1 se protegido
 llfmt: lda #0
  sta FTK

@@ -383,11 +383,12 @@ okt: lda SECT
  lda #40
  sta TMP
 rd1: jsr rdnib
- cmp #$D5
+rj: cmp #$D5
  beq rd2
  dec TMP
  bne rd1
  jmp ra
+; como o RWTS do DOS 3.3: se D5 nao vier seguido de AA AD, o nibble lido volta a ser testado e a busca continua (limite TMP)
 rd2: jsr rdnib
  cmp #$AA
  bne rj
@@ -419,7 +420,10 @@ lc: lda $C09C
  sta NIBL
  sta NIBH
  jmp ra
-rj: jmp ra
+; 3 bytes livres: mantem todos os enderecos do estagio 2 iguais aos da versao anterior (programas .COM chamam por endereco)
+ nop
+ nop
+ nop
 ; ---- decodifica o setor fisico SECT (bruto em $4000+SECT*$200) para $6000+SECT*$100. A=0 ok, $33 erro.
 decode: lda SECT
  asl a
