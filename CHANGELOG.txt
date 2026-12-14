@@ -14,8 +14,8 @@ Tested only in the simulator, not on a real TK2000 nor on MiSTer.
      DOS 3.3 disk (seeds 1, 2, 3 in PT, 1 in EN); 1-drive FORMAT on the SDisk (PT and EN, pause 60,000, 560 more
      writes = 35 tracks x 16 sectors, CHKDSK no errors); COPY *.COM B: (PT and EN) and DISKCOPY A: B: (PT) to an
      unformatted disk in B (formats, copies, CHKDSK no errors). Not measured: nothing ran on a real TK2000 or his mechanical drive. The
-     physical mechanism of the failure is not proven; only that the sectors rewritten by the normal routine were
-     read on his TK.
+     physical mechanism of the failure is not proven. Measured on his TK: 12 of 16 sectors read. Deduced from the code
+     (not measured): they are the 12 that FORMAT used to rewrite with the normal routine.
 
 TK-DOS 4 - VERSION j (14/12/2026): FORMAT SHOWS THE DISK STATE ON ERROR
 Tested only in the simulator, not on a real TK2000 nor on MiSTer.

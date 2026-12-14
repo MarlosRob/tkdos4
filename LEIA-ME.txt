@@ -14,8 +14,8 @@ Tudo testado so no simulador, nao no TK2000 real nem no MiSTer.
      do DOS 3.3 (sementes 1, 2 e 3 em PT, 1 em EN); FORMAT com 1 drive no SDisk (PT e EN, pausa 60.000, 560
      gravacoes a mais = 35 trilhas x 16 setores, CHKDSK sem erro); COPY *.COM B: (PT e EN) e DISKCOPY A: B:
      (PT) para disco sem formatacao no B (formata, copia, CHKDSK sem erro). Nao medido: nada rodou no TK2000 real nem no drive mecanico dele.
-     O mecanismo fisico da falha nao esta provado; esta provado so que os setores regravados pela rotina normal
-     foram lidos no TK dele.
+     O mecanismo fisico da falha nao esta provado. Medido no TK dele: 12 de 16 setores lidos. Deduzido do codigo
+     (nao medido): sao os 12 que o FORMAT regravava pela rotina normal.
 
 TK-DOS 4 - VERSAO j (14/12/2026): FORMAT MOSTRA O ESTADO DO DISCO QUANDO DA ERRO
 Tudo testado so no simulador, nao no TK2000 real nem no MiSTer.
