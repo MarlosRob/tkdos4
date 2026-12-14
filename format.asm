@@ -149,33 +149,25 @@ fvc: lda $7500,x
  jsr COUT
  lda #$BA
  jsr COUT
- ldx #0
  ldy #4
- jsr at
  lda #<mw1
  ldx #>mw1
- jsr pm
- ldx #0
+ jsr apm
  ldy #6
- jsr at
  lda #<mw2
  ldx #>mw2
- jsr pm
+ jsr apm
  lda TGT
  cmp CUR
  bne fw3
- ldx #0
  ldy #8
- jsr at
  lda #<mw4
  ldx #>mw4
- jsr pm
-fw3: ldx #0
- ldy #10
- jsr at
+ jsr apm
+fw3: ldy #10
  lda #<mw3
  ldx #>mw3
- jsr pm
+ jsr apm
 fk1: jsr WAITREL
 fk2: jsr SCAN
  bcc fk2
@@ -185,12 +177,10 @@ fk2: jsr SCAN
  beq fcan
  cmp #$83
  bne fk1
-fcan: ldx #0
- ldy #12
- jsr at
+fcan: ldy #12
  lda #<mcan
  ldx #>mcan
- jmp pm
+ jmp apm
 go: jsr HOME
  ldx #12
  ldy #1
@@ -206,18 +196,14 @@ go: jsr HOME
  jsr COUT
  lda #$BA
  jsr COUT
- ldx #0
  ldy #4
- jsr at
  lda #<mfor
  ldx #>mfor
- jsr pm
- ldx #0
+ jsr apm
  ldy #14
- jsr at
  lda #<mnd
  ldx #>mnd
- jsr pm
+ jsr apm
  ldx #1
  ldy #8
  jsr at
@@ -288,12 +274,10 @@ tskip: lda TT
  cmp #35
  bne tl
 ; refaz o sistema de arquivos
- ldx #0
  ldy #12
- jsr at
  lda #<mfs
  ldx #>mfs
- jsr pm
+ jsr apm
  ldx #255
  lda #0
 fz1: sta $7600,x
@@ -539,9 +523,36 @@ nx32: txa
  rts
 ferr2: pla
 ; qualquer erro: volta ao drive do sistema (como no fim normal), para o B: com disco ruim nao prender o shell
-ferr: jsr tocur
+; antes de voltar ao drive do sistema: mostra na linha 16, em hexadecimal, o estado da ultima operacao de disco:
+; drive, trilha pedida, setor, cabecalhos lidos, setores lidos, trilhas erradas, tempo esgotado (alto)
+ferr: ldx #0
+ ldy #16
+ jsr at
+ ldy #6
+fe0: ldx eadr,y
+ lda $0300,x
+ pha
+ lsr a
+ lsr a
+ lsr a
+ lsr a
+ jsr S_phx
+ pla
+ and #15
+ jsr S_phx
+ lda #$A0
+ jsr COUT
+ dey
+ bpl fe0
+ jsr tocur
  lda #<mer
  ldx #>mer
+ jmp pm
+eadr: .byte $10,$0E,$09,$08,$03,$02,$5C
+; linha Y, coluna 0, mensagem A/X
+apm: sty $25
+ ldy #0
+ sty $24
  jmp pm
 ; barra e porcentagem: A = trilha concluida (0..34)
 bar: sta PCT
@@ -601,12 +612,10 @@ rm1: lda TGT
  bne rm1a
  lda CUR
  jsr S_chdrv
- ldx #0
  ldy #12
- jsr at
  lda #<mnd1
  ldx #>mnd1
- jmp pm
+ jmp apm
 rm1a: jsr llfmt
  bcc rm2
  jmp ferr
@@ -620,12 +629,10 @@ rm2: lda #0
  jsr wrr
  beq rm3
  jmp ferr
-rm3: ldx #0
- ldy #12
- jsr at
+rm3: ldy #12
  lda #<mfs
  ldx #>mfs
- jsr pm
+ jsr apm
  jsr mkvol
  beq rm4
  jmp ferr

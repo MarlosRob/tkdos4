@@ -1,3 +1,27 @@
+TK-DOS 4 - VERSION j (14/12/2026): FORMAT SHOWS THE DISK STATE ON ERROR
+Tested only in the simulator, not on a real TK2000 nor on MiSTer.
+  1. Version i did not fix FORMAT B: on the real TK2000 with the SDisk as A and a mechanical drive as B: same screen
+     (bar at 100%, drive A spins briefly, "FORMAT ERROR"). The simulator with the SDisk model as A and the real-timing
+     mechanical drive as B (testes/t_sdb.py, seeds 1, 2 and 3) formats without error, so the cause on the real TK is
+     still not found.
+  2. When FORMAT fails it now shows on screen line 16, in hex, the state of the last disk read or write, before going
+     back to the system drive. 7 numbers, in this order:
+       D  drive (00 = A, 01 = B)
+       T  requested track
+       S  sector (last sector seen or requested)
+       H  sector headers read on the track (96 = gave up after 150)
+       G  sectors read from the track (10 = all 16)
+       W  headers that showed another track (30 = gave up after 48)
+       N  time counter with no sector found (60 = timed out)
+     Simulator example, drive B sending no data after the tools were copied from A:
+       01 11 0B 01 00 00 60 = drive B, track 17, no sector read, timed out.
+     These 7 numbers tell, without guessing, whether the drive sent no data, the head was on the wrong track, or the
+     sectors were there and could not be read.
+  3. New test: testes/t_sdb.py (FORMAT B: with the SDisk II as A and a real-timing mechanical drive as B).
+     Regression: 1-drive FORMAT on the SDisk (PT and EN, pause 60,000), FORMAT B: over a DOS 3.3 disk (seed 1): screens
+     identical to version i; only FORMAT.COM size changes (4,084 bytes, PT).
+     Not measured: nothing ran on a real TK2000 or on a mechanical drive.
+
 TK-DOS 4 - VERSION i (14/12/2026): FORMAT B: ON A MECHANICAL DRIVE
 Tested only in the simulator (py65 + Disk II model with real sync timing, and SDisk II model), not on a real TK2000 nor on MiSTer.
   1. FORMAT B: on a mechanical drive (SDisk as A) reached 100% and then "FORMAT ERROR"; B: then said the disk was
