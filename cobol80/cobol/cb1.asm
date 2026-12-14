@@ -1,0 +1,1032 @@
+; CBODY - compilador COBOL para TK-DOS 4 (6502 nativo), roda na RAM sob a ROM a partir de $C200
+; Parte 1: variaveis, inicio, leitura do fonte, analisador lexico
+; ZP do compilador $D0-$DF (a biblioteca usa $C0-$CF; tudo $C0-$DF e salvo e restaurado)
+SP_ = $D0
+OP = $D2
+W = $D4
+W2 = $D6
+KP = $D8
+X0 = $DA
+X1 = $DB
+X2 = $DC
+X3 = $DD
+X4 = $DE
+X5 = $DF
+; tipos de simbolo (token)
+T_EOF = 0
+T_ID = 1
+T_KW = 2
+T_NUM = 3
+T_STR = 4
+T_PER = 5
+T_LP = 6
+T_RP = 7
+T_PLUS = 8
+T_MIN = 9
+T_STAR = 10
+T_SL = 11
+T_POW = 12
+T_EQ = 13
+T_GT = 14
+T_LT = 15
+T_OTH = 16
+C_ALN = 0
+C_NUM = 1
+C_NED = 2
+C_ALP = 3
+C_AED = 4
+C_GRP = 5
+C_FIG = 6
+; variaveis ($0880-$09FF)
+CSP = $0880
+LLEN = $0881
+LPOS = $0882
+TT = $0883
+TK = $0884
+TL = $0885
+UNG = $0886
+TFIRST = $0887
+PPER = $0888
+LINENO = $0889
+EOFF = $088B
+RLENL = $088C
+RLENH = $088D
+SPOS = $088E
+CURTRK = $088F
+MYSL = $0890
+MYSH = $0891
+NEWLN = $0892
+NOPS = $0894
+BLKO = $0895
+BLKL = $0896
+BLKH = $0897
+LVSP = $0898
+PCLS = $0899
+PLENL = $089A
+PLENH = $089B
+PSCL = $089C
+PSGN = $089D
+ELVL = $089E
+EPIC = $089F
+EVTY = $08A0
+EVLEN = $08A1
+EJUST = $08A2
+EBLANK = $08A3
+ESYML = $08A4
+ESYMH = $08A5
+LSTL = $08A6
+LSTH = $08A7
+DFLG = $08A8
+STENDL = $08A9
+STENDH = $08AA
+EVDL = $08AB
+EVDH = $08AC
+N9 = $08AD
+NXA = $08AE
+NA = $08AF
+NED = $08B0
+AFTV = $08B1
+REPL = $08B2
+REPH = $08B3
+ERRTK = $08B4
+EVSCL = $08B5
+EVNEG = $08B6
+OPI = $08B7
+NDST = $08B8
+OVSL = $08B9
+OVSH = $08BA
+SVML = $08BB
+SVMH = $08BC
+RDPG = $08BD
+SRCN = $08C0
+BASEN = $08D8
+BASEL = $08EC
+NUMDIG = $0900
+NUMN = $0914
+NUMS = $0915
+NUMNEG = $0916
+ZCSAVE = $0920
+ZMSAVE = $0940
+VLEV = $0917
+VINIT = $0918
+VDONE = $091A
+PTGT = $091C
+PTHRU = $091E
+EUSG = $09E0
+MLEN = $09E1
+PARL = $09E2
+PARH = $09E3
+NSLOTL = $09E4
+NSLOTH = $09E5
+NTMP = $09E6
+CURPL = $09E7
+CURPH = $09E8
+CURSL = $09E9
+CURSH = $09EA
+NSCL = $09EB
+NSCH = $09EC
+SUBJT = $09ED
+SUBJL = $09EE
+SUBJH = $09EF
+RELM = $09F0
+MOVF = $09F1
+EXN = $09F2
+ESP = $09F3
+SEFL = $09F4
+NA1 = $09F5
+VT = $09F6
+VINC = $09FC
+VD = $08EE
+CURFL = $0B78
+CURFH = $0B79
+CATL = $0B7A
+CATH = $0B7B
+TCHL = $0B7C
+TCHH = $0B7D
+X6 = $0B7E
+X7 = $0B7F
+C88L = $0917
+TFLG = $0E30
+OPSTK = $0E58
+MASKB = $0E80
+EXPB = $0B80
+EVBUF = $0950
+TDL = $09D0
+TDD = $09D8
+LB = $0A00
+TB = $0A80
+OPL = $0B00
+LSTASH = $0C00
+LVST = $0E00
+SRCBUF = $1000
+SYMT = $6000
+SYMTE = $6FF0
+.org $C200
+; ================= inicio
+cstart: tsx
+ stx CSP
+ ldx #31
+cs1: lda $C0,x
+ sta ZCSAVE,x
+ dex
+ bpl cs1
+ cld
+ lda #0
+ sta LINENO
+ sta LINENO+1
+ jsr ovload
+ lda #<brkh
+ sta $FFFE
+ sta $FFFA
+ lda #>brkh
+ sta $FFFF
+ sta $FFFB
+ lda #<mban
+ ldx #>mban
+ jsr pstr
+ jsr getarg
+ jsr srcopen
+ lda #<R_END
+ sta OP
+ lda #>R_END
+ sta OP+1
+ lda #0
+ sta SYMT
+ sta LVSP
+ sta UNG
+ sta PPER
+ sta BLKO
+ lda #<SYMT
+ sta STENDL
+ lda #>SYMT
+ sta STENDH
+ jsr PHBEG
+ jsr PHBEG+3
+cexit: ldx #31
+ce1: lda ZCSAVE,x
+ sta $C0,x
+ dex
+ bpl ce1
+ jmp T_exit
+brkh: lda #<mint
+ ldx #>mint
+ jmp cerrn
+; ================= carrega COBOL.OVL (resto do compilador) na RAM sob a ROM
+; procura como o interpretador de comandos procura programas: pasta atual, raiz, PATH
+ovload: lda #0
+ sta S_PIX
+ov1: jsr T_fpent
+ bmi overr
+ bne ov1
+ ldy #19
+ov2: lda novl,y
+ cpy #9
+ bcc ov3
+ lda #$A0
+ov3: sta S_FNAME,y
+ dey
+ bpl ov2
+ jsr T_ffind
+ bcs ov1
+ ldy #22
+ lda (S_ENTL),y
+ sta MYSL
+ sta OVSL
+ iny
+ lda (S_ENTL),y
+ sta MYSH
+ sta OVSH
+ ldy #24
+ lda (S_ENTL),y
+ cmp #OVLNP
+ bne overr
+ lda #OVLN1
+ sta X4
+ lda #>OVLBEG
+ sta X5
+ lda #$FF
+ sta CURTRK
+ jsr ovrd
+ jmp restdir
+; le X4 setores do arquivo (a partir de MYSL/H) para as paginas a partir de X5 (RAM sob a ROM)
+ovrd: lda #$0F
+ sta RDPG
+ jsr rdsecp
+ lda X5
+ sta W+1
+ lda #0
+ sta W
+ tay
+ov5: lda $0F00,y
+ sta (W),y
+ iny
+ bne ov5
+ inc X5
+ dec X4
+ bne ovrd
+ rts
+; troca a fase 1 (DATA DIVISION) pela fase 2 (PROCEDURE DIVISION) e segue em dproc
+gproc: lda MYSL
+ sta SVML
+ lda MYSH
+ sta SVMH
+ lda OVSL
+ clc
+ adc #OVLN1
+ sta MYSL
+ lda OVSH
+ adc #0
+ sta MYSH
+ lda #OVLN2
+ sta X4
+ lda #>PHBEG
+ sta X5
+ jsr ovrd
+ lda SVML
+ sta MYSL
+ lda SVMH
+ sta MYSH
+ jmp PHBEG
+overr: jsr restdir
+ lda #<movl
+ ldx #>movl
+ jsr pstr
+ jsr pcr
+ jmp cexit
+; volta para a pasta atual (igual ao interpretador de comandos)
+restdir: lda S_CWL
+ cmp S_DESL
+ bne rd1
+ lda S_CWH
+ cmp S_DESH
+ beq rdx
+rd1: lda S_DESL
+ ora S_DESH
+ beq rd2
+ ldy #19
+rd3: lda S_CWN,y
+ sta S_FNAME,y
+ dey
+ bpl rd3
+ lda #1
+ jsr T_fchdir
+ beq rdx
+rd2: lda #0
+ jsr T_fchdir
+ lda #0
+ sta S_DESL
+ sta S_DESH
+ lda #$A0
+ sta S_CWN
+rdx: rts
+; ================= saida de texto
+pstr: sta W2
+ stx W2+1
+ ldy #0
+ps1: lda (W2),y
+ beq ps2
+ jsr T_cout
+ iny
+ bne ps1
+ps2: rts
+pcr: lda #$8D
+ jmp T_cout
+; numero 16 bits em X0/X1 -> decimal
+pdec: lda #0
+ sta X3
+ ldy #4
+pd1: ldx #0
+pd2: lda X0
+ sec
+ sbc p10l,y
+ sta X2
+ lda X1
+ sbc p10h,y
+ bcc pd3
+ sta X1
+ lda X2
+ sta X0
+ inx
+ jmp pd2
+pd3: txa
+ bne pd4
+ lda X3
+ bne pd4
+ cpy #0
+ bne pd5
+pd4: lda #1
+ sta X3
+ txa
+ ora #$B0
+ jsr T_cout
+pd5: dey
+ bpl pd1
+ rts
+p10l: .byte 1,10,100,232,16
+p10h: .byte 0,0,0,3,39
+; ================= argumento: COBOL NOME[.EXT]
+getarg: ldx #0
+ga1: lda $0200,x
+ cmp #$A0
+ bne ga2
+ inx
+ jmp ga1
+ga2: lda $0200,x
+ cmp #$8D
+ beq gaerr
+ cmp #$A0
+ beq ga3
+ inx
+ cpx #80
+ bcc ga2
+gaerr: lda #<muso
+ ldx #>muso
+ jmp cerrn
+ga3: lda $0200,x
+ cmp #$A0
+ bne ga4
+ inx
+ jmp ga3
+ga4: cmp #$8D
+ beq gaerr
+ ldy #0
+ sty X0
+ga5: lda $0200,x
+ cmp #$A0
+ beq ga6
+ cmp #$8D
+ beq ga6
+ cpy #16
+ bcs ga6
+ ora #$80
+ cmp #$E1
+ bcc ga5a
+ and #$DF
+ga5a: sta SRCN,y
+ cmp #$AE
+ bne ga5b
+ sty X0
+ inc X0
+ga5b: iny
+ inx
+ jmp ga5
+ga6: sty X1
+ ; base = ate o ponto (ou tudo)
+ ldx X0
+ beq ga7
+ dex
+ stx BASEL
+ jmp ga8
+ga7: sty BASEL
+ ; sem extensao: acrescenta .CBL
+ ldx #0
+ga7a: lda mcbl,x
+ sta SRCN,y
+ iny
+ inx
+ cpx #4
+ bne ga7a
+ sty X1
+ga8: ldy X1
+ lda #$A0
+ga9: cpy #20
+ bcs ga10
+ sta SRCN,y
+ iny
+ jmp ga9
+ga10: ldy #0
+gb1: cpy BASEL
+ beq gb2
+ lda SRCN,y
+ sta BASEN,y
+ iny
+ jmp gb1
+gb2: ldx #0
+gb3: lda mcom,x
+ sta BASEN,y
+ iny
+ inx
+ cpx #4
+ bne gb3
+ lda #$A0
+gb4: cpy #20
+ bcs gb5
+ sta BASEN,y
+ iny
+ jmp gb4
+gb5: rts
+mcbl: .asc ".CBL"
+mcom: .asc ".COM"
+; ================= abre o fonte (leitura setor a setor)
+srcopen: ldy #19
+so1: lda SRCN,y
+ sta S_FNAME,y
+ dey
+ bpl so1
+ jsr T_ffind
+ bcc so2
+ lda #<mnach
+ ldx #>mnach
+ jmp cerrn
+so2: ldy #22
+ lda (S_ENTL),y
+ sta MYSL
+ iny
+ lda (S_ENTL),y
+ sta MYSH
+ ldy #26
+ lda (S_ENTL),y
+ sta RLENL
+ iny
+ lda (S_ENTL),y
+ sta RLENH
+ lda #0
+ sta SPOS
+ sta EOFF
+ sta LLEN
+ sta LPOS
+ sta LINENO
+ sta LINENO+1
+ lda #$FF
+ sta CURTRK
+ lda #<mcomp
+ ldx #>mcomp
+ jsr pstr
+ ldy #0
+so3: lda SRCN,y
+ cmp #$A0
+ beq so4
+ jsr T_cout
+ iny
+ cpy #20
+ bne so3
+so4: jmp pcr
+; proximo caractere do fonte em A; C=1 no fim
+getc: lda RLENL
+ ora RLENH
+ bne gc1
+ sec
+ rts
+gc1: ldx SPOS
+ bne gc2
+ jsr rdsec
+gc2: ldx SPOS
+ lda SRCBUF,x
+ inc SPOS
+ pha
+ lda RLENL
+ bne gc3
+ dec RLENH
+gc3: dec RLENL
+ pla
+ clc
+ rts
+; le o proximo setor do arquivo para SRCBUF (trilha inteira so quando muda)
+rdsec: lda #>SRCBUF
+ sta RDPG
+rdsecp: lda MYSL
+ lsr a
+ lsr a
+ lsr a
+ lsr a
+ sta X0
+ lda MYSH
+ asl a
+ asl a
+ asl a
+ asl a
+ ora X0
+ cmp CURTRK
+ beq rs2
+ sta CURTRK
+ sta S_TRKW
+ jsr T_seek
+ lda #0
+ sta S_NIBL
+ sta S_NIBH
+ jsr T_rdtrack
+ bne rserr
+rs2: lda MYSL
+ and #15
+ sta S_SECT
+ lda RDPG
+ sta S_DSTH
+ jsr T_decode
+ bne rserr
+ inc MYSL
+ bne rs3
+ inc MYSH
+rs3: rts
+rserr: lda #$FF
+ sta CURTRK
+ lda #<mdisk
+ ldx #>mdisk
+ jmp cerrn
+; ================= linha do fonte
+rdline: lda #0
+ sta LLEN
+ lda EOFF
+ beq rl0
+ sec
+ rts
+rl0: jsr getc
+ bcs rleof
+ and #$7F
+ cmp #$0D
+ beq rlend
+ cmp #$0A
+ beq rl0
+ cmp #$09
+ bne rl1
+ lda #$20
+rl1: cmp #$20
+ bcc rl0
+ ldx LLEN
+ cpx #126
+ bcs rl0
+ sta LB,x
+ inc LLEN
+ jmp rl0
+rleof: lda #1
+ sta EOFF
+ lda LLEN
+ bne rlend
+ sec
+ rts
+rlend: inc LINENO
+ bne rle2
+ inc LINENO+1
+rle2: clc
+ rts
+; nova linha util: pula comentarios; formato fixo se comeca com 6 digitos
+nline: jsr rdline
+ bcc nl0
+ rts
+nl0: lda #0
+ sta LPOS
+ lda LLEN
+ beq nlok
+ cmp #7
+ bcc nlfree
+ ldx #0
+nl1: lda LB,x
+ cmp #$30
+ bcc nlfree
+ cmp #$3A
+ bcs nlfree
+ inx
+ cpx #6
+ bne nl1
+ lda LB+6
+ cmp #$2A
+ beq nline
+ cmp #$2F
+ beq nline
+ lda #7
+ sta LPOS
+ lda LLEN
+ cmp #73
+ bcc nlok
+ lda #72
+ sta LLEN
+nlok: clc
+ rts
+nlfree: lda LB
+ cmp #$2A
+ beq nline
+ cmp #$2F
+ beq nline
+ clc
+ rts
+; ================= analisador lexico: next -> TT, TK, TB/TL, TFIRST
+unget: lda #1
+ sta UNG
+ rts
+next: lda UNG
+ beq nx0
+ lda #0
+ sta UNG
+ rts
+nx0: lda PPER
+ beq nx1
+ lda #0
+ sta PPER
+ sta TFIRST
+ sta TL
+ lda #T_PER
+ sta TT
+ rts
+nx1: ldx LPOS
+nx2: cpx LLEN
+ bcc nx3
+ jsr nline
+ bcs nxeof
+ lda #1
+ sta NEWLN
+ ldx LPOS
+ jmp nx2
+nxeof: lda #T_EOF
+ sta TT
+ lda #0
+ sta TL
+ rts
+nx3: lda LB,x
+ cmp #$20
+ beq nxsk
+ cmp #$2C
+ beq nxsk
+ cmp #$3B
+ beq nxsk
+ jmp nx4
+nxsk: inx
+ jmp nx2
+nx4: stx LPOS
+ lda NEWLN
+ sta TFIRST
+ lda #0
+ sta NEWLN
+ sta TL
+ lda LB,x
+ cmp #$22
+ beq jstr
+ cmp #$27
+ beq jstr
+ cmp #$2D
+ bne nx4b
+ jmp nxsg
+nx4b: jsr wchr
+ bcs nx5
+ jmp word
+jstr: jmp str
+nx5: cmp #$2E
+ bne nx6
+ jsr nxdig
+ bcs nxper
+ ldy #0
+ jmp numsc
+nxper: inc LPOS
+ lda #T_PER
+ sta TT
+ rts
+nx6: cmp #$2B
+ beq nxsg
+ cmp #$2D
+ bne nx7
+nxsg: jsr nxdig
+ bcc nxsg2
+ ; '.' seguido de digito tambem vale
+ lda LB+1,x
+ cmp #$2E
+ bne nxop
+ inx
+ jsr nxdig
+ dex
+ bcs nxop
+nxsg2: lda LB,x
+ sta TB
+ inx
+ ldy #1
+ jmp numsc
+nxop: ldx LPOS
+ lda LB,x
+ inc LPOS
+ ldy #T_PLUS
+ cmp #$2B
+ beq nxt
+ ldy #T_MIN
+nxt: sty TT
+ rts
+nx7: inc LPOS
+ ldy #T_LP
+ cmp #$28
+ beq nxt
+ ldy #T_RP
+ cmp #$29
+ beq nxt
+ ldy #T_SL
+ cmp #$2F
+ beq nxt
+ ldy #T_EQ
+ cmp #$3D
+ beq nxt
+ ldy #T_GT
+ cmp #$3E
+ beq nxt
+ ldy #T_LT
+ cmp #$3C
+ beq nxt
+ ldy #T_STAR
+ cmp #$2A
+ bne nx8
+ ldx LPOS
+ cpx LLEN
+ bcs nxt
+ lda LB,x
+ cmp #$2A
+ bne nxt
+ inc LPOS
+ ldy #T_POW
+ jmp nxt
+nx8: ldy #T_OTH
+ jmp nxt
+; C=0 se LB[x+1] (dentro da linha) e digito
+nxdig: inx
+ cpx LLEN
+ bcs nd1
+ lda LB,x
+ dex
+ cmp #$30
+ bcc nd2
+ cmp #$3A
+ bcs nd2
+ clc
+ rts
+nd1: dex
+nd2: sec
+ rts
+; caractere de palavra? C=0 e A em maiuscula
+wchr: cmp #$61
+ bcc wc1
+ cmp #$7B
+ bcs wcno
+ and #$DF
+ clc
+ rts
+wc1: cmp #$2D
+ beq wcok
+ cmp #$30
+ bcc wcno
+ cmp #$3A
+ bcc wcok
+ cmp #$41
+ bcc wcno
+ cmp #$5B
+ bcs wcno
+wcok: clc
+ rts
+wcno: sec
+ rts
+; palavra ou numero inteiro
+word: ldy #0
+wd1: lda LB,x
+ jsr wchr
+ bcs wd2
+ cpy #100
+ bcs wd1b
+ sta TB,y
+ iny
+wd1b: inx
+ cpx LLEN
+ bcc wd1
+wd2: stx LPOS
+ sty TL
+ ; so digitos?
+ ldx #0
+wd3: lda TB,x
+ cmp #$30
+ bcc wdw
+ cmp #$3A
+ bcs wdw
+ inx
+ cpx TL
+ bne wd3
+ ; inteiro: parte decimal?
+ ldx LPOS
+ cpx LLEN
+ bcs wdn
+ lda LB,x
+ cmp #$2E
+ bne wdn
+ jsr nxdig
+ bcs wdn
+ ldy TL
+ jmp numsc
+wdn: lda #T_NUM
+ sta TT
+ rts
+wdw: jsr kwlook
+ bcs wdid
+ sta TK
+ lda #T_KW
+ sta TT
+ rts
+wdid: lda #T_ID
+ sta TT
+ rts
+; numero: X em LB, Y em TB: digitos [. digitos]
+numsc: lda #0
+ sta X0
+ns1: cpx LLEN
+ bcs ns3
+ lda LB,x
+ cmp #$2E
+ bne ns2
+ lda X0
+ bne ns3
+ jsr nxdig
+ bcs ns3
+ lda #1
+ sta X0
+ lda #$2E
+ jmp ns2b
+ns2: cmp #$30
+ bcc ns3
+ cmp #$3A
+ bcs ns3
+ns2b: cpy #40
+ bcs ns2c
+ sta TB,y
+ iny
+ns2c: inx
+ jmp ns1
+ns3: stx LPOS
+ sty TL
+ lda #T_NUM
+ sta TT
+ rts
+; literal entre aspas (aspas dobradas = uma aspa)
+str: sta X0
+ inx
+ ldy #0
+st1: cpx LLEN
+ bcs stend
+ lda LB,x
+ cmp X0
+ bne st2
+ inx
+ cpx LLEN
+ bcs stend
+ lda LB,x
+ cmp X0
+ bne stend
+st2: cpy #120
+ bcs st3
+ sta TB,y
+ iny
+st3: inx
+ jmp st1
+stend: stx LPOS
+ sty TL
+ lda #T_STR
+ sta TT
+ rts
+; palavra reservada? TB/TL -> A = codigo, C=0
+kwlook: lda TL
+ cmp #2
+ bcc kwnf
+ lda TB
+ sec
+ sbc #$41
+ bcc kwnf
+ cmp #26
+ bcs kwnf
+ asl a
+ tax
+ lda KWIDX,x
+ sta KP
+ lda KWIDX+1,x
+ sta KP+1
+ lda KWIDX+2,x
+ sta X2
+ lda KWIDX+3,x
+ sta X3
+kl1: lda KP
+ cmp X2
+ bne kl2
+ lda KP+1
+ cmp X3
+ beq kwnf
+kl2: ldy #0
+ ldx #1
+kl3: lda (KP),y
+ and #$7F
+ cmp TB,x
+ bne klsk
+ inx
+ lda (KP),y
+ bmi kl4
+ iny
+ cpx TL
+ bcc kl3
+ jmp klsk
+kl4: cpx TL
+ bne klsk
+ iny
+ lda (KP),y
+ clc
+ rts
+klsk: lda (KP),y
+ bmi kl5
+ iny
+ jmp klsk
+kl5: iny
+ iny
+ tya
+ clc
+ adc KP
+ sta KP
+ bcc kl1
+ inc KP+1
+ jmp kl1
+kwnf: sec
+ rts
+; PICTURE: pega o texto cru ate o espaco; ponto/virgula final vira separador
+getpic: jsr gpraw
+ lda TL
+ cmp #2
+ bne gp0
+ lda TB
+ cmp #$49
+ bne gp0
+ lda TB+1
+ cmp #$53
+ bne gp0
+ jsr gpraw
+gp0: rts
+gpraw: ldx LPOS
+gp1: cpx LLEN
+ bcc gp2
+ jsr nline
+ bcs gperr
+ ldx LPOS
+ jmp gp1
+gp2: lda LB,x
+ cmp #$20
+ bne gp3
+ inx
+ jmp gp1
+gp3: ldy #0
+gp4: cpx LLEN
+ bcs gp5
+ lda LB,x
+ cmp #$20
+ beq gp5
+ cmp #$61
+ bcc gp4a
+ and #$DF
+gp4a: sta TB,y
+ iny
+ inx
+ cpy #60
+ bcc gp4
+gp5: stx LPOS
+ dey
+ lda TB,y
+ cmp #$2E
+ beq gp6
+ cmp #$2C
+ beq gp6a
+ cmp #$3B
+ beq gp6a
+ iny
+ jmp gp7
+gp6: lda #1
+ sta PPER
+gp6a: 
+gp7: sty TL
+ lda #T_OTH
+ sta TT
+ rts
+gperr: lda #<mpic
+ ldx #>mpic
+ jmp cerrn

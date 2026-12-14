@@ -1,0 +1,679 @@
+; ================= Fase 1 (marco 4): FILE-CONTROL (SELECT) e FILE SECTION (FD)
+; arquivo = entrada da tabela com nivel $FC; endereco (+4,5) = FCB de 64 bytes nos dados do programa
+; FCB: 0 organizacao (bits 0-1: 0 sequencial, 1 LINE SEQUENTIAL, 2 relativo, 3 indexado; bit 6 binario; bit 7 impressora)
+;      1 acesso (0 sequencial, 1 RANDOM, 2 DYNAMIC), 2-9 descritor do registro, 10-11 endereco do FILE STATUS,
+;      12-19 descritor da chave (RELATIVE KEY ou RECORD KEY), 20-27 descritor do FILE-ID
+FCBN = 64
+FCBL: .byte 0
+FCBH: .byte 0
+INFD: .byte 0
+FDBL: .byte 0
+FDBH: .byte 0
+FDML: .byte 0
+FDMH: .byte 0
+FDLB: .byte 0
+FDID: .byte 0
+PNDL: .byte 0
+PNDH: .byte 0
+PNDB: .fill 320,0
+PNDE:
+mfsel: .asc "SELECT INVALIDO"
+ .byte 0
+mfarq: .asc "ARQUIVO SEM SELECT"
+ .byte 0
+mfid: .asc "VALUE OF FILE-ID REQUIRED"
+ .byte 0
+mflab: .asc "'LABEL RECORD STANDARD' REQUIRED FOR DISK FILE"
+ .byte 0
+mfdsk: .asc "INDEXED/RELATIVE REQUIRES DISK ASSIGNMENT"
+ .byte 0
+mfkey: .asc "INDEXED REQUIRES RECORD KEY"
+ .byte 0
+mfkfr: .asc "RECORD KEY FORA DO REGISTRO"
+ .byte 0
+mfnfd: .asc "FALTA O FD DE UM ARQUIVO"
+ .byte 0
+mfmuit: .asc "NOMES DEMAIS NOS ARQUIVOS"
+ .byte 0
+; W2 = FCB atual
+fcbp: lda FCBL
+ sta W2
+ lda FCBH
+ sta W2+1
+ rts
+; ---- FILE-CONTROL. SELECT ... (volta com o simbolo seguinte devolvido)
+fctl: lda #<PNDB
+ sta PNDL
+ lda #>PNDB
+ sta PNDH
+ jsr expper
+fc1: jsr next
+ lda #K_SELECT
+ jsr iskw
+ beq fsel
+ jmp unget
+fsel: jsr next
+ lda TT
+ cmp #T_ID
+ beq fs0
+fserr: lda #<mfsel
+ ldx #>mfsel
+ jmp cerr
+fs0: jsr symadd
+ ldy #1
+ lda #$FC
+ sta (SP_),y
+ ldy #4
+ lda OP
+ sta FCBL
+ sta (SP_),y
+ iny
+ lda OP+1
+ sta FCBH
+ sta (SP_),y
+ ldy #6
+ lda #FCBN
+ sta (SP_),y
+ jsr fcbp
+ ldy #FCBN-1
+ lda #0
+fs0a: sta (W2),y
+ dey
+ bpl fs0a
+ lda OP
+ clc
+ adc #FCBN
+ sta OP
+ bcc fs0b
+ inc OP+1
+fs0b: lda OP+1
+ cmp #$C0
+ bcc fs1
+ jmp dngrd
+; clausulas do SELECT
+fs1: jsr next
+ lda TT
+ cmp #T_PER
+ bne fs2
+ jmp fsfim
+fs2: cmp #T_KW
+ bne fserr
+ lda TK
+ cmp #K_ASSIGN
+ bne fs3
+ jsr next
+ lda #K_TO
+ jsr iskw
+ bne fs2a
+ jsr next
+fs2a: lda #K_DISK
+ jsr iskw
+ beq fs1
+ lda #K_PRINTER
+ jsr iskw
+ bne fserr
+ jsr fcbp
+ ldy #0
+ lda (W2),y
+ ora #$80
+ sta (W2),y
+ jmp fs1
+fs3: cmp #K_ORGANIZATION
+ bne fs4
+ jsr optis
+ jsr next
+ ; iskw nao preserva X: o valor fica em X0 antes de cada teste
+ lda #0
+ sta X0
+ lda #K_SEQUENTIAL
+ jsr iskw
+ beq fs3s
+ lda #2
+ sta X0
+ lda #K_RELATIVE
+ jsr iskw
+ beq fs3s
+ lda #3
+ sta X0
+ lda #K_INDEXED
+ jsr iskw
+ beq fs3s
+ lda #K_LINE
+ jsr iskw
+ bne fserr
+ lda #K_SEQUENTIAL
+ jsr expkw
+ lda #1
+ sta X0
+fs3s: jsr fcbp
+ ldy #0
+ lda (W2),y
+ and #$FC
+ ora X0
+ sta (W2),y
+ jmp fs1
+fs4: cmp #K_ACCESS
+ bne fs5
+ jsr next
+ lda #K_MODE
+ jsr iskw
+ beq fs4a
+ jsr unget
+fs4a: jsr optis
+ jsr next
+ lda #0
+ sta X0
+ lda #K_SEQUENTIAL
+ jsr iskw
+ beq fs4s
+ inc X0
+ lda #K_RANDOM
+ jsr iskw
+ beq fs4s
+ inc X0
+ lda #K_DYNAMIC
+ jsr iskw
+ beq fs4s
+ jmp fserr
+fs4s: jsr fcbp
+ lda X0
+ ldy #1
+ sta (W2),y
+ jmp fs1
+fs5: ldx #2
+ cmp #K_RELATIVE
+ beq fs5a
+ ldx #3
+ cmp #K_RECORD
+ bne fs6
+fs5a: stx X5
+ jsr next
+ lda #K_KEY
+ jsr iskw
+ beq fs5b
+ jsr unget
+fs5b: lda X5
+ jmp fsnam
+fs6: cmp #K_FILE
+ bne fs7
+ lda #K_STATUS
+ jsr expkw
+ lda #1
+fsnam: sta X5
+ jsr optis
+ jsr next
+ lda TT
+ cmp #T_ID
+ beq fs6a
+ jmp fserr
+fs6a: lda X5
+ jsr padd
+ jmp fs1
+fs7: cmp #K_RESERVE
+ bne fs8
+ jsr next
+ jsr next
+ lda #K_AREA
+ jsr iskw
+ beq fs7a
+ lda #K_AREAS
+ jsr iskw
+ beq fs7a
+ jsr unget
+fs7a: jmp fs1
+fs8: jmp fserr
+; fim do SELECT: conferencias
+fsfim: jsr fcbp
+ ldy #0
+ lda (W2),y
+ and #3
+ cmp #2
+ bcc fsf9
+ lda (W2),y
+ bpl fsf1
+ lda #<mfdsk
+ ldx #>mfdsk
+ jmp cerr
+fsf1: lda (W2),y
+ and #3
+ cmp #3
+ bne fsf9
+ ; indexado precisa de RECORD KEY: procura na lista pendente
+ lda #<PNDB
+ sta W
+ lda #>PNDB
+ sta W+1
+fsf2: lda W
+ cmp PNDL
+ lda W+1
+ sbc PNDH
+ bcs fsf8
+ ldy #0
+ lda (W),y
+ cmp FCBL
+ bne fsf3
+ iny
+ lda (W),y
+ cmp FCBH
+ bne fsf3
+ iny
+ lda (W),y
+ cmp #3
+ beq fsf9
+fsf3: ldy #3
+ lda (W),y
+ clc
+ adc #4
+ adc W
+ sta W
+ bcc fsf2
+ inc W+1
+ jmp fsf2
+fsf8: lda #<mfkey
+ ldx #>mfkey
+ jmp cerr
+fsf9: jmp fc1
+; nome pendente (TB/TL) para o FCB atual, tipo A (1 STATUS, 2 RELATIVE KEY, 3 RECORD KEY, 4 FILE-ID)
+padd: pha
+ lda PNDL
+ sta W
+ clc
+ adc TL
+ tax
+ lda PNDH
+ sta W+1
+ adc #0
+ tay
+ txa
+ clc
+ adc #4
+ bcc pa0
+ iny
+pa0: cmp #<PNDE
+ tya
+ sbc #>PNDE
+ bcc pa1
+ lda #<mfmuit
+ ldx #>mfmuit
+ jmp cerr
+pa1: ldy #0
+ lda FCBL
+ sta (W),y
+ iny
+ lda FCBH
+ sta (W),y
+ iny
+ pla
+ sta (W),y
+ iny
+ lda TL
+ sta (W),y
+ ldx #0
+pa2: cpx TL
+ beq pa3
+ iny
+ lda TB,x
+ sta (W),y
+ inx
+ jmp pa2
+pa3: iny
+ tya
+ clc
+ adc PNDL
+ sta PNDL
+ bcc pa4
+ inc PNDH
+pa4: rts
+; ---- FILE SECTION: FD ... e os registros 01
+fsec: lda #K_SECTION
+ jsr expkw
+ jsr expper
+fx1: jsr next
+ lda #K_FD
+ jsr iskw
+ bne fx2
+ jsr fdent
+ jmp fx1
+fx2: lda TT
+ cmp #T_NUM
+ bne fx3
+ lda INFD
+ beq fx3
+ jsr dentry
+ jmp fx1
+fx3: jsr unget
+ jmp fdend
+; FD nome clausulas .
+fdent: jsr fdend
+ jsr next
+ lda TT
+ cmp #T_ID
+ bne fde1
+ jsr symfind
+ bcs fde1
+ ldy #1
+ lda (SP_),y
+ cmp #$FC
+ beq fde2
+fde1: lda #<mfarq
+ ldx #>mfarq
+ jmp cerr
+fde2: ldy #4
+ lda (SP_),y
+ sta FCBL
+ iny
+ lda (SP_),y
+ sta FCBH
+ lda #0
+ sta FDLB
+ sta FDID
+fdc1: jsr next
+ lda TT
+ cmp #T_PER
+ beq fdc9
+ cmp #T_KW
+ bne fdc1
+ lda TK
+ cmp #K_STANDARD
+ bne fdc2
+ lda #1
+ sta FDLB
+ bne fdc1
+fdc2: cmp #K_OMITTED
+ bne fdc3
+ lda #2
+ sta FDLB
+ bne fdc1
+fdc3: cmp #K_FILE_ID
+ bne fdc4
+ inc FDID
+ jsr optis
+ jsr next
+ lda TT
+ cmp #T_ID
+ bne fdc3a
+ lda #4
+ jsr padd
+ jmp fdc1
+fdc3a: jsr litval
+ bcs fdc3e
+ lda EVTY
+ cmp #1
+ beq fdc3b
+fdc3e: jmp dcerr
+fdc3b: jsr fcbp
+ ldy #20
+ lda OP
+ sta (W2),y
+ iny
+ lda OP+1
+ sta (W2),y
+ iny
+ lda EVLEN
+ sta (W2),y
+ ldy #0
+fdc3c: cpy EVLEN
+ beq fdc3d
+ lda EVBUF,y
+ sta (OP),y
+ iny
+ bne fdc3c
+fdc3d: tya
+ clc
+ adc OP
+ sta OP
+ bcc fdc1
+ inc OP+1
+ jmp fdc1
+fdc4: ldx #fdokn-1
+fdc4a: cmp fdok,x
+ beq fdc1
+ dex
+ bpl fdc4a
+ jmp dcerr
+fdok: .byte K_LABEL,K_RECORD,K_RECORDS,K_IS,K_ARE,K_VALUE,K_OF,K_BLOCK,K_CONTAINS,K_CHARACTERS,K_TO,K_DATA
+fdoke:
+fdokn = fdoke-fdok
+; fim das clausulas: disco exige FILE-ID e LABEL RECORD STANDARD
+fdc9: jsr fcbp
+ ldy #0
+ lda (W2),y
+ bmi fdc9b
+ lda FDID
+ bne fdc9a
+ lda #<mfid
+ ldx #>mfid
+ jmp cerr
+fdc9a: lda FDLB
+ cmp #1
+ beq fdc9b
+ lda #<mflab
+ ldx #>mflab
+ jmp cerr
+fdc9b: lda OP
+ sta FDBL
+ lda OP+1
+ sta FDBH
+ lda #0
+ sta FDML
+ sta FDMH
+ lda #1
+ sta INFD
+ rts
+; novo registro 01 no FD: todos comecam no mesmo endereco
+fdrec: lda INFD
+ beq fr9
+ lda ELVL
+ cmp #1
+ bne fr9
+fdmax: lda OP
+ sec
+ sbc FDBL
+ tax
+ lda OP+1
+ sbc FDBH
+ cmp FDMH
+ bcc fr1
+ bne fr0
+ cpx FDML
+ bcc fr1
+fr0: stx FDML
+ sta FDMH
+fr1: lda FDBL
+ sta OP
+ lda FDBH
+ sta OP+1
+fr9: rts
+; fim do FD: o registro tem o maior tamanho
+fdend: lda INFD
+ beq fe9
+ jsr closeall
+ jsr fdmax
+ lda FDML
+ ora FDMH
+ bne fe1
+ lda #<mfnfd
+ ldx #>mfnfd
+ jmp cerr
+fe1: lda OP
+ clc
+ adc FDML
+ sta OP
+ lda OP+1
+ adc FDMH
+ sta OP+1
+ jsr fcbp
+ ldy #2
+ lda FDBL
+ sta (W2),y
+ iny
+ lda FDBH
+ sta (W2),y
+ iny
+ lda FDML
+ sta (W2),y
+ iny
+ lda FDMH
+ sta (W2),y
+ lda #0
+ sta INFD
+fe9: rts
+; item COMP/COMP-3 num registro: arquivo binario (registros de tamanho fixo)
+fdbin: lda INFD
+ beq fb9
+ lda EUSG
+ beq fb9
+ jsr fcbp
+ ldy #0
+ lda (W2),y
+ ora #$40
+ sta (W2),y
+fb9: rts
+; ---- fim da DATA DIVISION: resolve os nomes pendentes e confere os FD
+fres: lda PNDL
+ ora PNDH
+ bne fr10
+ rts
+fr10: lda #<PNDB
+ sta KP
+ lda #>PNDB
+ sta KP+1
+fr11: lda KP
+ cmp PNDL
+ lda KP+1
+ sbc PNDH
+ bcc fr12
+ jmp frfd
+fr12: ldy #0
+ lda (KP),y
+ sta FCBL
+ iny
+ lda (KP),y
+ sta FCBH
+ iny
+ lda (KP),y
+ sta X4
+ iny
+ lda (KP),y
+ sta TL
+ ldx #0
+fr13: cpx TL
+ beq fr14
+ iny
+ lda (KP),y
+ sta TB,x
+ inx
+ jmp fr13
+fr14: iny
+ tya
+ clc
+ adc KP
+ sta KP
+ bcc fr15
+ inc KP+1
+fr15: jsr symfind
+ bcc fr16
+ lda #<mndef
+ ldx #>mndef
+ jmp cerrn
+fr16: jsr fcbp
+ lda X4
+ cmp #1
+ bne fr17
+ ldy #4
+ lda (SP_),y
+ ldy #10
+ sta (W2),y
+ ldy #5
+ lda (SP_),y
+ ldy #11
+ sta (W2),y
+ jmp fr11
+fr17: jsr mkdd
+ ldx #12
+ lda X4
+ cmp #4
+ bne fr18
+ ldx #20
+fr18: txa
+ tay
+ ldx #0
+fr19: lda TDD,x
+ sta (W2),y
+ iny
+ inx
+ cpx #8
+ bne fr19
+ lda X4
+ cmp #3
+ bne fr11j
+ ; RECORD KEY dentro do registro
+ ldy #2
+ lda TDD
+ cmp (W2),y
+ iny
+ lda TDD+1
+ sbc (W2),y
+ bcc frkx
+ lda TDD
+ clc
+ adc TDD+2
+ sta X0
+ lda TDD+1
+ adc TDD+3
+ sta X1
+ ldy #2
+ lda (W2),y
+ ldy #4
+ clc
+ adc (W2),y
+ sta X2
+ ldy #3
+ lda (W2),y
+ ldy #5
+ adc (W2),y
+ sta X3
+ lda X2
+ cmp X0
+ lda X3
+ sbc X1
+ bcc frkx
+fr11j: jmp fr11
+frkx: lda #<mfkfr
+ ldx #>mfkfr
+ jmp cerrn
+; todo arquivo em disco precisa de FD (registro com tamanho)
+frfd: lda #<SYMT
+ sta SP_
+ lda #>SYMT
+ sta SP_+1
+ff1: ldy #0
+ lda (SP_),y
+ beq ff9
+ iny
+ lda (SP_),y
+ cmp #$FC
+ bne ff2
+ ldy #4
+ lda (SP_),y
+ sta W2
+ iny
+ lda (SP_),y
+ sta W2+1
+ ldy #4
+ lda (W2),y
+ iny
+ ora (W2),y
+ bne ff2
+ lda #<mfnfd
+ ldx #>mfnfd
+ jmp cerrn
+ff2: ldy #0
+ lda (SP_),y
+ clc
+ adc SP_
+ sta SP_
+ bcc ff1
+ inc SP_+1
+ jmp ff1
+ff9: rts

@@ -1,0 +1,87 @@
+# gera o guia do COBOL-80 para TK-DOS 4 (PDF)
+import sys
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.lib import colors
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Preformatted, Image, PageBreak
+out=sys.argv[1]; imgs=sys.argv[2:]
+ss=getSampleStyleSheet()
+H1=ss['Heading1']; H2=ss['Heading2']; B=ParagraphStyle('b',parent=ss['BodyText'],fontSize=10.5,leading=14)
+C=ParagraphStyle('c',fontName='Courier',fontSize=8.5,leading=10.5)
+def P(t): return Paragraph(t,B)
+def tab(rows,w):
+    t=Table(rows,colWidths=w)
+    t.setStyle(TableStyle([('FONT',(0,0),(-1,-1),'Helvetica',9),('FONT',(0,0),(-1,0),'Helvetica-Bold',9),
+      ('GRID',(0,0),(-1,-1),0.4,colors.grey),('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e8e8e8'))]))
+    return t
+def wrap(rows): return [[Paragraph(c,ParagraphStyle('t',fontSize=9,leading=11)) for c in r] for r in rows]
+s=[]
+s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.0',ss['Title']))
+s.append(P('Compilador nativo 6502 da linguagem do Microsoft COBOL-80 V3.0, escrito do zero para o TK2000 com TK-DOS 4. '
+ 'Ele lê o programa-fonte (.CBL) do disco e grava um programa .COM que roda direto no TK-DOS. É 100% nativo: não há tradução '
+ 'de código Z80 nem emulação escondida. Tudo o que está neste guia foi testado só no simulador do TK-DOS 4, não num TK2000 real.'))
+s.append(Paragraph('1. Arquivos',H2))
+s.append(tab(wrap([['Arquivo','Para que serve'],
+ ['COBOL.COM','O compilador. Uso: COBOL NOME (lê NOME.CBL, grava NOME.COM).'],
+ ['COBOL.OVL','Partes do compilador lidas do disco durante a compilação. Tem de estar no disco.'],
+ ['COBFIL.LIB','Rotinas de arquivo em disco. O programa compilado só a lê se usar arquivo em disco.'],
+ ['*.CBL','Os 8 exemplos (seção 7).']]),[3.2*cm,13*cm]))
+s.append(P('COBOL.OVL e COBFIL.LIB são procurados como o TK-DOS procura comandos: pasta atual, raiz e PATH.'))
+s.append(Paragraph('2. Memória necessária',H2))
+s.append(P('<b>Compilar:</b> TK2000 com 64K (o compilador usa a RAM sob a ROM). '
+ '<b>Rodar programa sem arquivo em disco:</b> o programa não usa a RAM sob a ROM, por isso deve rodar com 48K (não testado num TK de 48K). <b>Rodar programa com arquivo em disco:</b> 64K (a COBFIL.LIB fica na RAM sob a ROM). '
+ 'Se a COBFIL.LIB não estiver no disco, o programa mostra "ERRO: FALTA O ARQUIVO COBFIL.LIB".'))
+s.append(P('O programa compilado ocupa de $9000 a $BFFF (até 12 KB, incluindo as rotinas de execução que ele usa).'))
+s.append(Paragraph('Espaço no disco',H2))
+s.append(P('O disco COBOL80_TKDOS4.dsk é o disco do TK-DOS 4 com o COBOL e os exemplos. Ele começa com 43.008 bytes livres. '
+ 'Cada exemplo compilado ocupa de 5,5 a 8 KB, então cabem uns 5 ao mesmo tempo. Apague com DEL os .COM que não for usar. '
+ 'Se faltar espaço, o compilador avisa "DISCO CHEIO: NAO CABE O PROGRAMA".'))
+s.append(Paragraph('3. Como usar',H2))
+s.append(Preformatted('A>EDIT OLA.CBL        (escreve ou altera o fonte)\nA>COBOL OLA           (compila; mostra GRAVADO: OLA.COM)\nA>OLA                 (roda)',C))
+s.append(P('Fonte em formato livre (como nos exemplos) ou em formato fixo: linha que começa com 6 dígitos usa a coluna 7 como indicador. '
+ 'Linha que começa com * ou / é comentário. O TK2000 não tem [ e ]: use ( ) nos índices. O EDIT quebra linhas acima de 38 colunas, '
+ 'por isso os exemplos usam no máximo 38.'))
+s.append(Paragraph('4. O que a linguagem tem',H2))
+s.append(tab(wrap([['Parte','O que existe nesta versão'],
+ ['Dados','Níveis 01-49 e 77, PICTURE (9 X A S V, edição Z * , . / - + CR DB B 0 $), VALUE, USAGE DISPLAY e COMP (até 9 dígitos), até 18 dígitos, OCCURS até 3 níveis, REDEFINES, INDEXED BY, FILLER, constantes figurativas (ZERO, SPACE, HIGH-VALUES, LOW-VALUES, QUOTE, ALL).'],
+ ['Contas','ADD, SUBTRACT, MULTIPLY, DIVIDE (INTO, BY, GIVING, ROUNDED, ON SIZE ERROR), COMPUTE com + - * / e parênteses.'],
+ ['Controle','IF/ELSE com AND, OR, NOT, classes NUMERIC/ALPHABETIC, sinal POSITIVE/NEGATIVE; GO TO e GO TO DEPENDING ON; PERFORM (simples, THRU, TIMES, UNTIL, VARYING com AFTER); SECTION; EXIT; NEXT SENTENCE; STOP RUN.'],
+ ['Texto','MOVE, INSPECT (TALLYING, REPLACING), STRING, UNSTRING, SET (TO, UP BY, DOWN BY), qualificação OF/IN.'],
+ ['Tela','DISPLAY e ACCEPT, com posição (linha, coluna), ERASE, NO ADVANCING, PROMPT, AUTO-SKIP, UPDATE, LENGTH-CHECK; ACCEPT FROM DATE, DAY e TIME.'],
+ ['Arquivos','SEQUENTIAL, LINE SEQUENTIAL, RELATIVE e INDEXED; ACCESS SEQUENTIAL, RANDOM e DYNAMIC; FILE STATUS; OPEN INPUT, OUTPUT, I-O e EXTEND; CLOSE; READ (NEXT, AT END, INVALID KEY); WRITE (FROM, BEFORE/AFTER ADVANCING); REWRITE; DELETE; START (=, &gt;, NOT &lt;); impressora (ASSIGN TO PRINTER).']]),[2.4*cm,13.8*cm]))
+s.append(Paragraph('5. Limites e diferenças desta versão',H2))
+for t in ['A impressora sai na tela. AFTER ADVANCING PAGE limpa a tela. BEFORE ADVANCING começa linha nova se a linha atual já tem texto (para não colar duas linhas).',
+ 'Arquivos de dados ficam só na pasta atual e têm no máximo 255 setores (65.280 bytes).',
+ 'ADVANCING em arquivo de disco é ignorado.',
+ 'KEY IS em READ e START é ignorado: vale a chave do SELECT.',
+ 'OPEN ... NO REWIND não é aceito.',
+ 'Conta dentro do IF (por exemplo IF A + B &gt; C) não é aceita: calcule antes com COMPUTE.',
+ 'Não existem nesta versão: SEARCH, CALL, ALTER, EXHIBIT, READY/RESET TRACE, COPY, USE e DECLARATIVES (o compilador avisa "AINDA NAO SUPORTADO"), nem LINAGE no FD.',
+ 'Abrir para leitura um arquivo que não existe dá estado 91. Sem FILE STATUS, o programa para com "ERRO NO ARQUIVO nome: ESTADO 91".',
+ 'PICTURE com P (escala) não é aceita.',
+ 'Escrever na última coluna da última linha não rola a tela.']:
+    s.append(P('• '+t))
+s.append(Paragraph('6. Mensagens',H2))
+s.append(P('Erro de compilação aparece como "ERRO NA LINHA n: mensagem" e nenhum .COM é gravado. Exemplos: FALTA O PONTO, NOME NAO DEFINIDO, '
+ 'PARAGRAFO NAO DEFINIDO, PICTURE INVALIDA, CONDICAO INVALIDA, COMANDO ESPERADO, PROGRAMA GRANDE DEMAIS, AINDA NAO SUPORTADO. '
+ 'Erros de arquivo na compilação seguem o texto do COBOL-80 original (ex.: VALUE OF FILE-ID REQUIRED). '
+ 'Disco sem espaço para o .COM: "DISCO CHEIO: NAO CABE O PROGRAMA".'))
+s.append(P('Estados de arquivo (FILE STATUS): 00 certo; 10 fim do arquivo; 21 chave fora de ordem no acesso sequencial ou chave trocada no REWRITE; '
+ '22 chave repetida; 23 registro não existe; 24 arquivo relativo ou indexado sem espaço; 30 erro de disco; 34 arquivo sequencial sem espaço; '
+ '44 REWRITE sequencial maior que o registro lido; 91 arquivo não existe; 92 operação fora de ordem (ex.: ler sem abrir); '
+ '93 arquivos abertos demais ou índice grande demais para a memória; 94 arquivo com cabeçalho que não é de arquivo relativo ou indexado.'))
+s.append(Paragraph('7. Exemplos',H2))
+s.append(tab(wrap([['Exemplo','O que mostra','Como testar'],
+ ['OLA','DISPLAY, ACCEPT, COMPUTE','Digite nome e idade.'],
+ ['CALC','Contas com decimais, ROUNDED, ON SIZE ERROR, edição de número','10 / 3 dá 3.33; 100 / 0 avisa; 999999 * 999999 avisa resultado grande.'],
+ ['TABUADA','Tabela (OCCURS), PERFORM VARYING, item editado','Digite um número de 1 a 99.'],
+ ['TELA','Formulário com posição, ERASE, PROMPT, validação','Idade 0 é recusada; confirme com S.'],
+ ['AGENDA','Arquivo LINE SEQUENTIAL, OPEN EXTEND','Inclua nomes e liste. Grava AGENDA.TXT.'],
+ ['ESTOQUE','Arquivo RELATIVE com acesso DYNAMIC, START, READ NEXT','Itens por número; o arquivo ESTOQUE.DAT continua entre execuções.'],
+ ['CLIENTES','Arquivo INDEXED: incluir, consultar, lançar, excluir, listar em ordem','Grava CLIENTES.DAT.'],
+ ['RELAT','Relatório na impressora (tela) com cabeçalho e total','Rode depois de CLIENTES.']]),[2.2*cm,7.4*cm,6.6*cm]))
+for im in imgs:
+    s.append(Spacer(1,8)); i=Image(im); w=16*cm; i.drawHeight=i.drawHeight*w/i.drawWidth; i.drawWidth=w; s.append(i)
+SimpleDocTemplate(out,pagesize=A4,leftMargin=2*cm,rightMargin=2*cm,topMargin=1.8*cm,bottomMargin=1.8*cm,title='COBOL-80 para TK-DOS 4').build(s)
+print('ok',out)

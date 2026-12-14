@@ -1,0 +1,1481 @@
+; ================= Fase 1 (DATA DIVISION): carregada em PHBEG
+PHBEG:
+ jmp compile
+ jmp compile
+; variaveis da fase 1 (na area VD da fase 2)
+EOCCL = $08EE
+EOCCH = $08EF
+NIDXQ = $08F0
+RDSP = $08F1
+RDS = $08F2
+NIDX = $08FB
+ENDX = $08FC
+EINDX = $08FD
+IDXB = $0C00
+RTOT = $0EF0
+RLEN = $0EF4
+RCNT = $0EF6
+DCLV = $08FE
+IXBASE = $0E00
+; ================= compilacao
+compile: lda #K_IDENTIFICATION
+ jsr expkw
+ lda #K_DIVISION
+ jsr expkw
+ jsr expper
+ lda #K_PROGRAM_ID
+ jsr expkw
+ jsr expper
+ jsr next
+ lda TT
+ cmp #T_ID
+ beq cp1
+ cmp #T_STR
+ beq cp1
+ lda #<mnome
+ ldx #>mnome
+ jmp cerr
+cp1: jsr expper
+; paragrafos opcionais da IDENTIFICATION (texto livre ate o proximo paragrafo)
+idp: jsr next
+ lda TT
+ cmp #T_KW
+ bne iderr
+ jsr idpar
+ bcs id3
+ jsr expper
+id2: jsr next
+ lda TT
+ beq ideof
+ cmp #T_KW
+ bne id2
+ lda TFIRST
+ beq id2
+ jsr idpar
+ bcs id2b
+ jsr unget
+ jmp idp
+id2b: lda TK
+ cmp #K_ENVIRONMENT
+ beq id3
+ cmp #K_DATA
+ beq id3
+ cmp #K_PROCEDURE
+ beq id3
+ jmp id2
+id3: lda TK
+ cmp #K_ENVIRONMENT
+ beq denv
+ cmp #K_DATA
+ bne id4
+ jmp ddata
+id4: cmp #K_PROCEDURE
+ bne iderr
+ jmp gproc
+ideof: lda #<mfim
+ ldx #>mfim
+ jmp cerrn
+iderr: lda #<mdiv
+ ldx #>mdiv
+ jmp cerr
+; C=0 se TK e paragrafo da IDENTIFICATION; C=1 senao
+idpar: ldx #4
+ip0: lda TK
+ cmp idtab,x
+ beq ip1
+ dex
+ bpl ip0
+ sec
+ rts
+ip1: clc
+ rts
+idtab: .byte K_AUTHOR,K_INSTALLATION,K_DATE_WRITTEN,K_DATE_COMPILED,K_SECURITY
+; ENVIRONMENT DIVISION: (marco 1) ignorada ate DATA ou PROCEDURE DIVISION
+denv: lda #K_DIVISION
+ jsr expkw
+ jsr expper
+dv1: jsr next
+ lda TT
+ beq ideof
+ lda #K_FILE_CONTROL
+ jsr iskw
+ bne dv1b
+ jsr fctl
+ jmp dv1
+dv1b: lda #K_DATA
+ jsr iskw
+ beq dv2
+ lda #K_PROCEDURE
+ jsr iskw
+ bne dv1
+ jsr fres
+ jmp gproc
+dv2: jmp ddata
+; ================= DATA DIVISION
+ddata: lda #0
+ sta RDSP
+ sta NIDX
+ lda #K_DIVISION
+ jsr expkw
+ jsr expper
+dd1: jsr next
+ lda #K_WORKING_STORAGE
+ jsr iskw
+ beq dws
+ lda #K_PROCEDURE
+ jsr iskw
+ bne dd2
+ jsr closeall
+ jsr fres
+ jmp gproc
+dd2: lda TT
+ cmp #T_KW
+ bne dd3
+ lda TK
+ cmp #K_FILE
+ bne dd2f
+ jsr fsec
+ jmp dd1
+dd2f: cmp #K_LINKAGE
+ beq dnsup
+dd3: lda #<msec
+ ldx #>msec
+ jmp cerr
+dnsup: jmp nsup
+dws: lda #K_SECTION
+ jsr expkw
+ jsr expper
+dw1: jsr next
+ lda TT
+ cmp #T_NUM
+ bne dw2
+ jsr dentry
+ jmp dw1
+dw2: jsr unget
+ jsr closeall
+ jmp dd1
+; uma entrada de dados: nivel [nome|FILLER] clausulas .
+dentry: jsr numval
+ sta ELVL
+ cmp #77
+ beq de1
+ cmp #1
+ bcc delv
+ cmp #50
+ bcc de1
+ cmp #66
+ beq dnsup
+ cmp #88
+ bne delv
+ jmp s88
+delv: lda #<mnivel
+ ldx #>mnivel
+ jmp cerr
+de1: lda ELVL
+ cmp #77
+ bne de1a
+ lda #1
+de1a: jsr dclose
+ jsr fdrec
+ lda #0
+ sta EOCCL
+ sta EOCCH
+ sta NIDXQ
+ sta EINDX
+ sta EUSG
+ sta EPIC
+ sta EVTY
+ sta EJUST
+ sta EBLANK
+ jsr next
+ lda TT
+ cmp #T_ID
+ bne de2
+ jsr symadd
+ jmp de4
+de2: lda #K_FILLER
+ jsr iskw
+ bne de3
+ lda #0
+ sta TL
+ jsr symadd
+ jmp de4
+de3: lda #0
+ sta TL
+ jsr symadd
+ jsr unget
+de4: lda SP_
+ sta ESYML
+ sta PARL
+ lda SP_+1
+ sta ESYMH
+ sta PARH
+; clausulas
+dc0: jsr next
+ lda TT
+ cmp #T_PER
+ bne dc1
+ jmp dend
+dc1: cmp #T_KW
+ beq dc2
+dcerr: lda #<mclau
+ ldx #>mclau
+ jmp cerr
+dc2: lda TK
+ cmp #K_PIC
+ beq dcpic
+ cmp #K_PICTURE
+ bne dc3
+dcpic: jsr getpic
+ jsr pic
+ lda #1
+ sta EPIC
+ jmp dc0
+dc3: cmp #K_VALUE
+ beq dcval
+ cmp #K_VALUES
+ bne dc4
+dcval: jsr optis
+ jsr next
+ jsr valcl
+ jmp dc0
+dc4: cmp #K_USAGE
+ bne dc5
+ jsr optis
+ jsr next
+ lda TK
+dc5: cmp #K_DISPLAY
+ bne dc5a
+ jmp dc0
+dc5a: cmp #K_INDEX
+ bne dc5i
+ lda #1
+ sta EINDX
+ sta EPIC
+ jmp dc0
+dc5i: ldx #$80
+ cmp #K_COMP
+ beq dcusg
+ cmp #K_COMPUTATIONAL
+ beq dcusg
+ ldx #$20
+ cmp #K_COMP_3
+ beq dcusg
+ cmp #K_COMPUTATIONAL_3
+ bne dc5b
+dcusg: stx EUSG
+ jmp dc0
+dc5b: cmp #K_SYNC
+ beq dcsy
+ cmp #K_SYNCHRONIZED
+ bne dc5c
+dcsy: jsr next
+ lda #K_LEFT
+ jsr iskw
+ beq dcsy2
+ lda #K_RIGHT
+ jsr iskw
+ beq dcsy2
+ jsr unget
+dcsy2: jmp dc0
+dc5c:
+ cmp #K_JUST
+ beq dcjus
+ cmp #K_JUSTIFIED
+ bne dc6
+dcjus: lda #$10
+ sta EJUST
+ jsr next
+ lda #K_RIGHT
+ jsr iskw
+ beq dc0
+ jsr unget
+ jmp dc0
+dc6: cmp #K_BLANK
+ bne dc7
+ jsr next
+ lda #K_WHEN
+ jsr iskw
+ bne dc6b
+ jsr next
+dc6b: lda #$08
+ sta EBLANK
+ jmp dc0
+dc7: cmp #K_OCCURS
+ bne dc7b
+ jmp docc
+dc7b: cmp #K_REDEFINES
+ bne dc7c
+ jmp dred
+dc7c: cmp #K_SIGN
+ bne dc7d
+ jmp nsup
+dc7d: jmp dcerr
+; VALUE literal/figurativa
+valcl: jsr litval
+ bcc vc1
+ lda #<mlit
+ ldx #>mlit
+ jmp cerr
+vc1: rts
+; literal no simbolo atual -> EVTY (1 alfa, 2 numerico, 3 figurativa EVDL/H, 4 ALL), EVBUF/EVLEN/EVSCL. C=1 se nao e literal
+; valor do numero inteiro em TB (ate 255)
+numval: lda #0
+ sta X0
+ ldx #0
+nv1: cpx TL
+ beq nv2
+ lda X0
+ asl a
+ sta X1
+ asl a
+ asl a
+ clc
+ adc X1
+ sta X1
+ lda TB,x
+ and #$0F
+ clc
+ adc X1
+ sta X0
+ inx
+ jmp nv1
+nv2: lda X0
+ rts
+; fim da entrada: fecha grupos, aloca
+dend: lda ESYML
+ sta SP_
+ lda ESYMH
+ sta SP_+1
+ ldy #1
+ lda ELVL
+ sta (SP_),y
+ ldy #4
+ lda OP
+ sta (SP_),y
+ iny
+ lda OP+1
+ sta (SP_),y
+ lda EPIC
+ bne dn3
+ ; grupo
+ lda ELVL
+ cmp #77
+ beq dnpic
+ lda EVTY
+ bne dnsup3
+ ldy #2
+ lda #C_GRP
+ sta (SP_),y
+ jsr mkext
+ ldx LVSP
+ cpx #48
+ bcs dnfund
+ lda ELVL
+ sta LVST,x
+ lda SP_
+ sta LVST+1,x
+ lda SP_+1
+ sta LVST+2,x
+ inx
+ inx
+ inx
+ stx LVSP
+ jmp mkidx
+dnsup3: jmp nsup
+dnfund: lda #<mniv2
+ ldx #>mniv2
+ jmp cerrn
+dnpic: lda #<mpic77
+ ldx #>mpic77
+ jmp cerr
+; elementar
+dn3: lda EINDX
+ beq dn3x
+ lda #C_NUM
+ sta PCLS
+ lda #4
+ sta N9
+ lda #0
+ sta PSCL
+ sta PSGN
+ sta EJUST
+ sta EBLANK
+ lda #$80
+ sta EUSG
+dn3x: lda EUSG
+ beq dn3u
+ lda PCLS
+ cmp #C_NUM
+ beq dn3c
+ lda #<musg
+ ldx #>musg
+ jmp cerrn
+dn3c: lda N9
+ ldy #10
+ sta (SP_),y
+ lda EUSG
+ bmi dn3bin
+ ; COMP-3: n/2+1 bytes
+ lda N9
+ lsr a
+ clc
+ adc #1
+ jmp dn3l
+dn3bin: lda N9
+ cmp #10
+ bcc dn3b2
+ lda #<mcomp9
+ ldx #>mcomp9
+ jmp cerrn
+dn3b2: cmp #5
+ lda #2
+ bcc dn3l
+ lda #4
+dn3l: sta PLENL
+ lda #0
+ sta PLENH
+ jmp dn3u
+dn3u: lda PCLS
+ cmp #C_NED
+ beq dn3m
+ cmp #C_AED
+ bne dn3t
+dn3m: ; mascara depois do nome: [flutuante][codigos]
+ ldx #0
+dn3m1: stx X5
+ lda MASKB,x
+ jsr sxb
+ ldx X5
+ inx
+ dex
+ cpx MLEN
+ inx
+ bcc dn3m1
+ lda ESYML
+ sta SP_
+ lda ESYMH
+ sta SP_+1
+dn3t: jsr fdbin
+ ldy #2
+ lda PCLS
+ ora PSGN
+ ora EJUST
+ ora EBLANK
+ ora EUSG
+ sta (SP_),y
+ iny
+ lda PSCL
+ sta (SP_),y
+ iny
+ iny
+ iny
+ lda PLENL
+ sta (SP_),y
+ iny
+ lda PLENH
+ sta (SP_),y
+ ; descritor temporario do item e valor inicial (MOVE feito pela propria biblioteca)
+ jsr mkdd
+ lda PCLS
+ cmp #C_NED
+ beq dn3e
+ cmp #C_AED
+ bne dn3f
+dn3e: lda #C_ALN
+ sta TDD+4
+dn3f:
+ lda EVTY
+ bne dn4
+ lda RDSP
+ beq dn3n
+ jmp dn5x
+dn3n: ldy #2
+ lda (SP_),y
+ and #7
+ cmp #C_NUM
+ bne dn3b
+ lda #<R_d_zero
+ ldx #>R_d_zero
+ jmp dn5
+dn3b: lda #<R_d_space
+ ldx #>R_d_space
+ jmp dn5
+dn4: cmp #3
+ bne dn4b
+ lda EVDL
+ ldx EVDH
+ jmp dn5
+dn4b: lda #<EVBUF
+ sta TDL
+ lda #>EVBUF
+ sta TDL+1
+ lda EVLEN
+ sta TDL+2
+ lda #0
+ sta TDL+3
+ sta TDL+5
+ sta TDL+6
+ sta TDL+7
+ lda EVTY
+ cmp #2
+ bne dn4c
+ lda #C_NUM
+ ora EVNEG
+ sta TDL+4
+ lda EVSCL
+ sta TDL+5
+ jmp dn4d
+dn4c: ldx #C_ALN
+ cmp #4
+ bne dn4e
+ ldx #C_FIG
+dn4e: stx TDL+4
+dn4d: lda #<TDL
+ ldx #>TDL
+dn5: sta R_D1
+ stx R_D1+1
+ lda #<TDD
+ sta R_D2
+ lda #>TDD
+ sta R_D2+1
+ jsr cmvc
+ ; avanca o ponteiro de dados
+dn5x: lda OP
+ sta W
+ clc
+ adc PLENL
+ sta OP
+ lda OP+1
+ sta W+1
+ adc PLENH
+ sta OP+1
+ cmp #$C0
+ bcc dn6
+dngrd: lda #<mgrd
+ ldx #>mgrd
+ jmp cerrn
+dn6: lda PLENL
+ sta RLEN
+ lda PLENH
+ sta RLEN+1
+ lda EOCCL
+ sta RCNT
+ lda EOCCH
+ sta RCNT+1
+ jsr occrep
+ jsr mkext
+ jmp mkidx
+; MOVE da biblioteca em tempo de compilacao: preserva $D0-$DF do compilador
+cmvc: ldx #15
+cmv1: lda $D0,x
+ sta ZMSAVE,x
+ dex
+ bpl cmv1
+ jsr R_mvcore
+ ldx #15
+cmv2: lda ZMSAVE,x
+ sta $D0,x
+ dex
+ bpl cmv2
+ rts
+; descritor TDD a partir da entrada SP_
+mkdd: ldy #4
+ lda (SP_),y
+ sta TDD
+ iny
+ lda (SP_),y
+ sta TDD+1
+ iny
+ lda (SP_),y
+ sta TDD+2
+ iny
+ lda (SP_),y
+ sta TDD+3
+ ldy #2
+ lda (SP_),y
+ sta TDD+4
+ iny
+ lda (SP_),y
+ sta TDD+5
+ ldy #10
+ lda (SP_),y
+ sta TDD+6
+ iny
+ lda (SP_),y
+ sta TDD+7
+ rts
+; fecha grupos com nivel >= A ; closeall fecha todos
+closeall: lda #0
+; fecha grupos de nivel >= A e REDEFINES abertos de nivel >= A
+dclose: sta DCLV
+dcl1: ldx RDSP
+ beq dcl9
+ lda RDS-3,x
+ cmp DCLV
+ bcc dcl9
+ jsr closegrp
+ ldx RDSP
+ lda OP
+ cmp RDS-2,x
+ lda OP+1
+ sbc RDS-1,x
+ bcs dcl2
+ lda RDS-2,x
+ sta OP
+ lda RDS-1,x
+ sta OP+1
+dcl2: dex
+ dex
+ dex
+ stx RDSP
+ jmp dcl1
+dcl9: lda DCLV
+closegrp: sta X4
+cg1: ldx LVSP
+ beq cg9
+ lda LVST-3,x
+ cmp X4
+ bcc cg9
+ lda LVST-2,x
+ sta W
+ lda LVST-1,x
+ sta W+1
+ ldy #4
+ lda OP
+ sec
+ sbc (W),y
+ ldy #6
+ sta (W),y
+ ldy #5
+ lda OP+1
+ sbc (W),y
+ ldy #7
+ sta (W),y
+ jsr grpocc
+ ldx LVSP
+ dex
+ dex
+ dex
+ stx LVSP
+ jmp cg1
+cg9: rts
+; ================= PICTURE em TB/TL -> PCLS, PLENL/H, PSCL, PSGN
+pic: lda #0
+ sta MLEN
+ sta MOVF
+ sta MASKB
+ sta PLENL
+ sta PLENH
+ sta PSCL
+ sta PSGN
+ sta N9
+ sta NXA
+ sta NA
+ sta NED
+ sta AFTV
+ ldx #0
+pc1: cpx TL
+ bne pc2
+ jmp pcend
+pc2: lda TB,x
+ sta X2
+ inx
+ ; repeticao (n)
+ lda #1
+ sta REPL
+ lda #0
+ sta REPH
+ cpx TL
+ bcs pc4
+ lda TB,x
+ cmp #$28
+ bne pc4
+ inx
+ lda #0
+ sta REPL
+pc3: cpx TL
+ bcs pcerr
+ lda TB,x
+ inx
+ cmp #$29
+ beq pc4
+ cmp #$30
+ bcc pcerr
+ cmp #$3A
+ bcs pcerr
+ and #$0F
+ pha
+ ; REP = REP*10 + d
+ lda REPL
+ asl a
+ sta X3
+ lda REPH
+ rol a
+ sta X4
+ lda X3
+ asl a
+ sta X5
+ lda X4
+ rol a
+ sta X1
+ lda X5
+ asl a
+ sta X5
+ lda X1
+ rol a
+ sta X1
+ lda X5
+ clc
+ adc X3
+ sta REPL
+ lda X1
+ adc X4
+ sta REPH
+ pla
+ clc
+ adc REPL
+ sta REPL
+ bcc pc3
+ inc REPH
+ jmp pc3
+pcerr: lda #<mpic
+ ldx #>mpic
+ jmp cerr
+pc4: lda X2
+ cmp #$39
+ bne pc5
+ lda REPL
+ clc
+ adc N9
+ sta N9
+ lda AFTV
+ beq pcadd
+ lda REPL
+ clc
+ adc PSCL
+ sta PSCL
+ jmp pcadd
+pc5: cmp #$58
+ bne pc6
+ inc NXA
+ jmp pcadd
+pc6: cmp #$41
+ bne pc7
+ inc NA
+ jmp pcadd
+pc7: cmp #$53
+ bne pc8
+ lda #$40
+ sta PSGN
+ jmp pc1
+pc8: cmp #$56
+ bne pc9
+ lda #1
+ sta AFTV
+ lda #$56
+ jsr mput
+ jmp pc1
+pc9: ldy #10
+pc9a: cmp edtab,y
+ beq pced
+ dey
+ bpl pc9a
+ cmp #$43
+ beq pccr
+ cmp #$44
+ bne pcerr
+pccr: inc NED
+ inx
+ lda #2
+ sta REPL
+ lda #0
+ sta REPH
+ jmp pcadd
+pced: inc NED
+pcadd: lda X2
+ cmp #$43
+ beq pmcr
+ cmp #$44
+ beq pmdb
+ lda REPH
+ beq pma1
+ lda #1
+ sta MOVF
+ jmp pma3
+pma1: ldy REPL
+pma2: tya
+ beq pma3
+ pha
+ lda X2
+ jsr mput
+ pla
+ tay
+ dey
+ jmp pma2
+pmcr: lda #$63
+ jsr mput
+ lda #$72
+ jmp pma4
+pmdb: lda #$64
+ jsr mput
+ lda #$62
+pma4: jsr mput
+pma3: lda PLENL
+ clc
+ adc REPL
+ sta PLENL
+ lda PLENH
+ adc REPH
+ sta PLENH
+ jmp pc1
+edtab: .byte $5A,$2A,$2C,$2E,$2B,$2D,$42,$30,$2F,$24,$50
+pcend: lda NED
+ beq pce1
+ jmp pced0
+pce1: lda NXA
+ bne pcx
+ lda NA
+ beq pce2
+ lda N9
+ bne pcx
+ lda #C_ALP
+ jmp pce4
+pce2: lda N9
+ beq pcerr
+ cmp #19
+ bcs pcbig
+ lda #C_NUM
+ sta PCLS
+ rts
+pcbig: lda #<mdig
+ ldx #>mdig
+ jmp cerr
+pcx: lda #C_ALN
+pce4: sta PCLS
+ lda #0
+ sta PSGN
+ sta PSCL
+ rts
+
+; mput: acrescenta A na mascara (MASKB+1...)
+mput: ldy MLEN
+ cpy #120
+ bcc mpu1
+ ldy #1
+ sty MOVF
+ rts
+mpu1: sta MASKB+1,y
+ inc MLEN
+ rts
+; PICTURE editada: alfanumerica (X A com B 0 /) ou numerica (9 Z * . , B 0 / $ + - CR DB, cadeia flutuante)
+pced0: lda MOVF
+ beq pe0
+ jmp pcerr
+pe0: lda #0
+ sta MASKB
+ lda NXA
+ ora NA
+ beq pen
+ ; alfanumerica editada
+ ldx MLEN
+pea1: lda MASKB,x
+ cmp #$56
+ beq peerr
+ dex
+ bne pea1
+ lda #C_AED
+ sta PCLS
+ lda #0
+ sta PSGN
+ sta PSCL
+ sta PLENH
+ lda MLEN
+ sta PLENL
+ rts
+peerr: jmp pcerr
+pen: ; simbolo flutuante: $ + ou - repetido
+ ldy #2
+pen1: lda flch,y
+ sta X2
+ lda #0
+ sta X3
+ ldx MLEN
+pen2: lda MASKB,x
+ cmp X2
+ bne pen3
+ inc X3
+pen3: dex
+ bne pen2
+ lda X3
+ cmp #2
+ bcs pen4
+ dey
+ bpl pen1
+ jmp pen6
+pen4: lda X2
+ sta MASKB
+ ; primeiro vira F, os outros f
+ ldx #1
+ lda #$46
+ sta X3
+pen5: lda MASKB,x
+ cmp X2
+ bne pen5b
+ lda X3
+ sta MASKB,x
+ lda #$66
+ sta X3
+pen5b: inx
+ dex
+ cpx MLEN
+ inx
+ bcc pen5
+pen6: ; tira o V, conta digitos e escala
+ lda #0
+ sta N9
+ sta PSCL
+ sta AFTV
+ ldx #1
+ ldy #1
+pen7: dex
+ cpx MLEN
+ inx
+ bcs pen9
+ lda MASKB,x
+ inx
+ cmp #$50
+ beq pensup
+ cmp #$56
+ beq penv
+ cmp #$2E
+ bne pen8
+ inc AFTV
+pen8: sta MASKB,y
+ iny
+ cmp #$39
+ beq pend9
+ cmp #$5A
+ beq pend9
+ cmp #$2A
+ beq pend9
+ cmp #$66
+ bne pen7
+pend9: inc N9
+ lda AFTV
+ beq pen7
+ inc PSCL
+ jmp pen7
+penv: inc AFTV
+ jmp pen7
+pensup: jmp nsup
+pen9: dey
+ sty MLEN
+ sty PLENL
+ lda #0
+ sta PLENH
+ sta PSGN
+ lda N9
+ cmp #19
+ bcc pen10
+ jmp pcbig
+pen10: lda #C_NED
+ sta PCLS
+ rts
+flch: .byte $24,$2B,$2D
+; sxb: acrescenta o byte A na ultima entrada da tabela (ESYM)
+sxb: pha
+ lda STENDL
+ sta W
+ lda STENDH
+ sta W+1
+ cmp #>SYMTE
+ bcs sxer
+ lda ESYML
+ sta W2
+ lda ESYMH
+ sta W2+1
+ ldy #0
+ lda (W2),y
+ cmp #250
+ bcs sxer
+ clc
+ adc #1
+ sta (W2),y
+ pla
+ sta (W),y
+ iny
+ lda #0
+ sta (W),y
+ inc STENDL
+ bne sx1
+ inc STENDH
+sx1: rts
+sxer: lda #<mtab
+ ldx #>mtab
+ jmp cerrn
+; nivel 88: 88 nome VALUE[S] [IS|ARE] lit [THRU lit] ... .
+; depois do nome: [qtd] e para cada valor: [reg1][0] ou [reg1][1][reg2]
+; registro: EVTY EVLEN EVSCL EVNEG EVDL EVDH bytes...
+s88: jsr next
+ lda TT
+ cmp #T_ID
+ beq s88a
+ lda #<mclau
+ ldx #>mclau
+ jmp cerr
+s88a: jsr symadd
+ lda SP_
+ sta ESYML
+ lda SP_+1
+ sta ESYMH
+ ldy #1
+ lda #88
+ sta (SP_),y
+ ldy #4
+ lda PARL
+ sta (SP_),y
+ iny
+ lda PARH
+ sta (SP_),y
+ ldy #0
+ lda (SP_),y
+ sta C88L
+ lda #0
+ jsr sxb
+ jsr next
+ lda #K_VALUE
+ jsr iskw
+ beq s88b
+ lda #K_VALUES
+ jsr iskw
+ beq s88b
+ jmp dcerr
+s88b: jsr next
+ lda #K_IS
+ jsr iskw
+ beq s88c
+ lda #K_ARE
+ jsr iskw
+ beq s88c
+ jsr unget
+s88c: jsr next
+ jsr litval
+ bcc s88d
+ ; fim da lista
+ jsr unget
+ lda ESYML
+ sta W2
+ lda ESYMH
+ sta W2+1
+ ldy C88L
+ lda (W2),y
+ bne s88z
+ jmp valcl
+s88z: jmp expper
+s88d: jsr s88r
+ jsr next
+ lda #K_THRU
+ jsr iskw
+ beq s88e
+ lda #K_THROUGH
+ jsr iskw
+ beq s88e
+ jsr unget
+ lda #0
+ jsr sxb
+ jmp s88f
+s88e: lda #1
+ jsr sxb
+ jsr next
+ jsr valcl
+ jsr s88r
+s88f: lda ESYML
+ sta W2
+ lda ESYMH
+ sta W2+1
+ ldy C88L
+ lda (W2),y
+ clc
+ adc #1
+ sta (W2),y
+ jmp s88c
+; grava o literal atual (EV*) como registro
+s88r: lda EVTY
+ jsr sxb
+ lda EVLEN
+ jsr sxb
+ lda EVSCL
+ jsr sxb
+ lda EVNEG
+ jsr sxb
+ lda EVDL
+ jsr sxb
+ lda EVDH
+ jsr sxb
+ ldx #0
+s88r1: cpx EVLEN
+ beq s88r2
+ stx X5
+ lda EVBUF,x
+ jsr sxb
+ ldx X5
+ inx
+ jmp s88r1
+s88r2: rts
+; ================= OCCURS, REDEFINES, INDEXED BY (marco 3)
+; copia o elemento (W, RLEN bytes) RCNT-1 vezes para frente a partir de OP (fora de REDEFINES)
+occrep: lda RDSP
+ bne orp9
+ lda RCNT+1
+ bne orp1
+ lda RCNT
+ cmp #2
+ bcc orp9
+orp1: lda RCNT
+ sec
+ sbc #1
+ sta RTOT+2
+ lda RCNT+1
+ sbc #0
+ sta RTOT+3
+ lda #0
+ sta RTOT
+ sta RTOT+1
+orp2: lda RTOT
+ clc
+ adc RLEN
+ sta RTOT
+ lda RTOT+1
+ adc RLEN+1
+ sta RTOT+1
+ bcs orpg
+ lda RTOT+2
+ bne orp3
+ dec RTOT+3
+orp3: dec RTOT+2
+ lda RTOT+2
+ ora RTOT+3
+ bne orp2
+ ; quantos bytes: RTOT
+orp4: lda RTOT
+ ora RTOT+1
+ beq orp9
+ ldy #0
+ lda (W),y
+ sta (OP),y
+ inc W
+ bne orp5
+ inc W+1
+orp5: inc OP
+ bne orp6
+ inc OP+1
+ lda OP+1
+ cmp #$C0
+ bcs orpg
+orp6: lda RTOT
+ bne orp7
+ dec RTOT+1
+orp7: dec RTOT
+ jmp orp4
+orp9: rts
+orpg: jmp dngrd
+; grupo W fechado: se tem OCCURS proprio, repete o conteudo
+grpocc: lda W
+ sta W2
+ lda W+1
+ sta W2+1
+ jsr gext
+ beq gro9
+ ; ultima dimensao em Y-4..Y-1: dono, quantidade
+ dey
+ lda (W2),y
+ sta RCNT+1
+ dey
+ lda (W2),y
+ sta RCNT
+ dey
+ lda (W2),y
+ cmp W2+1
+ bne gro9
+ dey
+ lda (W2),y
+ cmp W2
+ bne gro9
+ ldy #6
+ lda (W2),y
+ sta RLEN
+ iny
+ lda (W2),y
+ sta RLEN+1
+ ldy #4
+ lda (W2),y
+ sta W
+ iny
+ lda (W2),y
+ sta W+1
+ lda X4
+ pha
+ jsr occrep
+ pla
+ sta X4
+gro9: rts
+; extensao da entrada ESYM: [pai lo][pai hi][dono lo,hi,qtd lo,hi]x n [n]
+mkext: lda #0
+ sta X0
+ sta X1
+ sta X5
+ lda ELVL
+ cmp #1
+ beq mx1
+ cmp #77
+ beq mx1
+ ldx LVSP
+ beq mx1
+ lda LVST-2,x
+ sta X0
+ lda LVST-1,x
+ sta X1
+mx1: lda X0
+ jsr sxb
+ lda X1
+ jsr sxb
+ lda X1
+ beq mx3
+ lda X0
+ sta W2
+ lda X1
+ sta W2+1
+ jsr gext
+ sta X5
+ asl a
+ asl a
+ beq mx3
+ sta X3
+ tya
+ sec
+ sbc X3
+ sta X2
+mx2: ldy X2
+ lda (X0),y
+ jsr sxb
+ inc X2
+ dec X3
+ bne mx2
+mx3: lda EOCCL
+ ora EOCCH
+ beq mx4
+ inc X5
+ lda X5
+ cmp #4
+ bcs mxer
+ lda ESYML
+ jsr sxb
+ lda ESYMH
+ jsr sxb
+ lda EOCCL
+ jsr sxb
+ lda EOCCH
+ jsr sxb
+mx4: lda X5
+ jmp sxb
+mxer: lda #<mocc3
+ ldx #>mocc3
+ jmp cerrn
+; cria as entradas dos INDEXED BY pendentes (9(4) COMP em IXBASE+2k)
+mkidx: lda #0
+ sta X2
+mki1: lda X2
+ cmp NIDXQ
+ bne mki2
+ rts
+mki2: asl a
+ asl a
+ asl a
+ asl a
+ asl a
+ tax
+ lda IDXB,x
+ sta TL
+ ldy #0
+mki3: lda IDXB+1,x
+ sta TB,y
+ inx
+ iny
+ cpy TL
+ bne mki3
+ jsr symadd
+ lda SP_
+ sta ESYML
+ lda SP_+1
+ sta ESYMH
+ ldy #1
+ lda #77
+ sta (SP_),y
+ iny
+ lda #C_NUM+$80
+ sta (SP_),y
+ lda NIDX
+ cmp #64
+ bcs mkier
+ asl a
+ ldy #4
+ sta (SP_),y
+ iny
+ lda #>IXBASE
+ sta (SP_),y
+ iny
+ lda #2
+ sta (SP_),y
+ ldy #10
+ lda #4
+ sta (SP_),y
+ inc NIDX
+ lda #0
+ jsr sxb
+ lda #0
+ jsr sxb
+ lda #0
+ jsr sxb
+ inc X2
+ jmp mki1
+mkier: lda #<mtab
+ ldx #>mtab
+ jmp cerrn
+; OCCURS n [TIMES] [ASCENDING|DESCENDING [KEY] [IS] nomes] [INDEXED [BY] nomes]
+docc: lda ELVL
+ cmp #1
+ beq docer
+ cmp #77
+ beq docer
+ jsr next
+ lda TT
+ cmp #T_NUM
+ bne docer
+ jsr numv16
+ bcs docer
+ lda X0
+ ora X1
+ beq docer
+ lda X0
+ sta EOCCL
+ lda X1
+ sta EOCCH
+ jsr next
+ lda #K_TIMES
+ jsr iskw
+ beq doc1
+ jsr unget
+doc1: jsr next
+doc1x: lda TT
+ cmp #T_KW
+ bne doc9
+ lda TK
+ cmp #K_ASCENDING
+ beq doc2
+ cmp #K_DESCENDING
+ beq doc2
+ cmp #K_INDEXED
+ beq doc5
+doc9: jsr unget
+ jmp dc0
+doc2: jsr next
+ lda TT
+ cmp #T_ID
+ beq doc4
+ lda #K_KEY
+ jsr iskw
+ beq doc2
+ lda #K_IS
+ jsr iskw
+ beq doc2
+ jmp doc1x
+doc4: jsr next
+ lda TT
+ cmp #T_ID
+ beq doc4
+ jmp doc1x
+doc5: jsr next
+ lda #K_BY
+ jsr iskw
+ bne doc6
+doc5b: jsr next
+doc6: lda TT
+ cmp #T_ID
+ beq doc7
+ jsr unget
+ jmp doc1
+doc7: lda NIDXQ
+ cmp #3
+ bcs docer
+ asl a
+ asl a
+ asl a
+ asl a
+ asl a
+ tax
+ lda TL
+ sta IDXB,x
+ ldy #0
+doc8: lda TB,y
+ sta IDXB+1,x
+ inx
+ iny
+ cpy TL
+ bne doc8
+ inc NIDXQ
+ jmp doc5b
+docer: lda #<mocc
+ ldx #>mocc
+ jmp cerr
+; REDEFINES nome: volta OP ao endereco do item redefinido
+dred: jsr next
+ lda TT
+ cmp #T_ID
+ bne drer
+ lda SP_
+ pha
+ lda SP_+1
+ pha
+ jsr symfind
+ bcs drnd
+drl: lda SP_
+ sta W
+ lda SP_+1
+ sta W+1
+ jsr sfnx
+ bcc drl
+ pla
+ sta SP_+1
+ pla
+ sta SP_
+ ldy #1
+ lda (W),y
+ cmp ELVL
+ bne drer
+ ldx RDSP
+ cpx #9
+ bcs drer
+ lda ELVL
+ sta RDS,x
+ lda OP
+ sta RDS+1,x
+ lda OP+1
+ sta RDS+2,x
+ inx
+ inx
+ inx
+ stx RDSP
+ ldy #4
+ lda (W),y
+ sta OP
+ iny
+ lda (W),y
+ sta OP+1
+ jmp dc0
+drnd: lda #<mndef
+ ldx #>mndef
+ jmp cerr
+drer: lda #<mred
+ ldx #>mred
+ jmp cerr

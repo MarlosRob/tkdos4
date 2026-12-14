@@ -1,0 +1,1965 @@
+; ================= Parte 4: sentencas, IF, condicoes, contas, PERFORM, GO TO
+; temporarios da PROCEDURE DIVISION (a pilha de niveis da DATA DIVISION ja nao e usada)
+C8EL = $0E00
+C8EH = $0E01
+C8O = $0E02
+C8N = $0E03
+NEGF = $0E04
+ISF = $0E05
+NSRC = $0E06
+QTB = $0F00
+AMOD = $0E07
+GON = $0E08
+EI = $0E09
+SUBN = $0E0A
+SUBE = $0E0B
+SUBK = $0E0D
+PSUBN = $0E0E
+SUBR = $0E0F
+SUBX = $0E11
+SUBT = $0E12
+PSUB = $0E21
+QL = $0E2D
+QH = $0E2E
+R_SZF = $0FA1
+; ================= Fase 2 (PROCEDURE DIVISION): carregada em PHBEG por gproc
+dproc: lda #K_DIVISION
+ jsr expkw
+ jsr expper
+ lda OP
+ sta $9001
+ lda OP+1
+ sta $9002
+ lda #$20
+ jsr emit
+ lda #<R_r_init
+ ldx #>R_r_init
+ jsr emitw
+ lda #0
+ sta CURPL
+ sta CURPH
+ sta CURSL
+ sta CURSH
+ sta NSCL
+ sta NSCH
+ sta NTMP
+ sta SUBJT
+ lda #$00
+ sta NSLOTL
+ lda #$08
+ sta NSLOTH
+pl: jsr next
+ lda TT
+ bne pl1
+ jmp pend
+pl1: cmp #T_PER
+ bne pl1b
+ jsr nsfix
+ jmp pl
+pl1b: cmp #T_ID
+ bne pl2
+ jsr para
+ jmp pl
+pl2: jsr unget
+ jsr stlist
+ jsr next
+ lda TT
+ beq pl3
+ cmp #T_PER
+ beq pl3
+ lda #<melse
+ ldx #>melse
+ jmp cerr
+pl3: jsr unget
+ jmp pl
+; fim de sentenca: resolve NEXT SENTENCE
+nsfix: lda NSCL
+ ldx NSCH
+ jsr patch
+ lda #0
+ sta NSCL
+ sta NSCH
+ rts
+; fim do programa
+pend: jsr nsfix
+ jsr psend
+ jsr chkfwd
+estop: lda #$4C
+ jsr emit
+ lda #<R_r_stop
+ ldx #>R_r_stop
+ jmp emitw
+; fim do paragrafo atual / da secao atual
+ppend: lda CURPL
+ ora CURPH
+ beq pp1
+ lda CURPL
+ ldx CURPH
+ jsr empend
+ lda #0
+ sta CURPL
+ sta CURPH
+pp1: rts
+psend: jsr ppend
+ lda CURSL
+ ora CURSH
+ beq pse1
+ lda CURSL
+ ldx CURSH
+ jsr empend
+ lda #0
+ sta CURSL
+ sta CURSH
+pse1: rts
+empend: sta W2
+ stx W2+1
+ lda #$20
+ jsr emit
+ lda #<R_r_pend
+ ldx #>R_r_pend
+ jsr emitw
+ ldy #6
+ jmp em2
+; paragrafo ou secao
+para: jsr symfind
+ bcs pa0
+ ldy #1
+ lda (SP_),y
+ cmp #$FD
+ beq pa1
+ lda #<mdup
+ ldx #>mdup
+ jmp cerr
+pa0: jsr newpar
+pa1: lda SP_
+ sta PTGT
+ lda SP_+1
+ sta PTGT+1
+ jsr next
+ lda #K_SECTION
+ jsr iskw
+ bne pa2
+ jsr psend
+ lda #$FE
+ ldx PTGT
+ stx CURSL
+ ldx PTGT+1
+ stx CURSH
+ jsr next
+ jmp pa3
+pa2: jsr ppend
+ lda #$FF
+ ldx PTGT
+ stx CURPL
+ ldx PTGT+1
+ stx CURPH
+pa3: pha
+ lda PTGT
+ sta SP_
+ lda PTGT+1
+ sta SP_+1
+ pla
+ ldy #1
+ sta (SP_),y
+ ; resolve as referencias adiantadas e fixa o endereco
+ ldy #4
+ lda (SP_),y
+ pha
+ iny
+ lda (SP_),y
+ tax
+ lda OP+1
+ sta (SP_),y
+ dey
+ lda OP
+ sta (SP_),y
+ pla
+ jsr patch
+ lda TT
+ cmp #T_PER
+ beq pa4
+ lda #<mper
+ ldx #>mper
+ jmp cerr
+pa4: rts
+; cria paragrafo ainda nao definido (nivel $FD), com sua vaga de saida
+newpar: jsr symadd
+ ldy #1
+ lda #$FD
+ sta (SP_),y
+ ldy #6
+ lda NSLOTL
+ sta (SP_),y
+ iny
+ lda NSLOTH
+ sta (SP_),y
+ lda NSLOTL
+ clc
+ adc #2
+ sta NSLOTL
+ bcc np1
+ inc NSLOTH
+np1: lda NSLOTH
+ cmp #$0A
+ bcc np2
+ lda #<mpars
+ ldx #>mpars
+ jmp cerrn
+np2: rts
+; nome de paragrafo no simbolo atual -> SP_
+parref: lda TT
+ cmp #T_ID
+ beq pr1
+pr0: lda #<mpar
+ ldx #>mpar
+ jmp cerr
+pr1: jsr symfind
+ bcc pr2
+ jmp newpar
+pr2: ldy #1
+ lda (SP_),y
+ cmp #$FD
+ bcc pr0
+ rts
+; emite o endereco do paragrafo SP_ (encadeia se ainda nao definido)
+emtgt: ldy #1
+ lda (SP_),y
+ cmp #$FD
+ bne et1
+ ldy #4
+ lda (SP_),y
+ pha
+ iny
+ lda (SP_),y
+ tax
+ lda OP+1
+ sta (SP_),y
+ dey
+ lda OP
+ sta (SP_),y
+ pla
+ jmp emitw
+et1: ldy #4
+ lda (SP_),y
+ pha
+ iny
+ lda (SP_),y
+ tax
+ pla
+ jmp emitw
+; paragrafos usados e nunca definidos
+chkfwd: lda #<SYMT
+ sta SP_
+ lda #>SYMT
+ sta SP_+1
+cf1: ldy #0
+ lda (SP_),y
+ bne cf2
+ rts
+cf2: ldy #1
+ lda (SP_),y
+ cmp #$FD
+ bne cf4
+ ldy #12
+ lda (SP_),y
+ sta TL
+ tax
+cf3: txa
+ clc
+ adc #12
+ tay
+ lda (SP_),y
+ sta TB-1,x
+ dex
+ bne cf3
+ lda #<mpndef
+ ldx #>mpndef
+ jmp cerr
+cf4: ldy #0
+ lda (SP_),y
+ clc
+ adc SP_
+ sta SP_
+ bcc cf1
+ inc SP_+1
+ jmp cf1
+; ---- cadeias de saltos para a frente (palavras ligadas, 0 no fim)
+; ejch: emite JMP com destino na cadeia A/X; devolve a cadeia nova em A/X
+ejch: pha
+ lda #$4C
+ jsr emit
+ pla
+ewch: pha
+ lda OP
+ sta X0
+ lda OP+1
+ sta X1
+ pla
+ jsr emitw
+ lda X0
+ ldx X1
+ rts
+; patch: todas as palavras da cadeia A/X recebem OP
+patch: sta W
+ stx W+1
+pt1: lda W
+ ora W+1
+ beq pt9
+ ldy #0
+ lda (W),y
+ pha
+ iny
+ lda (W),y
+ tax
+ lda OP+1
+ sta (W),y
+ dey
+ lda OP
+ sta (W),y
+ pla
+ sta W
+ stx W+1
+ jmp pt1
+pt9: rts
+; chcat: cadeia A/X seguida da cadeia CAT -> A/X
+chcat: sta W
+ stx W+1
+ ora W+1
+ bne cc1
+ lda CATL
+ ldx CATH
+ rts
+cc1: lda W
+ pha
+ lda W+1
+ pha
+cc2: ldy #0
+ lda (W),y
+ iny
+ ora (W),y
+ beq cc3
+ lda (W),y
+ tax
+ dey
+ lda (W),y
+ sta W
+ stx W+1
+ jmp cc2
+cc3: lda CATH
+ sta (W),y
+ dey
+ lda CATL
+ sta (W),y
+ pla
+ tax
+ pla
+ rts
+; ================= lista de comandos (ate ponto, ELSE ou fim)
+stlist: jsr next
+ lda TT
+ beq sl9
+ cmp #T_PER
+ beq sl9
+ cmp #T_KW
+ bne slerr
+ lda TK
+ cmp #K_ELSE
+ beq sl9
+ jsr stmt
+ jmp stlist
+sl9: jmp unget
+slerr: lda #<mcmd
+ ldx #>mcmd
+ jmp cerr
+stmt: ldx #0
+stm1: lda sttab,x
+ beq stns
+ cmp TK
+ beq stm2
+ inx
+ inx
+ inx
+ jmp stm1
+stm2: lda sttab+1,x
+ pha
+ lda sttab+2,x
+ pha
+ jsr resetops
+ pla
+ sta W+1
+ pla
+ sta W
+ jmp (W)
+stns: ldx #vbn-1
+st5: lda TK
+ cmp vbtab,x
+ beq stnsup
+ dex
+ bpl st5
+ jmp slerr
+stnsup: jmp nsup
+resetops: lda #0
+ sta NOPS
+ sta PSUBN
+ lda #<LSTASH
+ sta LSTL
+ lda #>LSTASH
+ sta LSTH
+ rts
+sttab: .byte K_DISPLAY
+ .word sdisp
+ .byte K_ACCEPT
+ .word sacc
+ .byte K_MOVE
+ .word smove
+ .byte K_STOP
+ .word sstop
+ .byte K_EXIT
+ .word sexit
+ .byte K_IF
+ .word sif
+ .byte K_ADD
+ .word sadd
+ .byte K_SUBTRACT
+ .word ssub
+ .byte K_MULTIPLY
+ .word smul
+ .byte K_DIVIDE
+ .word sdiv
+ .byte K_COMPUTE
+ .word scomp
+ .byte K_PERFORM
+ .word sperf
+ .byte K_GO
+ .word sgo
+ .byte K_NEXT
+ .word snext
+ .byte K_SET
+ .word sset
+ .byte K_INSPECT
+ .word sinsp
+ .byte K_STRING
+ .word sstr
+ .byte K_UNSTRING
+ .word sunst
+ .byte K_OPEN
+ .word sopen
+ .byte K_CLOSE
+ .word sclose
+ .byte K_READ
+ .word sread
+ .byte K_WRITE
+ .word swrite
+ .byte K_REWRITE
+ .word srewr
+ .byte K_DELETE
+ .word sdelt
+ .byte K_START
+ .word sstart
+ .byte 0
+vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_ALTER,K_EXHIBIT,K_READY,K_RESET,K_COPY,K_USE,K_DECLARATIVES
+vbe:
+vbn = vbe-vbtab
+; ---- STOP RUN / EXIT / NEXT SENTENCE
+sstop: lda #K_RUN
+ jsr expkw
+ jmp estop
+sexit: rts
+snext: lda #K_SENTENCE
+ jsr expkw
+ejns: lda NSCL
+ ldx NSCH
+ jsr ejch
+ sta NSCL
+ stx NSCH
+ rts
+; ================= IF condicao comandos|NEXT SENTENCE [ELSE comandos|NEXT SENTENCE]
+sif: lda #0
+ sta CURFL
+ sta CURFH
+ jsr cond
+ lda CURFL
+ pha
+ lda CURFH
+ pha
+ jsr ifbr
+ jsr next
+ lda #K_ELSE
+ jsr iskw
+ bne if2
+ lda #0
+ tax
+ jsr ejch
+ sta CATL
+ stx CATH
+ pla
+ tax
+ pla
+ jsr patch
+ lda CATL
+ pha
+ lda CATH
+ pha
+ jsr ifbr
+if2b: pla
+ tax
+ pla
+ jmp patch
+if2: jsr unget
+ jmp if2b
+ifbr: jsr next
+ lda #K_NEXT
+ jsr iskw
+ bne ib1
+ lda #K_SENTENCE
+ jsr expkw
+ jmp ejns
+ib1: jsr unget
+ jmp stlist
+; ================= condicoes (codigo de saltos: falso vai para a cadeia CURF, verdadeiro segue)
+cond: lda CURFL
+ pha
+ lda CURFH
+ pha
+ lda TCHL
+ pha
+ lda TCHH
+ pha
+ lda #0
+ sta TCHL
+ sta TCHH
+co1: lda #0
+ sta CURFL
+ sta CURFH
+ jsr andc
+ jsr next
+ lda #K_OR
+ jsr iskw
+ bne co2
+ lda TCHL
+ ldx TCHH
+ jsr ejch
+ sta TCHL
+ stx TCHH
+ lda CURFL
+ ldx CURFH
+ jsr patch
+ jmp co1
+co2: jsr unget
+ lda TCHL
+ ldx TCHH
+ jsr patch
+ pla
+ sta TCHH
+ pla
+ sta TCHL
+ pla
+ sta CATH
+ pla
+ sta CATL
+ lda CURFL
+ ldx CURFH
+ jsr chcat
+ sta CURFL
+ stx CURFH
+ rts
+andc: jsr notc
+ jsr next
+ lda #K_AND
+ jsr iskw
+ beq andc
+ jmp unget
+notc: jsr next
+ lda #K_NOT
+ jsr iskw
+ bne nt5
+ jsr next
+ jsr isrelop
+ bcs nt1
+ ; NOT seguido de operador: relacao abreviada negada
+ jsr unget
+ lda #1
+ sta NEGF
+ jmp simpab
+nt1: jsr unget
+ lda CURFL
+ pha
+ lda CURFH
+ pha
+ lda #0
+ sta CURFL
+ sta CURFH
+ jsr notc
+ lda CURFL
+ sta CATL
+ lda CURFH
+ sta CATH
+ pla
+ tax
+ pla
+ jsr ejch
+ sta CURFL
+ stx CURFH
+ lda CATL
+ ldx CATH
+ jmp patch
+nt5: lda TT
+ cmp #T_LP
+ bne nt6
+ jsr cond
+ jsr next
+ lda TT
+ cmp #T_RP
+ bne cnderr
+ rts
+nt6: jsr unget
+ lda #0
+ sta NEGF
+ jmp simple
+cnderr: lda #<mcond
+ ldx #>mcond
+ jmp cerr
+; C=0 se o simbolo atual comeca um operador de relacao
+isrelop: lda TT
+ cmp #T_EQ
+ beq iro
+ cmp #T_GT
+ beq iro
+ cmp #T_LT
+ beq iro
+ cmp #T_KW
+ bne irn
+ lda TK
+ cmp #K_GREATER
+ beq iro
+ cmp #K_LESS
+ beq iro
+ cmp #K_EQUAL
+ beq iro
+irn: sec
+ rts
+iro: clc
+ rts
+; operador de relacao (simbolo atual) -> RELM (com NOT de NEGF)
+relop: ldx #2
+ lda TT
+ cmp #T_EQ
+ beq ro9
+ ldx #4
+ cmp #T_GT
+ beq ro9
+ ldx #1
+ cmp #T_LT
+ beq ro9
+ lda TK
+ ldx #4
+ cmp #K_GREATER
+ beq ro1
+ ldx #1
+ cmp #K_LESS
+ beq ro1
+ ; EQUAL [TO]
+ ldx #2
+ stx RELM
+ jsr next
+ lda #K_TO
+ jsr iskw
+ beq ro8
+ jmp ro7
+ro1: stx RELM
+ jsr next
+ lda #K_THAN
+ jsr iskw
+ beq ro8
+ro7: jsr unget
+ro8: ldx RELM
+ro9: txa
+ ldy NEGF
+ beq ro10
+ eor #7
+ro10: sta RELM
+ rts
+; condicao simples
+simple: jsr next
+ jsr isrelop
+ bcs si1
+ jsr unget
+simpab: lda SUBJT
+ bne sa1x
+ jmp cnderr
+sa1x: jsr resetops
+ jsr next
+ jsr relop
+ jsr next
+ jsr operand
+ bcc sa2x
+ jmp cnderr
+sa2x: jsr fixops
+ jmp emrsub
+si1: lda TT
+ cmp #T_ID
+ bne si2
+ jsr symfind
+ bcs si2
+ ldy #1
+ lda (SP_),y
+ cmp #88
+ bne si2
+ jmp cname
+si2: jsr resetops
+ lda #0
+ sta ISF
+ jsr operand
+ bcc si3
+ jmp cnderr
+si3: jsr next
+ lda #K_IS
+ jsr iskw
+ bne si4
+ inc ISF
+ jsr next
+si4: lda #K_NOT
+ jsr iskw
+ bne si5
+ lda #1
+ sta NEGF
+ inc ISF
+ jsr next
+si5: jsr isrelop
+ bcs si6
+ jsr relop
+ jsr next
+ jsr operand
+ bcc si5b
+ jmp cnderr
+si5b: jsr fixops
+ lda OPL+1
+ sta SUBJL
+ lda OPL+2
+ sta SUBJH
+ lda #1
+ sta SUBJT
+ ldx #0
+ ldy #1
+ jmp emrel
+si6: lda TT
+ cmp #T_KW
+ bne si8
+ lda TK
+ ldx #0
+ cmp #K_NUMERIC
+ beq sicl
+ inx
+ cmp #K_ALPHABETIC
+ beq sicl
+ ldx #4
+ cmp #K_POSITIVE
+ beq sisg
+ ldx #1
+ cmp #K_NEGATIVE
+ beq sisg
+ ldx #2
+ cmp #K_ZERO
+ beq sisg
+ cmp #K_ZEROS
+ beq sisg
+ cmp #K_ZEROES
+ beq sisg
+si8: ; objeto de relacao abreviada: sujeito e operador da relacao anterior
+ lda ISF
+ bne si8e
+ lda SUBJT
+ beq si8e
+ jsr unget
+ jsr fixops
+ ldx #0
+ jmp emrs2
+si8e: jmp cnderr
+sicl: stx X6
+ jsr fixops
+ lda #$20
+ jsr emit
+ lda #<R_r_class
+ ldx #>R_r_class
+ jsr emitw
+ ldx #0
+ jsr opw
+ lda X6
+ jsr emit
+ lda NEGF
+ beq sicl2
+ lda #$F0
+ jmp brf
+sicl2: lda #$D0
+ jmp brf
+sisg: txa
+ ldy NEGF
+ beq sisg2
+ eor #7
+sisg2: sta RELM
+ lda #2
+ ldx #<R_d_zero
+ ldy #>R_d_zero
+ jsr addop
+ jsr fixops
+ ldx #0
+ ldy #1
+ jmp emrel
+; relacao com o sujeito guardado: objeto = OPL[X]
+emrsub: ldx #0
+emrs2: stx X6
+ lda #$20
+ jsr emit
+ lda #<R_r_rel
+ ldx #>R_r_rel
+ jsr emitw
+ lda SUBJL
+ ldx SUBJH
+ jsr emitw
+ ldx X6
+ jsr opw
+ jmp emrm
+; JSR r_rel / .word OPL[X] / .word OPL[Y] / .byte RELM ; BNE +3 ; JMP falso
+emrel: stx X6
+ sty X7
+ lda #$20
+ jsr emit
+ lda #<R_r_rel
+ ldx #>R_r_rel
+ jsr emitw
+ ldx X6
+ jsr opw
+ ldx X7
+ jsr opw
+emrm: lda RELM
+ jsr emit
+ lda #$D0
+; desvio de 3 (codigo A) e JMP para a cadeia de falso
+brf: jsr emit
+ lda #3
+ jsr emit
+ lda CURFL
+ ldx CURFH
+ jsr ejch
+ sta CURFL
+ stx CURFH
+ rts
+; nome de condicao (nivel 88): OU dos valores
+cname: lda SP_
+ sta C8EL
+ lda SP_+1
+ sta C8EH
+ ldy #12
+ lda (SP_),y
+ clc
+ adc #13
+ sta C8O
+ jsr c8rd
+ sta C8N
+ lda CURFL
+ pha
+ lda CURFH
+ pha
+ lda TCHL
+ pha
+ lda TCHH
+ pha
+ lda #0
+ sta TCHL
+ sta TCHH
+cnm1: lda #0
+ sta CURFL
+ sta CURFH
+ sta NEGF
+ jsr c8rec
+ jsr c8rd
+ bne cn2
+ lda #2
+ sta RELM
+ ldx #0
+ ldy #1
+ jsr emrel
+ jmp cn3
+cn2: lda #6
+ sta RELM
+ ldx #0
+ ldy #1
+ jsr emrel
+ jsr c8rec
+ lda #3
+ sta RELM
+ ldx #0
+ ldy #1
+ jsr emrel
+cn3: lda TCHL
+ ldx TCHH
+ jsr ejch
+ sta TCHL
+ stx TCHH
+ lda CURFL
+ ldx CURFH
+ jsr patch
+ dec C8N
+ bne cnm1
+ lda TCHL
+ sta CATL
+ lda TCHH
+ sta CATH
+ pla
+ sta TCHH
+ pla
+ sta TCHL
+ pla
+ tax
+ pla
+ jsr ejch
+ sta CURFL
+ stx CURFH
+ lda CATL
+ ldx CATH
+ jmp patch
+c8rd: lda C8EL
+ sta W
+ lda C8EH
+ sta W+1
+ ldy C8O
+ lda (W),y
+ inc C8O
+ ora #0
+ rts
+; operandos: OPL[0] = item pai, OPL[1] = valor gravado
+c8rec: jsr resetops
+ lda C8EL
+ sta W
+ lda C8EH
+ sta W+1
+ ldy #4
+ lda (W),y
+ tax
+ iny
+ lda (W),y
+ tay
+ lda #0
+ jsr addop
+ jsr c8rd
+ sta EVTY
+ jsr c8rd
+ sta EVLEN
+ jsr c8rd
+ sta EVSCL
+ jsr c8rd
+ sta EVNEG
+ jsr c8rd
+ sta EVDL
+ jsr c8rd
+ sta EVDH
+ ldx #0
+c8r1: cpx EVLEN
+ beq c8r2
+ stx X6
+ jsr c8rd
+ ldx X6
+ sta EVBUF,x
+ inx
+ jmp c8r1
+c8r2: jsr op3
+ jmp fixops
+; ================= contas
+; fontes ate a palavra de ligacao (fica como simbolo atual)
+srcs: jsr next
+ jsr operand
+ bcc srcs
+ lda NOPS
+ bne sr1
+ jmp opinv
+sr1: sta NSRC
+ rts
+; destinos [ROUNDED] ...
+tgts: jsr next
+ lda TT
+ cmp #T_ID
+ bne tg9
+ jsr operand
+ ldx NOPS
+ lda #0
+ sta TFLG-1,x
+ jsr next
+ lda #K_ROUNDED
+ jsr iskw
+ bne tg2
+ ldx NOPS
+ lda #1
+ sta TFLG-1,x
+ jmp tgts
+tg2: jsr unget
+ jmp tgts
+tg9: jmp unget
+; [ON] SIZE ERROR -> SEFL = 2
+sizecl: lda #0
+ sta SEFL
+ jsr next
+ lda #K_ON
+ jsr iskw
+ bne sz1
+ jsr next
+sz1: lda #K_SIZE
+ jsr iskw
+ bne sz2
+ lda #K_ERROR
+ jsr expkw
+ lda #2
+ sta SEFL
+ rts
+sz2: jmp unget
+; depois do JSR r_calc: imperativo de SIZE ERROR
+sizeim: lda SEFL
+ bne szi1
+ rts
+szi1: lda #$AD
+ jsr emit
+ lda #<R_SZF
+ ldx #>R_SZF
+ jsr emitw
+ lda #$D0
+ jsr emit
+ lda #3
+ jsr emit
+ lda #0
+ tax
+ jsr ejch
+ pha
+ txa
+ pha
+ jsr stlist
+ pla
+ tax
+ pla
+ jmp patch
+; bytecode
+bcpush: lda #1
+ jsr emit
+ jmp opw
+bcop: jmp emit
+bcst: stx X6
+ lda #8
+ jsr emit
+ ldx X6
+ jsr opw
+ ldx X6
+ lda TFLG,x
+ ora SEFL
+ jmp emit
+bcbeg: jsr fixops
+ lda #$20
+ jsr emit
+ lda #<R_r_calc
+ ldx #>R_r_calc
+ jmp emitw
+bcend: lda #0
+ jsr emit
+ jmp sizeim
+; guarda o topo em todos os destinos NSRC..NOPS-1
+bcall: ldx NSRC
+ba1: cpx NOPS
+ beq ba9
+ stx EI
+ jsr bcst
+ ldx EI
+ inx
+ jmp ba1
+ba9: rts
+; soma das fontes 0..NSRC-1 (A = codigo da operacao entre elas)
+bcsrc: sta X7
+ ldx #0
+bs1: stx EI
+ jsr bcpush
+ ldx EI
+ beq bs2
+ lda X7
+ jsr emit
+ ldx EI
+bs2: inx
+ cpx NSRC
+ bne bs1
+ rts
+; garante um destino
+needt: lda NOPS
+ cmp NSRC
+ beq nt0
+ rts
+nt0: jmp opinv
+; ---- ADD fontes TO destinos | ADD fontes [TO x] GIVING destinos
+sadd: jsr srcs
+ lda #K_TO
+ jsr iskw
+ beq add1
+ lda #K_GIVING
+ jsr iskw
+ beq adg
+ jmp opinv
+add1: jsr tgts
+ jsr next
+ lda #K_GIVING
+ jsr iskw
+ beq ad2
+ jsr unget
+ jsr needt
+ jsr sizecl
+ jsr bcbeg
+ ldx NSRC
+ad3: cpx NOPS
+ beq ad4
+ stx AMOD
+ lda #2
+ jsr bcsrc
+ ldx AMOD
+ jsr bcpush
+ lda #2
+ jsr emit
+ ldx AMOD
+ jsr bcst
+ ldx AMOD
+ inx
+ jmp ad3
+ad4: jmp bcend
+ad2: lda NOPS
+ sta NSRC
+adg: jsr tgts
+ jsr needt
+ jsr sizecl
+ jsr bcbeg
+ lda #2
+ jsr bcsrc
+ jsr bcall
+ jmp bcend
+; ---- SUBTRACT fontes FROM destinos | ... FROM m GIVING destinos
+ssub: jsr srcs
+ lda #K_FROM
+ jsr iskw
+ beq sb1
+ jmp opinv
+sb1: jsr litb
+ bcc sbg
+ jsr tgts
+ jsr next
+ lda #K_GIVING
+ jsr iskw
+ beq sbg
+ jsr unget
+ jsr needt
+ jsr sizecl
+ jsr bcbeg
+ ldx NSRC
+sb2: cpx NOPS
+ beq sb3
+ stx AMOD
+ jsr bcpush
+ jsr subs
+ ldx AMOD
+ jsr bcst
+ ldx AMOD
+ inx
+ jmp sb2
+sb3: jmp bcend
+sbg: ; minuendo = OPL[NSRC], destinos depois
+ lda NOPS
+ sec
+ sbc NSRC
+ cmp #1
+ beq sbg1
+ jmp opinv
+sbg1: lda NOPS
+ pha
+ jsr tgts
+ pla
+ sta AMOD
+ lda NSRC
+ pha
+ lda AMOD
+ sta NSRC
+ jsr needt
+ jsr sizecl
+ jsr bcbeg
+ pla
+ sta NSRC
+ tax
+ jsr bcpush
+ jsr subs
+ lda AMOD
+ sta NSRC
+ jsr bcall
+ jmp bcend
+; segundo operando literal (a BY 5 GIVING, a FROM 10 GIVING): C=0 se leu o literal e o GIVING
+litb: jsr next
+ lda TT
+ cmp #T_ID
+ beq lb9
+ jsr operand
+ bcc lb1
+ jmp opinv
+lb1: jsr next
+ lda #K_GIVING
+ jsr iskw
+ beq lb2
+ jmp opinv
+lb2: clc
+ rts
+lb9: jsr unget
+ sec
+ rts
+; empilha e subtrai cada fonte 0..NSRC-1
+subs: ldx #0
+su1: cpx NSRC
+ beq su2
+ stx EI
+ jsr bcpush
+ lda #3
+ jsr emit
+ ldx EI
+ inx
+ jmp su1
+su2: rts
+; ---- MULTIPLY a BY destinos | a BY b GIVING destinos
+smul: jsr srcs
+ lda #K_BY
+ jsr iskw
+ beq mu1
+ jmp opinv
+mu1: lda #4
+ sta AMOD
+ jmp mdcom
+; ---- DIVIDE a INTO destinos | a INTO b GIVING d | a BY b GIVING d
+sdiv: jsr srcs
+ lda #K_INTO
+ jsr iskw
+ beq dvi1
+ lda #K_BY
+ jsr iskw
+ beq dvi2
+ jmp opinv
+dvi1: lda #5
+ sta AMOD
+ jmp mdcom
+dvi2: lda #$85
+ sta AMOD
+; comum a MULTIPLY/DIVIDE; AMOD: 4 mul, 5 div (INTO), $85 div (BY, exige GIVING)
+mdcom: lda NSRC
+ cmp #1
+ beq md0
+ jmp opinv
+md0: jsr litb
+ bcc mdg
+ jsr tgts
+ jsr next
+ lda #K_GIVING
+ jsr iskw
+ beq mdg
+ jsr unget
+ lda AMOD
+ bpl md1
+ jmp opinv
+md1: jsr needt
+ jsr sizecl
+ jsr bcbeg
+ ldx NSRC
+md2: cpx NOPS
+ beq md3
+ stx EI
+ lda AMOD
+ cmp #4
+ bne md2d
+ ; a * t
+ ldx #0
+ jsr bcpush
+ ldx EI
+ jsr bcpush
+ jmp md2e
+md2d: ; t / a
+ ldx EI
+ jsr bcpush
+ ldx #0
+ jsr bcpush
+md2e: lda AMOD
+ jsr emit
+ ldx EI
+ jsr bcst
+ ldx EI
+ inx
+ jmp md2
+md3: jmp bcend
+mdg: lda NOPS
+ sec
+ sbc NSRC
+ cmp #1
+ beq mdg1
+ jmp opinv
+mdg1: lda NOPS
+ sta NSRC
+ jsr tgts
+ jsr needt
+ jsr sizecl
+ jsr bcbeg
+ ; operando 0 = a, operando 1 = b
+ lda AMOD
+ cmp #5
+ bne mdg2
+ ; INTO: b / a
+ ldx #1
+ jsr bcpush
+ ldx #0
+ jsr bcpush
+ jmp mdg3
+mdg2: ldx #0
+ jsr bcpush
+ ldx #1
+ jsr bcpush
+mdg3: lda AMOD
+ and #$7F
+ jsr emit
+ jsr bcall
+ jmp bcend
+; ---- COMPUTE destinos [ROUNDED] = expressao
+scomp: lda #0
+ sta NSRC
+ jsr tgts
+ jsr needt
+ jsr next
+ lda TT
+ cmp #T_EQ
+ beq cm1
+ lda #K_EQUAL
+ jsr iskw
+ beq cm1
+ jmp opinv
+cm1: lda NOPS
+ sta NSRC
+ jsr sexpr
+ ; os destinos ficam 0..NSRC-1: guarda NOPS das fontes
+ jsr sizecl
+ jsr bcbeg
+ ldx #0
+cm2: cpx EXN
+ beq cm4
+ stx EI
+ lda EXPB,x
+ jsr emit
+ ldx EI
+ lda EXPB,x
+ cmp #1
+ bne cm3
+ lda EXPB+1,x
+ tax
+ jsr opw
+cm3: ldx EI
+ inx
+ inx
+ jmp cm2
+cm4: ldx #0
+cm5: cpx NSRC
+ beq cm6
+ stx EI
+ jsr bcst
+ ldx EI
+ inx
+ jmp cm5
+cm6: jmp bcend
+; expressao -> EXPB (pares codigo, indice), notacao polonesa reversa
+sexpr: lda #0
+ sta EXN
+ sta ESP
+ sta X7
+ex1: jsr next
+ lda X7
+ bne exop
+ lda TT
+ cmp #T_LP
+ bne ex2
+ lda #$FF
+ jsr expush
+ jmp ex1
+ex2: cmp #T_MIN
+ bne ex3
+ lda #7
+ jsr expush
+ jmp ex1
+ex3: cmp #T_PLUS
+ beq ex1
+ jsr operand
+ bcc ex4
+experr: lda #<mexpr
+ ldx #>mexpr
+ jmp cerr
+ex4: lda #1
+ ldx NOPS
+ dex
+ jsr exout
+ lda #1
+ sta X7
+ jmp ex1
+exop: lda TT
+ cmp #T_RP
+ bne ex6
+ex5: ldx ESP
+ beq experr
+ lda OPSTK-1,x
+ dec ESP
+ cmp #$FF
+ beq ex1
+ ldx #0
+ jsr exout
+ jmp ex5
+ex6: ldx #4
+ex6a: cmp extk,x
+ beq ex7
+ dex
+ bpl ex6a
+ ; fim da expressao
+ jsr unget
+ex6b: ldx ESP
+ beq ex6c
+ lda OPSTK-1,x
+ dec ESP
+ cmp #$FF
+ beq experr
+ ldx #0
+ jsr exout
+ jmp ex6b
+ex6c: lda EXN
+ beq experr
+ lda X7
+ beq experr
+ rts
+ex7: lda excd,x
+ sta X6
+ ; tira da pilha os de precedencia maior (ou igual, se associa a esquerda)
+ex8: ldx ESP
+ beq ex9
+ lda OPSTK-1,x
+ cmp #$FF
+ beq ex9
+ tay
+ lda expr,y
+ ldy X6
+ cmp expr,y
+ bcc ex9
+ bne ex8b
+ cpy #6
+ beq ex9
+ex8b: ldx ESP
+ lda OPSTK-1,x
+ dec ESP
+ ldx #0
+ jsr exout
+ jmp ex8
+ex9: lda X6
+ jsr expush
+ lda #0
+ sta X7
+ jmp ex1
+expush: ldx ESP
+ cpx #40
+ bcs experr
+ sta OPSTK,x
+ inc ESP
+ rts
+exout: ldy EXN
+ cpy #120
+ bcs experr
+ sta EXPB,y
+ txa
+ sta EXPB+1,y
+ iny
+ iny
+ sty EXN
+ rts
+extk: .byte T_PLUS,T_MIN,T_STAR,T_SL,T_POW
+excd: .byte 2,3,4,5,6
+; precedencia por codigo (0..7)
+expr: .byte 0,0,1,1,2,2,3,4
+; ================= PERFORM
+sperf: jsr next
+ jsr parref
+ lda SP_
+ sta PTGT
+ sta PTHRU
+ lda SP_+1
+ sta PTGT+1
+ sta PTHRU+1
+ jsr next
+ lda #K_THRU
+ jsr iskw
+ beq pf1
+ lda #K_THROUGH
+ jsr iskw
+ bne pf2
+pf1: jsr next
+ jsr parref
+ lda SP_
+ sta PTHRU
+ lda SP_+1
+ sta PTHRU+1
+ jsr next
+pf2: lda #K_UNTIL
+ jsr iskw
+ bne pf3
+ jmp puntil
+pf3: lda #K_VARYING
+ jsr iskw
+ bne pf4
+ jmp pvary
+pf4: lda TT
+ cmp #T_ID
+ beq pf5
+ cmp #T_NUM
+ beq pf5
+ jsr unget
+ jmp emperf
+pf5: jmp ptimes
+; JSR r_perf / .word vaga do ultimo / .word inicio
+emperf: lda PTHRU
+ sta W2
+ lda PTHRU+1
+ sta W2+1
+ lda #$20
+ jsr emit
+ lda #<R_r_perf
+ ldx #>R_r_perf
+ jsr emitw
+ ldy #6
+ jsr em2
+ lda PTGT
+ sta SP_
+ lda PTGT+1
+ sta SP_+1
+ jmp emtgt
+; n TIMES
+ptimes: jsr resetops
+ jsr operand
+ lda #K_TIMES
+ jsr expkw
+ jsr fixops
+ lda NTMP
+ cmp #64
+ bcc pt0
+ lda #<mpars
+ ldx #>mpars
+ jmp cerr
+pt0: asl a
+ sta X6
+ inc NTMP
+ lda #$20
+ jsr emit
+ lda #<R_r_tset
+ ldx #>R_r_tset
+ jsr emitw
+ ldx #0
+ jsr opw
+ jsr emtmp
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda #$20
+ jsr emit
+ lda #<R_r_times
+ ldx #>R_r_times
+ jsr emitw
+ jsr emtmp
+ lda #0
+ tax
+ jsr ewch
+ sta VDONE
+ stx VDONE+1
+ jsr emperf
+ lda #$4C
+ jsr emit
+ pla
+ tax
+ pla
+ jsr emitw
+ lda VDONE
+ ldx VDONE+1
+ jmp patch
+emtmp: lda X6
+ clc
+ adc #<TMPS
+ ldx #>TMPS
+ jmp emitw
+TMPS = $0A80
+; UNTIL condicao
+puntil: lda OP
+ sta VT
+ lda OP+1
+ sta VT+1
+ lda #0
+ sta CURFL
+ sta CURFH
+ jsr cond
+ lda #0
+ tax
+ jsr ejch
+ sta VDONE
+ stx VDONE+1
+ lda CURFL
+ ldx CURFH
+ jsr patch
+ jsr emperf
+ lda #$4C
+ jsr emit
+ lda VT
+ ldx VT+1
+ jsr emitw
+ lda VDONE
+ ldx VDONE+1
+ jmp patch
+; VARYING i FROM a BY b UNTIL c [AFTER ... ] (ate 3 niveis)
+pvary: lda #0
+ tax
+ jsr ejch
+ sta VINIT
+ stx VINIT+1
+ lda #0
+ sta VLEV
+ sta VDONE
+ sta VDONE+1
+ sta VINC
+ sta VINC+1
+ sta VINC+2
+ sta VINC+3
+pv1: jsr resetops
+ jsr next
+ jsr operand
+ bcs pverr
+ lda #K_FROM
+ jsr expkw
+ jsr next
+ jsr operand
+ bcs pverr
+ lda #K_BY
+ jsr expkw
+ jsr next
+ jsr operand
+ bcs pverr
+ jsr fixops
+ ; guarda os 3 descritores
+ lda VLEV
+ asl a
+ sta X6
+ asl a
+ adc X6
+ tax
+ lda OPL+1
+ sta VD,x
+ lda OPL+2
+ sta VD+1,x
+ lda OPL+4
+ sta VD+2,x
+ lda OPL+5
+ sta VD+3,x
+ lda OPL+7
+ sta VD+4,x
+ lda OPL+8
+ sta VD+5,x
+ lda #K_UNTIL
+ jsr expkw
+ lda VLEV
+ asl a
+ tax
+ lda OP
+ sta VT,x
+ lda OP+1
+ sta VT+1,x
+ lda #0
+ sta CURFL
+ sta CURFH
+ jsr cond
+ lda VLEV
+ bne pv2
+ lda VDONE
+ ldx VDONE+1
+ jsr ejch
+ sta VDONE
+ stx VDONE+1
+ jmp pv3
+pverr: jmp opinv
+pv2: asl a
+ tax
+ lda VINC-2,x
+ pha
+ lda VINC-1,x
+ tax
+ pla
+ jsr ejch
+ pha
+ lda VLEV
+ asl a
+ tay
+ pla
+ sta VINC-2,y
+ txa
+ sta VINC-1,y
+pv3: lda CURFL
+ ldx CURFH
+ jsr patch
+ jsr next
+ lda #K_AFTER
+ jsr iskw
+ bne pv4
+ lda VLEV
+ cmp #2
+ bcs pverr
+ inc VLEV
+ jmp pv1
+pv4: jsr unget
+ jsr emperf
+ ; incrementos, do nivel mais interno para fora
+ lda VLEV
+ sta EI
+pv5: lda EI
+ cmp VLEV
+ beq pv6
+ asl a
+ tax
+ lda VINC,x
+ pha
+ lda VINC+1,x
+ tax
+ pla
+ jsr patch
+ ; nivel de dentro volta ao FROM
+ ldx EI
+ inx
+ jsr emvfrom
+pv6: ; i = i + by
+ lda #$20
+ jsr emit
+ lda #<R_r_calc
+ ldx #>R_r_calc
+ jsr emitw
+ lda EI
+ jsr vdoff
+ lda #1
+ jsr emit
+ ldy #0
+ jsr evd
+ lda #1
+ jsr emit
+ ldy #4
+ jsr evd
+ lda #2
+ jsr emit
+ lda #8
+ jsr emit
+ ldy #0
+ jsr evd
+ lda #0
+ jsr emit
+ lda #0
+ jsr emit
+ lda #$4C
+ jsr emit
+ lda EI
+ asl a
+ tax
+ lda VT,x
+ pha
+ lda VT+1,x
+ tax
+ pla
+ jsr emitw
+ dec EI
+ bpl pv5
+ ; inicio: todos recebem o FROM
+ lda VINIT
+ ldx VINIT+1
+ jsr patch
+ ldx #0
+pv7: stx EI
+ jsr emvfrom
+ ldx EI
+ inx
+ dex
+ cpx VLEV
+ inx
+ bcc pv7
+ lda #$4C
+ jsr emit
+ lda VT
+ ldx VT+1
+ jsr emitw
+ lda VDONE
+ ldx VDONE+1
+ jmp patch
+; X = nivel: JSR r_move / .word FROM / .word i
+emvfrom: txa
+ pha
+ lda #$20
+ jsr emit
+ lda #<R_r_move
+ ldx #>R_r_move
+ jsr emitw
+ pla
+ jsr vdoff
+ ldy #2
+ jsr evd
+ ldy #0
+ jmp evd
+; X6 = 6 * A
+vdoff: sta X6
+ asl a
+ adc X6
+ asl a
+ sta X6
+ rts
+; emite a palavra VD[X6+Y]
+evd: tya
+ clc
+ adc X6
+ tax
+ lda VD,x
+ pha
+ lda VD+1,x
+ tax
+ pla
+ jmp emitw
+; ================= GO TO p | GO TO p1 p2 ... DEPENDING ON x
+sgo: jsr next
+ lda #K_TO
+ jsr iskw
+ beq go1
+ jsr unget
+go1: lda #0
+ sta GON
+go2: jsr next
+ lda TT
+ cmp #T_ID
+ bne go3
+ jsr parref
+ lda GON
+ cmp #20
+ bcs goerr
+ asl a
+ tax
+ lda SP_
+ sta OPSTK,x
+ lda SP_+1
+ sta OPSTK+1,x
+ inc GON
+ jmp go2
+go3: lda GON
+ beq goerr
+ lda #K_DEPENDING
+ jsr iskw
+ beq go5
+ jsr unget
+ lda GON
+ cmp #1
+ bne goerr
+ lda #$4C
+ jsr emit
+ lda OPSTK
+ sta SP_
+ lda OPSTK+1
+ sta SP_+1
+ jmp emtgt
+goerr: jmp opinv
+go5: jsr next
+ lda #K_ON
+ jsr iskw
+ bne go6
+ jsr next
+go6: jsr resetops
+ jsr operand
+ bcs goerr
+ jsr fixops
+ lda #$20
+ jsr emit
+ lda #<R_r_godep
+ ldx #>R_r_godep
+ jsr emitw
+ ldx #0
+ jsr opw
+ lda GON
+ jsr emit
+ ldx #0
+go7: stx EI
+ lda OPSTK,x
+ sta SP_
+ lda OPSTK+1,x
+ sta SP_+1
+ jsr emtgt
+ ldx EI
+ inx
+ inx
+ txa
+ lsr a
+ cmp GON
+ bcc go7
+ rts
+
+; ---- SET indices TO valor | SET indices UP|DOWN BY valor (marco 3)
+sset: jsr srcs
+ lda #K_TO
+ jsr iskw
+ beq sseto
+ lda #2
+ sta AMOD
+ lda #K_UP
+ jsr iskw
+ beq sse3
+ inc AMOD
+ lda #K_DOWN
+ jsr iskw
+ beq sse3
+ jmp opinv
+sse3:
+ lda #K_BY
+ jsr expkw
+ jsr next
+ jsr operand
+ bcc sse3b
+ jmp opinv
+sse3b: lda #0
+ sta SEFL
+ ldx #0
+sse4: sta TFLG,x
+ inx
+ cpx NOPS
+ bne sse4
+ jsr bcbeg
+ ldx #0
+sse5: stx EI
+ jsr bcpush
+ ldx NSRC
+ jsr bcpush
+ lda AMOD
+ jsr emit
+ ldx EI
+ jsr bcst
+ ldx EI
+ inx
+ cpx NSRC
+ bne sse5
+ lda #0
+ jmp emit
+sseto: jsr next
+ jsr operand
+ bcc sse6a
+ jmp opinv
+sse6a: jsr fixops
+ ldx #0
+sse6: stx OPI
+ lda #$20
+ jsr emit
+ lda #<R_r_move
+ ldx #>R_r_move
+ jsr emitw
+ ldx NSRC
+ jsr opw
+ ldx OPI
+ jsr opw
+ ldx OPI
+ inx
+ cpx NSRC
+ bne sse6
+ rts

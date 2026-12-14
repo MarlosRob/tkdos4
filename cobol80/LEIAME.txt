@@ -1,0 +1,17 @@
+COBOL-80 PARA TK-DOS 4 V1.0 - FONTES
+
+cobol/cbuild.py      monta COBOL.COM, COBOL.OVL e COBFIL.LIB:
+                     TKDOS=<pasta das fontes do TK-DOS 4 h> python3 cbuild.py
+cobol/mkcrt.py       gera crt.asm (rotinas de execucao) a partir das partes crt_*.asm
+cobol/cb1..cb6.asm   compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de dados,
+                     cb3 comum, cb4/cb5 procedimentos, cb6 arquivos), cbmsg.asm mensagens
+cobol/cobfil.asm     COBFIL.LIB (arquivos sequencial, relativo, indexado)
+cobol/mod_*.asm      modulos que o compilador junta ao programa so quando usados
+cobol/deftest_entrega.py  lista de arquivos do disco de entrega (usada pelo build.py do TK-DOS 4)
+cobol/sim.py, t_m1.py     simulador e roteiro de teste (precisam das fontes do TK-DOS 4)
+cobol/exemplos*, testes_m5  programas de teste usados nos marcos 1 a 5
+ferramentas/          lista de palavras reservadas tirada do COBOL-80 original e gerador do guia
+
+Disco de entrega: na pasta das fontes do TK-DOS 4 (versao h),
+BOOT=1 SYS=sys_shell.asm OUT=COBOL80_TKDOS4.dsk DEFTEST=.../cobol/deftest_entrega.py python3 build.py
+Testado so no simulador do TK-DOS 4.
