@@ -32,6 +32,16 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 | Root directory | track 17, sectors 2–9 | 64 entries of 32 bytes; each folder has its own 8-sector directory |
 | Data | all other sectors | files stored as contiguous runs of 256-byte sectors |
 
+## COBOL-80 for TK-DOS 4
+
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.2**, 14 Dec 2026,
+built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
+sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING` and screen handling. Fixed-format
+sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted.
+The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
+Binaries and the Portuguese guide are in `cobol80/bin/`, sources in `cobol80/cobol/`, notes in `cobol80/LEIAME.txt`.
+Tested in the simulator; real-TK2000 testing is in progress.
+
 ## TK4DISCO: TK4FS disk images on Windows
 
 A PC cannot read a TK-DOS 4 floppy (the Disk II writes GCR, a PC floppy controller reads MFM), but the `.dsk` image can be
@@ -55,6 +65,7 @@ Tested only under Wine on Linux, not on a real Windows PC yet.
 | `testes/` | regression and end-to-end test scripts |
 | `lang_en.py` | English screen texts used by the English build |
 | `guia/` | user guides in English (`TKDOS4_User_Guide.pdf`, `gen_en.py`) and Portuguese (`TKDOS4_Guia_de_uso.pdf`, `gen.py`) |
+| `cobol80/` | COBOL-80 compiler for TK-DOS 4 (sources, binaries, guide) |
 | `tk4disco/` | TK4DISCO (Windows program for TK4FS `.dsk` images) and `tk4cli`, in C; `build.sh` builds them with `zig cc` |
 | `CHANGELOG.txt` | release notes for every version (English) |
 | `LEIA-ME.txt` | release notes for every version (Portuguese) |
