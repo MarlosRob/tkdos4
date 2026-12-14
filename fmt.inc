@@ -250,7 +250,14 @@ e44: pha
  rts
 ptab: .byte $D5,$AA,$AD,$DE,$AA,$EB
 ; formata as 35 trilhas do drive atual (desenha a barra). C=1 se protegido
-llfmt: lda #0
+; Versao k: depois de gravar cada trilha, regrava o campo de dados dos 16 setores com a rotina normal de gravacao (wrsec, que liga
+; a gravacao como o WRITE16 do DOS 3.3). No TK real com drive mecanico, os campos de dados gravados so por fwd nao foram lidos e os
+; regravados por wrsec foram (versao j: 12 de 16 na trilha 17). Dados zerados (pagina $7000 codificada uma vez). Ordem 0,2..14,1..15.
+llfmt: jsr S_zfill
+ lda #$70
+ sta S_ESH
+ jsr S_encode
+ lda #0
  sta FTK
 lf1: lda FTK
  sta S_TRKW
@@ -259,7 +266,19 @@ lf1: lda FTK
  jsr mkadr
  jsr fmttrk
  bne lfe
- inc FTK
+ lda #0
+lw1: sta S_SECT
+ jsr S_wrsec
+ bne lfe
+ lda S_SECT
+ cmp #15
+ beq lw2
+ adc #2
+ and #15
+ bne lw1
+ lda #1
+ bne lw1
+lw2: inc FTK
  lda FTK
  jsr fbar
  lda FTK

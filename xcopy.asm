@@ -279,7 +279,10 @@ y1f: jsr HOME
  jsr frame
  jsr llfmt
  bcc y1g
+ cmp #$55
+ bne yge
  jmp prot
+yge: jmp errgrav
 y1g: jsr mkvol
  beq y1h
  jmp errgrav

@@ -590,20 +590,7 @@ b3: lda PCV
  jmp COUT
 pm0: jsr pm
  rts
-rem: lda #0
- sta ERRS
- sta ERRH
- sta ASL
- sta ASH
- lda #16
- sta CNT
- lda #$B0
- sta DPG
- jsr rdr
- lda ERRS
- ora ERRH
- beq rm1
- jmp ferr
+; (versao k: tirado daqui um trecho que nunca era executado, sem rotulo usado e depois de rts)
 rm1: lda TGT
  jsr S_drvsel
  lda #0

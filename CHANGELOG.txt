@@ -1,3 +1,22 @@
+TK-DOS 4 - VERSION k (14/12/2026): FORMAT B: REWRITES EVERY SECTOR'S DATA
+Tested only in the simulator, not on a real TK2000 nor on MiSTer.
+  1. With version j, the real TK2000 (SDisk as A, mechanical drive as B) showed 01 11 00 6B 0C 00 60: drive B,
+     track 17, 107 headers read, 12 of 16 sectors read, no wrong track, timed out. The headers were there; 4 data
+     fields could not be read. From the code, the 12 read are the ones FORMAT later rewrites with the normal write
+     routine (the same as COPY, which turns writing on like DOS 3.3 WRITE16); the 4 not read only had the data field
+     written by the format routine, which turns writing on another way.
+  2. Fix: after writing each track, FORMAT (and XCOPY and DISKCOPY when they format the target) rewrites the data
+     field of all 16 sectors with the normal write routine (zeroed data). Computed cost, not measured: about 14 more
+     seconds per disk on a mechanical drive.
+  3. XCOPY: when formatting the target fails it now tells "DISK IS WRITE PROTECTED" from "TARGET WRITE ERROR" (before it
+     always showed the first).
+  4. Simulator tests: FORMAT B: with the SDisk as A and a real-timing mechanical drive as B (PT); FORMAT B: over a
+     DOS 3.3 disk (seeds 1, 2, 3 in PT, 1 in EN); 1-drive FORMAT on the SDisk (PT and EN, pause 60,000, 560 more
+     writes = 35 tracks x 16 sectors, CHKDSK no errors); COPY *.COM B: and DISKCOPY A: B: to a blank disk in B
+     (formats, copies, CHKDSK no errors). Not measured: nothing ran on a real TK2000 or his mechanical drive. The
+     physical mechanism of the failure is not proven; only that the sectors rewritten by the normal routine were
+     read on his TK.
+
 TK-DOS 4 - VERSION j (14/12/2026): FORMAT SHOWS THE DISK STATE ON ERROR
 Tested only in the simulator, not on a real TK2000 nor on MiSTer.
   1. Version i did not fix FORMAT B: on the real TK2000 with the SDisk as A and a mechanical drive as B: same screen
