@@ -1,3 +1,17 @@
+TK-DOS 4 - VERSAO l (14/12/2026): O MOTOR DO DRIVE DESLIGA
+Testado so no simulador, nao no TK2000 real nem no MiSTer.
+  1. A versao k formatou o B: no TK2000 real com drive mecanico (relato do Marlos), mas o motor do B ficava girando
+     o tempo todo. Causa lida no codigo: o estagio 2 ligava o motor ao escolher o drive e so desligava no erro fatal.
+  2. Correcao, como o RWTS do DOS 3.3: antes de cada leitura, gravacao ou movimento do braco, o sistema liga o motor;
+     se o motor estava parado (o dado lido nao muda), espera 1 segundo para ele pegar velocidade. No fim de cada
+     leitura ou gravacao, desliga o motor. O controlador do drive ainda deixa o motor girando por cerca de 1 segundo
+     depois do desliga, entao leituras seguidas nao esperam de novo (comportamento do controlador Disk II; o mesmo de
+     que o DOS 3.3 depende; nao medido no TK real).
+  3. Espaco: o disco de producao nao leva mais o teste antigo do RWTS que nunca rodava (o boot salta direto para o
+     sistema). O estagio 2 passou de 3.839 para 3.583 bytes.
+  4. Testes no simulador (modelo do drive com motor e 1 s de atraso no desliga): ver o item 4 da versao k, repetido
+     com o disco l, e no fim de cada teste o motor do drive B parado.
+
 TK-DOS 4 - VERSAO k (14/12/2026): FORMAT B: REGRAVA OS DADOS DE CADA SETOR
 Tudo testado so no simulador, nao no TK2000 real nem no MiSTer.
   1. Com a versao j, o TK2000 real (SDisk no A, drive mecanico no B) mostrou 01 11 00 6B 0C 00 60: drive B,

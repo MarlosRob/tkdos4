@@ -9,6 +9,15 @@ if BOOT:
     src=src[:a]+src[z:]
     src=src.replace('jsr fstest','nop\n nop\n nop')
     src=src.replace('start: cld\n jsr HOME','start: cld\n jmp bootmain\n jsr HOME',1)
+    # versao l: tira do disco de producao o teste do RWTS que nunca roda (start salta para bootmain) e as rotinas so dele
+    a=src.index(' jmp bootmain\n')+len(' jmp bootmain\n'); z=src.index('phx: ')
+    src=src[:a]+src[z:]
+    a=src.index('; ---- confere o setor decodificado'); z=src.index('msg1: ')
+    src=src[:a]+src[z:]
+    a=src.index('msg1: '); z=src.index('rdchk: ')
+    src=src[:a]+src[z:]
+    a=src.index('rdchk: '); z=src.index('encode: ')
+    src=src[:a]+src[z:]
 den=[0x80]*128
 for i,n in enumerate(D.TR): den[n-0x80]=i
 src+='TRT:\n'+' .byte '+','.join(str(x) for x in D.TR[:32])+'\n'+' .byte '+','.join(str(x) for x in D.TR[32:])+'\n'

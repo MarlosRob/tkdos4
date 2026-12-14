@@ -1,3 +1,18 @@
+TK-DOS 4 - VERSION l (14/12/2026): THE DRIVE MOTOR TURNS OFF
+Tested only in the simulator, not on a real TK2000 nor on MiSTer.
+  1. Version k formatted B: on the real TK2000 with a mechanical drive (Marlos's report), but drive B's motor kept
+     spinning all the time. Cause read in the code: stage 2 turned the motor on when selecting the drive and only
+     turned it off on a fatal error.
+  2. Fix, like DOS 3.3 RWTS: before every read, write or head move the system turns the motor on; if the motor was
+     stopped (the data read does not change) it waits 1 second for it to reach speed. At the end of every read or
+     write it turns the motor off. The drive controller keeps the motor spinning about 1 second after the off, so
+     back-to-back reads do not wait again (Disk II controller behavior, the same DOS 3.3 relies on; not measured on
+     the real TK).
+  3. Space: the production disk no longer carries the old RWTS self-test that never ran (boot jumps straight to the
+     system). Stage 2 went from 3,839 to 3,583 bytes.
+  4. Simulator tests (drive model with motor and 1 s off delay): see version k item 4, repeated with the l disk, and
+     at the end of each test drive B's motor stopped.
+
 TK-DOS 4 - VERSION k (14/12/2026): FORMAT B: REWRITES EVERY SECTOR'S DATA
 Tested only in the simulator, not on a real TK2000 nor on MiSTer.
   1. With version j, the real TK2000 (SDisk as A, mechanical drive as B) showed 01 11 00 6B 0C 00 60: drive B,

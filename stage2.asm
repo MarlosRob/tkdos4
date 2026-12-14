@@ -207,15 +207,37 @@ m2: dey
 drvsel: sta DRV
  tax
  lda $C09A,x
+ jsr mon
+ jmp recal
+; ---- versao l: liga o motor do drive selecionado. Se ele estava parado, espera 1 s ate pegar velocidade.
+; Como o RWTS do DOS 3.3: o motor parado deixa o dado lido sempre igual; girando, o dado muda.
+mon: lda $C09E
+ lda $C09C
+ ldy #8
+mo1: lda $C09C
+ pha
+ pla
+ pha
+ pla
+ cmp $C09C
+ bne mo2
+ dey
+ bne mo1
+mo2: php
  lda $C099
+ plp
+ bne mo3
  ldx #4
 dvw: lda #250
  jsr msw
  dex
  bne dvw
- lda $C09E
- lda $C09C
- jmp recal
+mo3: rts
+; ---- versao l: desliga o motor no fim de cada leitura ou gravacao (A e os indicadores Z e N ficam como estavam)
+moff: pha
+ lda $C098
+ pla
+ rts
 ; ---- A = drive: seleciona e monta o volume (A=0 ok)
 chdrv: jsr drvsel
  jmp fsmount
@@ -226,7 +248,8 @@ recal: lda #80
  sta TGT
  jmp sk
 ; ---- posiciona na trilha TRKW (meia-trilha = 2*trilha)
-seek: lda TRKW
+seek: jsr mon
+ lda TRKW
  asl a
  sta TGT
  cmp HT
@@ -286,7 +309,10 @@ rf2: lda $C09C
  and TMP
  rts
 ; ---- le a trilha TRKW inteira (bruto) em $4000+setor*$200. Retorna A=0 ok, $22 cabecalho/tempo.
-rdtrack: lda #0
+rdtrack: jsr mon
+ jsr rdt0
+ jmp moff
+rdt0: lda #0
  sta GOT
  sta HDR
  sta WRONG
@@ -734,7 +760,10 @@ e4: lda (D1L),y
  sta $7202
  rts
 ; ---- escreve o setor fisico SECT da trilha TRKW (so o campo de dados, como o DOS 3.3). A=0 ok, $44 nao achou, $55 protegido.
-wrsec: lda #0
+wrsec: jsr mon
+ jsr wrs0
+ jmp moff
+wrs0: lda #0
  sta D3L
  sta NIBL
  sta NIBH

@@ -82,7 +82,7 @@ included. Some scripts in `testes/` still use the author's working folders and m
 
 ## Status
 
-Current version: **k** (14 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only, not on a real TK2000.
+Current version: **l** (14 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only, not on a real TK2000.
 Testing on real TK2000 hardware is in progress.
 
 ## Author
