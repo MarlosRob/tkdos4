@@ -70,3 +70,11 @@ V1.4 (14/12/2026):
 - Regressao: 31 programas do simulador e T1-T5 com o mesmo texto da V1.3 (so mudam versao
   e tamanhos). Programas do repositorio Coboldicas (83): compilam 14 na V1.3 e 47 na V1.4
   (simulador; mede so se compila, nao se roda certo). Testado so no simulador.
+
+V1.4 EM TRES DISCOS (14/12/2026)
+Cada disco: TK-DOS 4 completo + compilador + parte dos exemplos.
+ DISCO1_BASICO   OLA, CALC, TABUADA, TELA          43.008 bytes livres
+ DISCO2_ARQUIVOS AGENDA, ESTOQUE, CLIENTES, RELAT  39.424 bytes livres
+ DISCO3_V14      NOTAS, DATAS, TEXTO (novos)       43.520 bytes livres
+Exemplos novos em cobol/exemplos_v14. Montagem: cobol/deftest_3d.py (env EXS).
+Testado so no simulador.
