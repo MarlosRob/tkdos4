@@ -29,6 +29,11 @@ MPG: .byte 0
 MDL: .byte 0
 MVN: .byte 0
 MVY: .byte 0
+MHI: .byte 0
+MBS: .byte 0
+MMK: .byte 0
+MSM: .byte 0
+MPASS: .byte 0
 mlong: .asc "COMANDO GRANDE DEMAIS"
  .byte 0
 mpos: .asc "POSICAO INVALIDA"
@@ -776,19 +781,90 @@ ksu10: jsr ovfl
  jmp sizeim
 ; ---- junta ao programa os modulos opcionais usados (lidos do COBOL.OVL), cada um numa pagina nova
 ; relocacao: lista de distancias (1-254) ate o proximo byte alto a corrigir; 255 = so andar 255; 0 = fim
-modld: lda MODU
+; V1.3: os modulos que somam ate 8 paginas (a maior soma possivel) rodam em $6800-$6FFF, livre durante o programa
+; ($6000-$67FF sao os buffers dos arquivos abertos). Ficam no fim do .COM e o carregador copia para $6800.
+modld: lda #0
+ sta R_LMVN
+ sta MHI
+ sta MBS
+ lda MODU
  bne mo0
  rts
-mo0: lda MYSL
+mo0: ldx #15
+mh1: stx MMK
+ txa
+ and MODU
+ cmp MMK
+ bne mh4
+ lda #0
+ sta MSM
+ ldy #0
+mh2: lda md_bit,y
+ and MMK
+ beq mh3
+ lda MSM
+ clc
+ adc md_ns,y
+ sta MSM
+mh3: iny
+ cpy #MODN
+ bne mh2
+ lda MSM
+ cmp #9
+ bcs mh4
+ cmp MBS
+ bcc mh4
+ beq mh4
+ sta MBS
+ lda MMK
+ sta MHI
+mh4: dex
+ bne mh1
+ lda MYSL
  pha
  lda MYSH
  pha
- ldx #0
+ lda #0
+ sta MPASS
+ jsr mlp
+ lda MHI
+ beq mo9
+ lda OP
+ beq mo1
+ lda #0
+ sta OP
+ inc OP+1
+mo1: lda OP+1
+ sta R_LMVS
+ lda #$FF
+ sta MPASS
+ jsr mlp
+ ; paginas a copiar = do inicio do primeiro movido ao fim do ultimo (nunca passa de $BFFF)
+ lda OP
+ cmp #1
+ lda OP+1
+ adc #0
+ sec
+ sbc R_LMVS
+ sta R_LMVN
+mo9: pla
+ sta MYSH
+ pla
+ sta MYSL
+ rts
+mlp: ldx #0
 ml1: stx MDI
  lda md_bit,x
  and MODU
+ beq ml1n
+ lda md_bit,x
+ and MHI
+ beq ml1c
+ lda MPASS
  bne ml1b
- jmp ml9
+ml1n: jmp ml9
+ml1c: lda MPASS
+ bne ml1n
 ml1b: lda OP
  beq ml2
  lda #0
@@ -800,7 +876,12 @@ ml2: lda OP+1
  clc
  adc md_ns,x
  bcs mlbig
- cmp #LIBPG+1
+ ldy MPASS
+ beq ml2a
+ cmp #$C1
+ bcc ml3
+ bcs mlbig
+ml2a: cmp #LIBPG+1
  bcc ml3
 mlbig: lda #<mgrd
  ldx #>mgrd
@@ -823,7 +904,14 @@ ml4: lda md_ns,x
  jsr ovrd
  ldx MDI
  lda MPG
+ ldy MPASS
+ beq ml4a
+ ; roda em $6800 + (pagina no .COM - primeira pagina movida): a copia do carregador e pagina por pagina
  sec
+ sbc R_LMVS
+ clc
+ adc #$68
+ml4a: sec
  sbc #$A0
  sta MDL
  ; W = inicio-1, W2 = lista de relocacao
@@ -897,8 +985,4 @@ ml9: ldx MDI
  cpx #MODN
  beq ml10
  jmp ml1
-ml10: pla
- sta MYSH
- pla
- sta MYSL
- rts
+ml10: rts

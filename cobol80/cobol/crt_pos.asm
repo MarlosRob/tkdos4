@@ -54,7 +54,8 @@ CLKB = $8006
 dspx: lda D1+1
  beq dx1
  jmp dsp1
-dx1: lda D1
+dx1: lsr scf
+ lda D1
  bne rpos
  lda $24
  pha
@@ -66,7 +67,8 @@ dx1: lda D1
  pla
  sta $24
  rts
-rpos: ldy #0
+rpos: lsr scf
+ ldy #0
  jsr rpsv
  sta $25
  ldy #1

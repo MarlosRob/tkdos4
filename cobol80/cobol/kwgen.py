@@ -7,8 +7,13 @@ def words():
     if not os.path.exists(f): f=os.path.join(here,'..','ferramentas','palavras_cobol80.txt')
     w=[l.split()[0] for l in open(f) if l.strip()]
     return sorted(set(w))
+# V1.3: palavras do COBOL-85 aceitas a mais (codigos depois das 228 originais, que nao mudam)
+EXTRA=['CONTINUE','END-EVALUATE','END-IF','END-PERFORM','END-READ','EVALUATE','OTHER','TRUE']
 def gen():
-    w=words(); code={x:i+1 for i,x in enumerate(w)}
+    w0=words(); code={x:i+1 for i,x in enumerate(w0)}
+    for x in EXTRA:
+        assert x not in code; code[x]=len(code)+1
+    w=sorted(code)
     inc=''.join('K_%s = %d\n'%(x.replace('-','_'),code[x]) for x in w)
     tab='KWIDX:\n'
     body=''; off=0; idx=[]

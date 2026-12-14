@@ -39,7 +39,7 @@ U7 = $DD
 ; areas de trabalho (fora da imagem do programa)
 SLOTS = $0800
 PSTK = $0A00
-TMPS = $0A80
+TMPS = $1080
 DSTK = $0B00
 PROD = $0C30
 RW = $0C80
@@ -127,10 +127,35 @@ re2: lda #$8D
 ; ---- caractere na tela sem rolar: na ultima coluna da ultima linha a ROM
 ; pularia de linha e rolaria a tela; aqui o fundo da janela ($23) sobe para 25
 ; so durante esse caractere e o cursor fica na ultima casa (X e Y preservados)
+; V1.3: scf = 1 quando o ultimo caractere ficou parado na ultima casa; se vier outro caractere (linha com mais
+; de 40 colunas), passa antes para a linha de baixo, como a ROM faz nas outras linhas, e nada se perde
 scout: cmp #$8D
- beq scn
- pha
+ bne sc0
+ lsr scf
+ jmp COUT
+sc0: pha
+ lda scf
+ beq sc1
+ lsr scf
  lda $25
+ cmp #23
+ bne sc1
+ lda $24
+ cmp #39
+ bne sc1
+ txa
+ pha
+ tya
+ pha
+ lda #$8D
+ jsr COUT
+ pla
+ tay
+ pla
+ tax
+ pla
+ jmp COUT
+sc1: lda $25
  cmp #23
  bne scp
  lda $24
@@ -151,12 +176,15 @@ scout: cmp #$8D
  sta $25
  lda #39
  sta $24
+ lda #1
+ sta scf
  pla
  tax
  pla
  rts
 scp: pla
 scn: jmp COUT
+scf: .byte 0
 ; ---- parametros em linha: getp tira o endereco de retorno para RP; nxb/nxw leem; retp volta
 getp: pla
  sta T2
@@ -1857,7 +1885,7 @@ r_perf: jsr getp
  sta Q2
  stx Q2+1
  ldx PSP
- cpx #128
+ cpx #252
  bcc pf1
  lda #<mpf
  ldx #>mpf
@@ -2230,7 +2258,8 @@ CLKB = $8006
 dspx: lda D1+1
  beq dx1
  jmp dsp1
-dx1: lda D1
+dx1: lsr scf
+ lda D1
  bne rpos
  lda $24
  pha
@@ -2242,7 +2271,8 @@ dx1: lda D1
  pla
  sta $24
  rts
-rpos: ldy #0
+rpos: lsr scf
+ ldy #0
  jsr rpsv
  sta $25
  ldy #1

@@ -1,4 +1,4 @@
-COBOL-80 PARA TK-DOS 4 V1.2 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.3 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
                      TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
@@ -26,3 +26,22 @@ V1.2 (14/12/2026):
   cabecalhos lidos, contador de leitura (alto e baixo) e drive, em hexadecimal.
 - cbmsg.asm: banner V1.2. Montado com as fontes do TK-DOS 4 versao l.
 - Regressao: 31 programas do simulador com telas iguais a V1.1 (so muda o espaco livre).
+
+V1.3 (14/12/2026):
+- cb2f.asm: SELECT ... ASSIGN TO 'nome' (nome do arquivo entre aspas); FILE-ID tambem
+  aceito assim; LABEL RECORD pode faltar no FD.
+- kwgen.py e cb4.asm: EVALUATE (TRUE ou variavel, WHEN, WHEN OTHER, END-EVALUATE),
+  CONTINUE, END-IF, >= e <=, PERFORM em linha (UNTIL, VARYING, TIMES) com END-PERFORM.
+  Corrigido no cb4: o nivel da SECTION se perdia ao ler o proximo item.
+- cb6.asm: END-READ.
+- crt_ctl.asm: PERFORM aceita 63 niveis; no 64o para com "ERRO: PERFORM ANINHADO DEMAIS".
+  Pilha temporaria movida para $1080 (crt_head.asm).
+- ldr.asm, cbuild.py e cb5.asm: modulos de arquivo, data e ACCEPT rodam em $6800-$6FFF;
+  o carregador copia para la ao abrir o programa. Programas de ate 6.592 bytes de codigo
+  e dados (antes o PROG023A, 7.811 bytes, dava PROGRAMA GRANDE DEMAIS).
+- crt_head/crt_pos/mod_acp: linha maior que 40 colunas na ultima linha da tela passa
+  para a linha de baixo, como nas outras linhas (antes perdia o que passava da coluna 40).
+- cbmsg.asm: banner V1.3. COBRT.LIB mudou: programas da V1.2 precisam ser compilados de novo.
+- cobol/testes_v13: T1 a T5, programas de teste da V1.3 (deftest_v13.py monta o disco).
+- Regressao: 31 programas do simulador com o mesmo texto da V1.2 (so mudam versao e
+  tamanhos); telas CANTO e CANTO2 iguais pixel a pixel. Testado so no simulador.

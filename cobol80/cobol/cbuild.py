@@ -88,6 +88,7 @@ def build(verbose=True):
         ','.join(str(m[3]&255) for m in mtab),','.join(str(m[3]>>8) for m in mtab),','.join(str(m[4]) for m in mtab),
         ','.join(str(m[5]) for m in mtab),','.join('$%04X'%v for v in vecs))
     req+='R_END = $%04X\nR_D1 = $%02X\nR_D2 = $%02X\n'%(lds['ldend'],cs['D1'],cs['D2'])
+    req+='R_LMVS = $%04X\nR_LMVN = $%04X\n'%(lds['lmvs'],lds['lmvn'])
     tr,tlo,ts=A.image(pre+rd('tramp.asm'),0x0800); assert tlo==0x0800 and len(tr)<128
     teq=''.join('%s = $%04X\n'%(k,v) for k,v in ts.items() if k.startswith('T_'))
     PH2=['cb3.asm','cb4.asm','cb5.asm','cb6.asm']

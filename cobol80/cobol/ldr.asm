@@ -2,7 +2,24 @@
 ; $9000 JMP $9003 -> procura COBRT.LIB como o DOS procura programas, carrega na pagina LIBPG,
 ; confere a assinatura (versao), copia os vetores dos modulos do programa para a biblioteca e salta.
 ; Precisa de: LIBPG, LIBSIG (inicio da biblioteca), LIBNP (paginas da biblioteca), LIBVEC (vetores na biblioteca), S_* do DOS.
-ldr: lda #0
+; V1.3: copia para $6800 os modulos que o compilador montou para rodar la (lmvn paginas a partir de lmvs),
+; antes de carregar a biblioteca, que cobre a parte alta do arquivo .COM
+ldr: ldy lmvn
+ beq lc9
+ lda lmvs
+ sta lc2+2
+ lda #$68
+ sta lc3+2
+lc1: ldx #0
+lc2: lda $FF00,x
+lc3: sta $6800,x
+ inx
+ bne lc2
+ inc lc2+2
+ inc lc3+2
+ dey
+ bne lc1
+lc9: lda #0
  sta S_PIX
 lr1: jsr S_fpent
  bmi lrnf
@@ -85,4 +102,6 @@ lmf: .asc "ERRO: FALTA O ARQUIVO COBRT.LIB"
  .byte 0
 lmv: .asc "ERRO: COBRT.LIB DE OUTRA VERSAO"
  .byte 0
+lmvs: .byte 0
+lmvn: .byte 0
 lnm: .asc "COBRT.LIB "

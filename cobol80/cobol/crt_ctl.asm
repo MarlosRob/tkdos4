@@ -308,7 +308,7 @@ r_perf: jsr getp
  sta Q2
  stx Q2+1
  ldx PSP
- cpx #128
+ cpx #252
  bcc pf1
  lda #<mpf
  ldx #>mpf

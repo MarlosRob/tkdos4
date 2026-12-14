@@ -124,7 +124,8 @@ ap41: lda AD2
  lda AD2+1
  sta D2+1
  jmp racc2
-apos: lda AC0
+apos: lsr scf
+ lda AC0
  clc
  adc T0
  sta $24
@@ -139,7 +140,8 @@ apcur: lda T0
  jsr scout
  jsr apos
 apc9: rts
-apdraw: lda AC0
+apdraw: lsr scf
+ lda AC0
  sta $24
  lda AR0
  sta $25

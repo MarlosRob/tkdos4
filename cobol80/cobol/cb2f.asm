@@ -106,7 +106,19 @@ fs2: cmp #T_KW
  jsr iskw
  bne fs2a
  jsr next
-fs2a: lda #K_DISK
+fs2a: lda TT
+ cmp #T_STR
+ bne fs2b
+ ; ASSIGN TO 'NOME': o nome vale como VALUE OF FILE-ID (COBOL-85)
+ jsr litval
+ bcs fs2e
+ lda EVTY
+ cmp #1
+ bne fs2e
+ jsr fidst
+ jmp fs1
+fs2e: jmp fserr
+fs2b: lda #K_DISK
  jsr iskw
  beq fs1
  lda #K_PRINTER
@@ -401,7 +413,10 @@ fdc3a: jsr litval
  cmp #1
  beq fdc3b
 fdc3e: jmp dcerr
-fdc3b: jsr fcbp
+fdc3b: jsr fidst
+ jmp fdc1
+; literal em EVBUF -> dados do programa; FCB+20,21 endereco, +22 tamanho
+fidst: jsr fcbp
  ldy #20
  lda OP
  sta (W2),y
@@ -422,9 +437,9 @@ fdc3d: tya
  clc
  adc OP
  sta OP
- bcc fdc1
+ bcc fdc3f
  inc OP+1
- jmp fdc1
+fdc3f: rts
 fdc4: ldx #fdokn-1
 fdc4a: cmp fdok,x
  beq fdc1
@@ -441,12 +456,15 @@ fdc9: jsr fcbp
  bmi fdc9b
  lda FDID
  bne fdc9a
+ ldy #22
+ lda (W2),y
+ bne fdc9a
  lda #<mfid
  ldx #>mfid
  jmp cerr
 fdc9a: lda FDLB
- cmp #1
- beq fdc9b
+ cmp #2
+ bcc fdc9b
  lda #<mflab
  ldx #>mflab
  jmp cerr

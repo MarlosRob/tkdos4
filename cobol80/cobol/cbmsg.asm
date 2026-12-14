@@ -54,7 +54,7 @@ ce1c: lda #$A9
 ce2: jsr pcr
  jmp cexit
 ; ================= mensagens
-mban: .asc "COBOL-80 PARA TK-DOS 4  V1.2"
+mban: .asc "COBOL-80 PARA TK-DOS 4  V1.3"
  .byte $8D,0
 mcomp: .asc "COMPILANDO "
  .byte 0

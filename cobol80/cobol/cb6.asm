@@ -129,7 +129,8 @@ femit: lda #8
  jsr tpemit
  lda FPHR
  bne qfe1
- rts
+ lda #K_END_READ
+ jmp optend
 qfe1: lda #$AD
  jsr emit
  lda #<FEX
@@ -146,6 +147,8 @@ qfe1: lda #$AD
  txa
  pha
  jsr stlist
+ lda #K_END_READ
+ jsr optend
  pla
  tax
  pla

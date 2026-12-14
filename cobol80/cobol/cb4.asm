@@ -144,12 +144,13 @@ pa1: lda SP_
  jsr iskw
  bne pa2
  jsr psend
- lda #$FE
  ldx PTGT
  stx CURSL
  ldx PTGT+1
  stx CURSH
  jsr next
+ ; V1.3: o nivel $FE da secao era perdido (jsr next troca A)
+ lda #$FE
  jmp pa3
 pa2: jsr ppend
  lda #$FF
@@ -163,9 +164,17 @@ pa3: pha
  lda PTGT+1
  sta SP_+1
  pla
- ldy #1
+ jsr pdset
+ lda TT
+ cmp #T_PER
+ beq pa4
+ lda #<mper
+ ldx #>mper
+ jmp cerr
+pa4: rts
+; nivel A no simbolo SP_; resolve as referencias adiantadas e fixa o endereco em OP
+pdset: ldy #1
  sta (SP_),y
- ; resolve as referencias adiantadas e fixa o endereco
  ldy #4
  lda (SP_),y
  pha
@@ -178,14 +187,7 @@ pa3: pha
  lda OP
  sta (SP_),y
  pla
- jsr patch
- lda TT
- cmp #T_PER
- beq pa4
- lda #<mper
- ldx #>mper
- jmp cerr
-pa4: rts
+ jmp patch
 ; cria paragrafo ainda nao definido (nivel $FD), com sua vaga de saida
 newpar: jsr symadd
  ldy #1
@@ -369,7 +371,13 @@ stlist: jsr next
  lda TK
  cmp #K_ELSE
  beq sl9
- jsr stmt
+ cmp #K_WHEN
+ beq sl9
+ cmp #K_END_EVALUATE
+ bcc slx
+ cmp #K_EVALUATE
+ bcc sl9
+slx: jsr stmt
  jmp stlist
 sl9: jmp unget
 slerr: lda #<mcmd
@@ -460,6 +468,10 @@ sttab: .byte K_DISPLAY
  .word sdelt
  .byte K_START
  .word sstart
+ .byte K_CONTINUE
+ .word sexit
+ .byte K_EVALUATE
+ .word seval
  .byte 0
 vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_ALTER,K_EXHIBIT,K_READY,K_RESET,K_COPY,K_USE,K_DECLARATIVES
 vbe:
@@ -505,7 +517,99 @@ sif: lda #0
  lda CATH
  pha
  jsr ifbr
-if2b: pla
+if2b: lda #K_END_IF
+ jsr optend
+ pla
+ tax
+ pla
+ jmp patch
+; consome a palavra de fim opcional A (END-IF, END-READ ...)
+optend: pha
+ jsr next
+ pla
+ jsr iskw
+ beq oe1
+ jmp unget
+oe1: rts
+; ================= EVALUATE sujeito|TRUE  WHEN valor|condicao|OTHER comandos ... [END-EVALUATE]
+; pilha: cadeia do fim (lo,hi), sujeito (lo,hi; 0 = TRUE)
+seval: lda #0
+ pha
+ pha
+ jsr next
+ lda #K_TRUE
+ jsr iskw
+ beq evt
+ jsr resetops
+ jsr operand
+ bcc ev1
+ jmp cnderr
+ev1: jsr fixops
+ lda OPL+1
+ pha
+ lda OPL+2
+ pha
+ jmp evw
+evt: lda #0
+ pha
+ pha
+evw: jsr next
+ lda #K_WHEN
+ jsr iskw
+ bne evend
+ jsr next
+ lda #K_OTHER
+ jsr iskw
+ beq evoth
+ lda #0
+ sta CURFL
+ sta CURFH
+ sta NEGF
+ tsx
+ lda $0101,x
+ sta SUBJH
+ ora $0102,x
+ beq evc
+ lda $0102,x
+ sta SUBJL
+ lda #1
+ sta SUBJT
+ lda #2
+ sta RELM
+evc: jsr unget
+ jsr cond
+ lda CURFL
+ pha
+ lda CURFH
+ pha
+ jsr stlist
+ tsx
+ ldy $0106,x
+ lda $0105,x
+ tax
+ tya
+ jsr ejch
+ sta X6
+ stx X7
+ tsx
+ lda X6
+ sta $0106,x
+ lda X7
+ sta $0105,x
+ pla
+ tax
+ pla
+ jsr patch
+ jmp evw
+evoth: jsr stlist
+ jsr next
+evend: lda #K_END_EVALUATE
+ jsr iskw
+ beq eve1
+ jsr unget
+eve1: pla
+ pla
+ pla
  tax
  pla
  jmp patch
@@ -651,10 +755,10 @@ relop: ldx #2
  beq ro9
  ldx #4
  cmp #T_GT
- beq ro9
+ beq roge
  ldx #1
  cmp #T_LT
- beq ro9
+ beq roge
  lda TK
  ldx #4
  cmp #K_GREATER
@@ -683,6 +787,16 @@ ro9: txa
  eor #7
 ro10: sta RELM
  rts
+; > = ou < = (COBOL-85: >= e <=)
+roge: stx RELM
+ jsr next
+ lda TT
+ cmp #T_EQ
+ bne ro7
+ lda RELM
+ ora #2
+ sta RELM
+ bne ro8
 ; condicao simples
 simple: jsr next
  jsr isrelop
@@ -1482,7 +1596,10 @@ excd: .byte 2,3,4,5,6
 expr: .byte 0,0,1,1,2,2,3,4
 ; ================= PERFORM
 sperf: jsr next
- jsr parref
+ jsr pinchk
+ bcs pfout
+ jmp pinl
+pfout: jsr parref
  lda SP_
  sta PTGT
  sta PTHRU
@@ -1536,6 +1653,72 @@ emperf: lda PTHRU
  lda PTGT+1
  sta SP_+1
  jmp emtgt
+; C=0 se o PERFORM e em linha (VARYING, UNTIL, n TIMES ou campo TIMES, sem nome de paragrafo)
+pinchk: lda #K_VARYING
+ jsr iskw
+ beq pic0
+ lda #K_UNTIL
+ jsr iskw
+ beq pic0
+ lda TT
+ cmp #T_NUM
+ beq pic0
+ cmp #T_ID
+ bne pic1
+ jsr symfind
+ bcs pic1
+ ldy #1
+ lda (SP_),y
+ cmp #$FC
+ bcs pic1
+pic0: clc
+ rts
+pic1: sec
+ rts
+; PERFORM ... comandos END-PERFORM: o corpo vira um paragrafo sem nome
+pinl: lda TL
+ pha
+ lda #0
+ sta TL
+ jsr newpar
+ pla
+ sta TL
+ lda SP_
+ sta PTGT
+ sta PTHRU
+ pha
+ lda SP_+1
+ sta PTGT+1
+ sta PTHRU+1
+ pha
+ jsr pf2
+ lda #0
+ tax
+ jsr ejch
+ pha
+ txa
+ pha
+ tsx
+ lda $0104,x
+ sta SP_
+ lda $0103,x
+ sta SP_+1
+ lda #$FF
+ jsr pdset
+ jsr stlist
+ lda #K_END_PERFORM
+ jsr expkw
+ pla
+ sta X7
+ pla
+ sta X6
+ pla
+ tax
+ pla
+ jsr empend
+ lda X6
+ ldx X7
+ jmp patch
 ; n TIMES
 ptimes: jsr resetops
  jsr operand
@@ -1589,7 +1772,7 @@ emtmp: lda X6
  adc #<TMPS
  ldx #>TMPS
  jmp emitw
-TMPS = $0A80
+TMPS = $1080
 ; UNTIL condicao
 puntil: lda OP
  sta VT
