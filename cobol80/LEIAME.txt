@@ -1,7 +1,7 @@
-COBOL-80 PARA TK-DOS 4 V1.1 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.2 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
-                     TKDOS=<pasta das fontes do TK-DOS 4 h> python3 cbuild.py
+                     TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
 cobol/mkcrt.py       gera crt.asm (rotinas de execucao) a partir das partes crt_*.asm
                      crt.asm vira o COBRT.LIB (carregado de $AB00 a $BFFF)
 cobol/ldr.asm        carregador do COBRT.LIB: vai no inicio de todo .COM e do COBOL.COM
@@ -15,6 +15,14 @@ cobol/exemplos*, testes_m5  programas de teste usados nos marcos 1 a 5
 cobol/regressao      roteiros da V1.1: compara telas V1.0 x V1.1, mede tempo de abertura, disco de entrega
 ferramentas/          lista de palavras reservadas tirada do COBOL-80 original e gerador do guia
 
-Disco de entrega: na pasta das fontes do TK-DOS 4 (versao h),
+Disco de entrega: na pasta das fontes do TK-DOS 4 (versao l),
 BOOT=1 SYS=sys_shell.asm OUT=COBOL80_TKDOS4.dsk DEFTEST=.../cobol/deftest_entrega.py python3 build.py
 Testado so no simulador do TK-DOS 4.
+
+V1.2 (14/12/2026):
+- cb1.asm: colunas 1 a 6 aceitam digitos ou espacos; * ou / na coluna 7 e comentario;
+  em formato fixo ignora o que passa da coluna 72 (fonte trazido da internet compila).
+- cb3.asm: erro ao gravar o .COM mostra entre parenteses codigo do DOS, trilha, setor,
+  cabecalhos lidos, contador de leitura (alto e baixo) e drive, em hexadecimal.
+- cbmsg.asm: banner V1.2. Montado com as fontes do TK-DOS 4 versao l.
+- Regressao: 31 programas do simulador com telas iguais a V1.1 (so muda o espaco livre).

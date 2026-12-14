@@ -609,12 +609,17 @@ nl0: lda #0
  cmp #7
  bcc nlfree
  ldx #0
+ ldy #0
 nl1: lda LB,x
- cmp #$30
+ cmp #$20
+ bne nl1d
+ ldy #1
+ bne nl1n
+nl1d: cmp #$30
  bcc nlfree
  cmp #$3A
  bcs nlfree
- inx
+nl1n: inx
  cpx #6
  bne nl1
  lda LB+6
@@ -622,7 +627,12 @@ nl1: lda LB,x
  beq nline
  cmp #$2F
  beq nline
- lda #7
+ ; colunas 1-6 em branco (formato fixo da internet): so e fixo se a coluna 7 tambem for espaco
+ cpy #0
+ beq nlfix
+ cmp #$20
+ bne nlfree
+nlfix: lda #7
  sta LPOS
  lda LLEN
  cmp #73

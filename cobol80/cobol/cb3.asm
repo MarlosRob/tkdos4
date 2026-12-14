@@ -394,9 +394,49 @@ finish: jsr modld
  lda #<mcheio
  ldx #>mcheio
  jmp cerrn
-fi0: lda #<mgrav
+; erro ao gravar: mostra entre parenteses o codigo do DOS e o estado da ultima gravacao
+; (codigo, trilha, setor, cabecalhos, contador alto e baixo de nibbles, drive), em hexadecimal
+fi0: ldy #0
+ jsr fhx
+ lda $0302
+ jsr fhx
+ lda $0303
+ jsr fhx
+ lda $0308
+ jsr fhx
+ lda $0310
+ jsr fhx
+ lda $030F
+ jsr fhx
+ lda $035C
+ jsr fhx
+ dey
+ sty TL
+ lda #1
+ sta ERRTK
+ lda #<mgrav
  ldx #>mgrav
- jmp cerrn
+ jmp ce0
+fhx: pha
+ lsr a
+ lsr a
+ lsr a
+ lsr a
+ jsr fhn
+ pla
+ and #$0F
+ jsr fhn
+ lda #$20
+ sta TB,y
+ iny
+ rts
+fhn: ora #$30
+ cmp #$3A
+ bcc fhn1
+ adc #6
+fhn1: sta TB,y
+ iny
+ rts
 fi1: lda #<mok
  ldx #>mok
  jsr pstr

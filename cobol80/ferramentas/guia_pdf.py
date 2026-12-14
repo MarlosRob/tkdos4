@@ -17,11 +17,12 @@ def tab(rows,w):
     return t
 def wrap(rows): return [[Paragraph(c,ParagraphStyle('t',fontSize=9,leading=11)) for c in r] for r in rows]
 s=[]
-s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.1',ss['Title']))
+s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.2',ss['Title']))
 s.append(P('Compilador nativo 6502 da linguagem do Microsoft COBOL-80 V3.0, escrito do zero para o TK2000 com TK-DOS 4. '
  'Ele lê o programa-fonte (.CBL) do disco e grava um programa .COM que roda direto no TK-DOS. É 100% nativo: não há tradução '
  'de código Z80 nem emulação escondida. Tudo o que está neste guia foi testado só no simulador do TK-DOS 4, não num TK2000 real. '
- 'Novo na V1.1: as rotinas de execução ficam num arquivo só, o COBRT.LIB, e não mais dentro de cada programa; por isso cada .COM ficou uns 5 KB menor.'))
+ 'Novo na V1.1: as rotinas de execução ficam num arquivo só, o COBRT.LIB, e não mais dentro de cada programa; por isso cada .COM ficou uns 5 KB menor. '
+ 'Novo na V1.2: o disco vem com o TK-DOS 4 versão l; fonte trazido da internet com as colunas 1 a 6 em branco compila; e, se a gravação do .COM falhar, a mensagem mostra o código do erro do disco entre parênteses.'))
 s.append(Paragraph('1. Arquivos',H2))
 s.append(tab(wrap([['Arquivo','Para que serve'],
  ['COBOL.COM','O compilador. Uso: COBOL NOME (lê NOME.CBL, grava NOME.COM).'],
@@ -39,13 +40,13 @@ s.append(P('<b>Compilar:</b> TK2000 com 64K (o compilador usa a RAM sob a ROM). 
  'Se a COBFIL.LIB não estiver no disco, o programa mostra "ERRO: FALTA O ARQUIVO COBFIL.LIB".'))
 s.append(P('O programa compilado ocupa de $9000 a $AAFF (até 6.630 bytes de código e dados). O COBRT.LIB é carregado de $AB00 a $BFFF ao abrir o programa, o que leva de 0,5 a 1 segundo a mais (medido no simulador).'))
 s.append(Paragraph('Espaço no disco',H2))
-s.append(P('O disco COBOL80_TKDOS4.dsk é o disco do TK-DOS 4 com o COBOL e os exemplos. Ele começa com 42.752 bytes livres. '
- 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; os 8 compilados juntos, com os arquivos de dados, deixam 24.832 bytes livres (medido no simulador). Apague com DEL os .COM que não for usar. '
+s.append(P('O disco COBOL80_TKDOS4.dsk é o disco do TK-DOS 4 com o COBOL e os exemplos. Ele começa com 42.496 bytes livres. '
+ 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; os 8 compilados juntos, com os arquivos de dados, deixam 24.576 bytes livres (medido no simulador). Apague com DEL os .COM que não for usar. '
  'Se faltar espaço, o compilador avisa "DISCO CHEIO: NAO CABE O PROGRAMA".'))
 s.append(Paragraph('3. Como usar',H2))
 s.append(Preformatted('A>EDIT OLA.CBL        (escreve ou altera o fonte)\nA>COBOL OLA           (compila; mostra GRAVADO: OLA.COM)\nA>OLA                 (roda)',C))
-s.append(P('Fonte em formato livre (como nos exemplos) ou em formato fixo: linha que começa com 6 dígitos usa a coluna 7 como indicador. '
- 'Linha que começa com * ou / é comentário. O TK2000 não tem [ e ]: use ( ) nos índices. O EDIT quebra linhas acima de 38 colunas, '
+s.append(P('Fonte em formato livre (como nos exemplos) ou em formato fixo: linha cujas colunas 1 a 6 têm dígitos ou espaços usa a coluna 7 como indicador e ignora o que passa da coluna 72. '
+ 'Linha que começa com * ou /, ou que tem * ou / na coluna 7, é comentário. O TK2000 não tem [ e ]: use ( ) nos índices. O EDIT quebra linhas acima de 38 colunas, '
  'por isso os exemplos usam no máximo 38.'))
 s.append(Paragraph('4. O que a linguagem tem',H2))
 s.append(tab(wrap([['Parte','O que existe nesta versão'],
@@ -71,7 +72,8 @@ s.append(Paragraph('6. Mensagens',H2))
 s.append(P('Erro de compilação aparece como "ERRO NA LINHA n: mensagem" e nenhum .COM é gravado. Exemplos: FALTA O PONTO, NOME NAO DEFINIDO, '
  'PARAGRAFO NAO DEFINIDO, PICTURE INVALIDA, CONDICAO INVALIDA, COMANDO ESPERADO, PROGRAMA GRANDE DEMAIS, AINDA NAO SUPORTADO. '
  'Erros de arquivo na compilação seguem o texto do COBOL-80 original (ex.: VALUE OF FILE-ID REQUIRED). '
- 'Disco sem espaço para o .COM: "DISCO CHEIO: NAO CABE O PROGRAMA".'))
+ 'Disco sem espaço para o .COM: "DISCO CHEIO: NAO CABE O PROGRAMA". '
+ 'Se o disco recusar a gravação do .COM aparece "ERRO AO GRAVAR O PROGRAMA (cc tt ss hh nn nn dd)": código do erro, trilha, setor, cabeçalhos lidos, contador de leitura e drive, em hexadecimal.'))
 s.append(P('Estados de arquivo (FILE STATUS): 00 certo; 10 fim do arquivo; 21 chave fora de ordem no acesso sequencial ou chave trocada no REWRITE; '
  '22 chave repetida; 23 registro não existe; 24 arquivo relativo ou indexado sem espaço; 30 erro de disco; 34 arquivo sequencial sem espaço; '
  '44 REWRITE sequencial maior que o registro lido; 91 arquivo não existe; 92 operação fora de ordem (ex.: ler sem abrir); '
