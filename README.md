@@ -21,8 +21,8 @@ a complete set of disk utilities, while keeping the original hardware untouched.
 
 ## Disk format
 
-TK-DOS 4 uses its own file system on the standard Disk II layout (35 tracks × 16 sectors × 256 bytes = 143,360 bytes,
-6-and-2 GCR encoding). It is not DOS 3.3 and it is not FAT.
+TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layout (35 tracks × 16 sectors × 256 bytes =
+143,360 bytes, 6-and-2 GCR encoding). It is not DOS 3.3 and it is not FAT.
 
 | Area | Location | Content |
 |---|---|---|
@@ -31,6 +31,16 @@ TK-DOS 4 uses its own file system on the standard Disk II layout (35 tracks × 1
 | Free-space map | track 17, sector 1 | one bit per sector (560 sectors) |
 | Root directory | track 17, sectors 2–9 | 64 entries of 32 bytes; each folder has its own 8-sector directory |
 | Data | all other sectors | files stored as contiguous runs of 256-byte sectors |
+
+## TK4DISCO: TK4FS disk images on Windows
+
+A PC cannot read a TK-DOS 4 floppy (the Disk II writes GCR, a PC floppy controller reads MFM), but the `.dsk` image can be
+opened on Windows with **TK4DISCO** (`tk4disco/`). It is a single self-contained `.exe` with a window: it lists the disk
+and its folders, copies files out to the PC, puts PC files on the disk (for example a `.CBL` source downloaded from the
+internet), deletes files and creates folders. Text files (`.CBL`, `.TXT`, `.BAT`, ...) are converted between PC line
+endings and the TK2000 format; lowercase becomes uppercase because the TK2000 ROM has no lowercase characters.
+Before the first change it saves a dated backup copy of the `.dsk`. `tk4cli` is the same engine on the command line.
+Tested only under Wine on Linux, not on a real Windows PC yet.
 
 ## Repository layout
 
@@ -45,6 +55,7 @@ TK-DOS 4 uses its own file system on the standard Disk II layout (35 tracks × 1
 | `testes/` | regression and end-to-end test scripts |
 | `lang_en.py` | English screen texts used by the English build |
 | `guia/` | user guides in English (`TKDOS4_User_Guide.pdf`, `gen_en.py`) and Portuguese (`TKDOS4_Guia_de_uso.pdf`, `gen.py`) |
+| `tk4disco/` | TK4DISCO (Windows program for TK4FS `.dsk` images) and `tk4cli`, in C; `build.sh` builds them with `zig cc` |
 | `CHANGELOG.txt` | release notes for every version (English) |
 | `LEIA-ME.txt` | release notes for every version (Portuguese) |
 

@@ -1,3 +1,13 @@
+TK4FS E TK4DISCO (14/12/2026): NOME DO SISTEMA DE ARQUIVOS E PROGRAMA PARA O WINDOWS
+  1. O sistema de arquivos do TK-DOS 4 agora tem nome: TK4FS (escolha do Marlos). Nao e FAT nem DOS 3.3: assinatura TK4
+     no setor 0 da trilha 17, mapa de livres no setor 1, diretorio de 64 entradas nos setores 2 a 9, arquivos contiguos.
+     O DOS do TK nao mudou: so o nome entrou no README, neste arquivo e nos guias (secao 2).
+  2. TK4DISCO (pasta tk4disco/): programa de janela para Windows 10/11 que abre a imagem .dsk, tira arquivos para o PC,
+     poe arquivos do PC (ex.: .CBL da internet), apaga e cria pasta; converte textos (fim de linha; minusculas viram
+     maiusculas porque a ROM do TK2000 nao tem minusculas) e faz copia .bak do .dsk antes da primeira mudanca.
+     tk4cli e o mesmo motor na linha de comando. Testado so no Wine (Linux), nao num Windows real. Detalhes em
+     tk4disco/LEIA-ME.txt.
+
 TK-DOS 4 - VERSAO l (14/12/2026): O MOTOR DO DRIVE DESLIGA
 Testado so no simulador, nao no TK2000 real nem no MiSTer.
   1. A versao k formatou o B: no TK2000 real com drive mecanico (relato do Marlos), mas o motor do B ficava girando

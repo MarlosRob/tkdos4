@@ -1,0 +1,47 @@
+TK4DISCO - DISCOS TK4FS DO TK-DOS 4 NO WINDOWS (14/12/2026)
+
+O QUE E
+  TK4FS e o nome do sistema de arquivos do TK-DOS 4 (nao e FAT nem DOS 3.3).
+  O PC nao le o disquete fisico do TK2000 (o Disk II grava GCR e a controladora do PC le MFM),
+  mas le a imagem .dsk. O TK4DISCO abre essa imagem numa janela do Windows.
+
+O QUE FAZ
+  Abrir disco     abre uma imagem .dsk do TK-DOS 4 (143.360 bytes, assinatura TK4).
+  Por arquivos    poe arquivos do PC no disco (ou na pasta aberta). Tambem aceita arrastar arquivos para a janela.
+                  Se o nome ja existe no disco, pergunta se substitui.
+  Tirar para o PC copia os arquivos marcados para uma pasta do PC.
+  Apagar          apaga do disco os arquivos marcados (pasta so se estiver vazia).
+  Nova pasta      cria uma pasta na raiz (o TK-DOS 4 tem um nivel de pastas).
+  Duplo clique numa pasta entra nela; ".." volta para a raiz.
+  Barra de baixo: formato (TK4FS), nome do volume, quantos arquivos e espaco livre.
+
+TEXTOS (.CBL .COB .CPY .TXT .BAT .LST .LOG .ASM .INC .DOC .CSV .ME)
+  Com "Converter textos" marcado:
+  - do PC para o TK: fim de linha do PC vira o do TK; letras minusculas viram maiusculas (a ROM do TK2000 nao tem
+    minusculas: TYPE e EDIT mostrariam simbolos); acentos viram a letra sem acento.
+  - do TK para o PC: fim de linha do TK vira o do Windows; o arquivo abre no Bloco de Notas.
+  Programas .COM e outros arquivos binarios vao sem mudanca.
+
+NOMES
+  No TK o nome tem ate 20 letras, sem espaco. Nome do PC com espaco ou acento e convertido
+  (ex.: "Relatorio de vendas 2026.cbl" vira RELATORIO_DE_VEN.CBL).
+
+SEGURANCA
+  Antes da primeira mudanca, o programa grava uma copia do .dsk inteiro ao lado dele,
+  com data e hora no nome (ex.: COBOL80_TKDOS4.dsk.20261214-165120.bak).
+
+LIMITES (do TK4FS)
+  64 itens por pasta, arquivo de ate 65.280 bytes, arquivos contiguos (precisa de um bloco livre seguido do tamanho do
+  arquivo; se faltar, rode SCANDISK no TK para juntar o espaco livre).
+
+REQUISITOS
+  Windows 10 ou 11, 64 bits. Um arquivo so (TK4DISCO.exe), sem instalacao.
+  tk4cli.exe e o mesmo motor na linha de comando:  tk4cli DISCO.dsk dir | put | get | del | md
+
+TESTADO (Wine no Linux, NAO num Windows de verdade)
+  Abrir disco; por arquivo com nome com espaco e acento; perguntar e substituir arquivo que ja existe; tirar .CBL para o PC
+  (abre com fim de linha do Windows); apagar; criar pasta; erro de pasta nao vazia e de disco que nao e TK4FS (acentos ok);
+  entrar numa pasta e voltar com ".."; copia de seguranca .bak. No simulador do TK: .CBL posto pelo programa compila e roda no COBOL-80, CHKDSK sem erro.
+NAO TESTADO
+  Windows real; arrastar arquivos para a janela; TK2000 real lendo um disco mexido pelo programa.
+  Os botoes Sim/Nao aparecem na lingua do Windows (no Wine ficaram em ingles).

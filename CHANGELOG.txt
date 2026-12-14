@@ -1,3 +1,13 @@
+TK4FS AND TK4DISCO (14/12/2026): FILE SYSTEM NAME AND A WINDOWS PROGRAM
+  1. The TK-DOS 4 file system now has a name: TK4FS (Marlos's choice). It is not FAT nor DOS 3.3: TK4 signature in
+     track 17 sector 0, free-sector bitmap in sector 1, 64-entry directory in sectors 2 to 9, contiguous files.
+     The DOS on the TK did not change: only the name was added to the README, the release notes and the guides (section 2).
+  2. TK4DISCO (folder tk4disco/): a windowed program for Windows 10/11 that opens the .dsk image, copies files out to the
+     PC, puts PC files on the disk (e.g. a .CBL from the internet), deletes files and creates folders; it converts text
+     files (line endings; lowercase becomes uppercase because the TK2000 ROM has no lowercase) and saves a .bak copy of
+     the .dsk before the first change. tk4cli is the same engine on the command line. Tested only under Wine (Linux),
+     not on a real Windows PC. Details in tk4disco/LEIA-ME.txt (Portuguese).
+
 TK-DOS 4 - VERSION l (14/12/2026): THE DRIVE MOTOR TURNS OFF
 Tested only in the simulator, not on a real TK2000 nor on MiSTer.
   1. Version k formatted B: on the real TK2000 with a mechanical drive (Marlos's report), but drive B's motor kept
