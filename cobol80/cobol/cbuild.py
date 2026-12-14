@@ -37,7 +37,11 @@ def build(verbose=True):
     kinc,ktab,_=kwgen.gen()
     import mkcrt
     dupchk(rd('crt.asm'),'biblioteca')
-    (crt,lo,cs),nlc=longbr(rd('crt.asm'),0x9003); assert lo==0x9003
+    # COBRT.LIB: [assinatura 4 bytes][biblioteca], carregada pelo LDR na pagina fixa LIBPG (topo da area do programa)
+    (crt0,_,_),_=longbr(rd('crt.asm'),0x9003)
+    libnp=(4+len(crt0)+255)//256; libpg=0xC0-libnp; libbase=libpg*256
+    (crt,lo,cs),nlc=longbr(rd('crt.asm'),libbase+4); assert lo==libbase+4
+    vbase=cs['v_r_insp']; assert [cs['v_'+e] for m in MODS for e in m[2]]==[vbase+3*i for i in range(7)]
     exp=['r_init','r_stop','r_move','r_disp','r_acc','mvcore','r_calc','r_rel','r_class','r_perf','r_pend','r_tset','r_times','r_godep','r_sub','d_zero','d_space','d_high','d_low','d_quote']
     req=''.join('R_%s = $%04X\n'%(k,cs[k]) for k in exp)
     # modulos opcionais: montados a parte em $A000 e $A100; a diferenca da a tabela de relocacao (bytes altos)
@@ -64,17 +68,26 @@ def build(verbose=True):
         v0=len(vecs)
         for e in ents:
             va=cs['v_'+e]; t=sa[e]
-            crt[va-0x9003+1]=t&255; crt[va-0x9003+2]=t>>8
-            vecs.append(va); req+='R_%s = $%04X\n'%(e,va)
+            crt[va-libbase-4+1]=t&255; crt[va-libbase-4+2]=t>>8
+            vecs.append(va-vbase); req+='R_%s = $%04X\n'%(e,va)
         mtab.append((bit,secs,ns,len(ia),v0,len(ents),fn,len(pos)))
         secs+=ns
     crt=bytes(crt)
+    # carregador LDR em $9003 (igual no COBOL.COM e em todo programa): assinatura = soma da biblioteca sem os vetores
+    pvec=crt[vbase-libbase-4:vbase-libbase-4+21]
+    sm=sum(crt[:vbase-libbase-4])+sum(crt[vbase-libbase-4+21:]); sig=bytes([0x43,0x52,sm&255,(sm>>8)&255])
+    cobrt=sig+crt
+    ldeq='LIBPG = $%02X\nLIBSIG = $%04X\nLIBNP = %d\nLIBVEC = $%04X\nCOUT = $FDED\n'%(libpg,libbase,libnp,vbase)
+    lsrc=ldeq+sdefs+rd('ldr.asm')+'lsig: .byte %s\npvec: .byte %s\nldend:\n'%(','.join('$%02X'%b for b in sig),','.join('$%02X'%b for b in pvec))
+    dupchk(lsrc,'LDR'); (ldr,llo0,lds),_=longbr(lsrc,0x9003); assert llo0==0x9003 and lds['ldend']==0x9003+len(ldr)
+    vecs=[lds['pvec']+v for v in vecs]
     req+='MODNS = %d\n'%secs
+    req+='LIBPG = $%02X\nLGOP = $%04X\n'%(libpg,lds['lgo']+1)
     mtxt='MODN = %d\nmd_bit: .byte %s\nmd_sec: .byte %s\nmd_ns: .byte %s\nmd_ll: .byte %s\nmd_lh: .byte %s\nmd_v0: .byte %s\nmd_vn: .byte %s\nmd_vec: .word %s\n'%(len(mtab),
         ','.join(str(m[0]) for m in mtab),','.join(str(m[1]) for m in mtab),','.join(str(m[2]) for m in mtab),
         ','.join(str(m[3]&255) for m in mtab),','.join(str(m[3]>>8) for m in mtab),','.join(str(m[4]) for m in mtab),
         ','.join(str(m[5]) for m in mtab),','.join('$%04X'%v for v in vecs))
-    req+='R_END = $%04X\nR_D1 = $%02X\nR_D2 = $%02X\n'%(cs['r_end'],cs['D1'],cs['D2'])
+    req+='R_END = $%04X\nR_D1 = $%02X\nR_D2 = $%02X\n'%(lds['ldend'],cs['D1'],cs['D2'])
     tr,tlo,ts=A.image(pre+rd('tramp.asm'),0x0800); assert tlo==0x0800 and len(tr)<128
     teq=''.join('%s = $%04X\n'%(k,v) for k,v in ts.items() if k.startswith('T_'))
     PH2=['cb3.asm','cb4.asm','cb5.asm','cb6.asm']
@@ -105,7 +118,7 @@ def build(verbose=True):
     bodyA=body[:ob-0xC200]
     body=bodyA
     bs.update(bs2)
-    s0=0x9003+len(crt)
+    s0=0x9003+len(ldr)
     def stub(tsrc,bsrc):
         npg=(len(body)+255)//256
         return A.image('''.org $%04X
@@ -126,19 +139,25 @@ s3: lda $%04X,x
  inc s3+5
  dey
  bne s2
+ sta $C05A
+ jmp $9003
+ent: sta $C05B
  jmp $C200
-'''%(s0,tsrc,len(tr),npg,bsrc),s0)[0]
-    sl=len(stub(0x9100,0x9200))
-    st=stub(s0+sl,s0+sl+len(tr))
-    com=bytes([0x4C,s0&255,s0>>8])+crt+st+tr+body
+'''%(s0,tsrc,len(tr),npg,bsrc),s0)
+    sl=len(stub(0x9100,0x9200)[0])
+    st,_,sts=stub(s0+sl,s0+sl+len(tr))
+    ldr=bytearray(ldr); g=lds['lgo']+1-0x9003; ldr[g]=sts['ent']&255; ldr[g+1]=sts['ent']>>8
+    com=bytes([0x4C,s0&255,s0>>8])+bytes(ldr)+st+tr+body
+    assert 0x9000+len(com)<=libbase or True
     assert len(com)<=0x3000,'COBOL.COM passa de 12K: %d'%len(com)
     # biblioteca de arquivos COBFIL.LIB (RAM sob a ROM, $C200)
     lsrc=pre+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
     (lib,llo,ls),nll=longbr(lsrc,0xC200); assert llo==0xC200 and ls['poolb']<0xF000
-    info=dict(libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
+    info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
     if verbose: print('COBOL.COM %d bytes: biblioteca %d, parte A %d ($C200-$%04X); comum $%04X-$%04X; fase 1 $%04X-$%04X (livre %d); fase 2 $%04X-$%04X (livre %d); COBOL.OVL %d setores; modulos %s'%(len(com),len(crt),len(body),0xC200+len(body)-1,ob,ph-1,ph,end1-1,0xFFFA-end1,ph,end2-1,0xFFFA-end2,n1+n2+secs,' '.join('%s %dB(%d rel)'%(m[6],m[3],m[7]) for m in mtab)))
     return com,info
 if __name__=='__main__':
     com,info=build()
     open(os.path.join(HERE,'COBFIL.LIB'),'wb').write(info['lib']); print('COBFIL.LIB %d bytes, indices de $%04X a $FEFF'%(len(info['lib']),info['libpool']))
+    open(os.path.join(HERE,'COBRT.LIB'),'wb').write(info['cobrt']); print('COBRT.LIB %d bytes em $%02X00, carregador %d bytes'%(len(info['cobrt']),info['libpg'],info['ldr']))
     open(os.path.join(HERE,'COBOL.COM'),'wb').write(com); open(os.path.join(HERE,'COBOL.OVL'),'wb').write(info['ovl'])

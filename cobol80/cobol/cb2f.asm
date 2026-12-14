@@ -87,7 +87,7 @@ fs0a: sta (W2),y
  bcc fs0b
  inc OP+1
 fs0b: lda OP+1
- cmp #$C0
+ cmp #LIBPG
  bcc fs1
  jmp dngrd
 ; clausulas do SELECT

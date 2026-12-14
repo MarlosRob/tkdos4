@@ -17,25 +17,30 @@ def tab(rows,w):
     return t
 def wrap(rows): return [[Paragraph(c,ParagraphStyle('t',fontSize=9,leading=11)) for c in r] for r in rows]
 s=[]
-s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.0',ss['Title']))
+s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.1',ss['Title']))
 s.append(P('Compilador nativo 6502 da linguagem do Microsoft COBOL-80 V3.0, escrito do zero para o TK2000 com TK-DOS 4. '
  'Ele lê o programa-fonte (.CBL) do disco e grava um programa .COM que roda direto no TK-DOS. É 100% nativo: não há tradução '
- 'de código Z80 nem emulação escondida. Tudo o que está neste guia foi testado só no simulador do TK-DOS 4, não num TK2000 real.'))
+ 'de código Z80 nem emulação escondida. Tudo o que está neste guia foi testado só no simulador do TK-DOS 4, não num TK2000 real. '
+ 'Novo na V1.1: as rotinas de execução ficam num arquivo só, o COBRT.LIB, e não mais dentro de cada programa; por isso cada .COM ficou uns 5 KB menor.'))
 s.append(Paragraph('1. Arquivos',H2))
 s.append(tab(wrap([['Arquivo','Para que serve'],
  ['COBOL.COM','O compilador. Uso: COBOL NOME (lê NOME.CBL, grava NOME.COM).'],
  ['COBOL.OVL','Partes do compilador lidas do disco durante a compilação. Tem de estar no disco.'],
+ ['COBRT.LIB','Rotinas de execução usadas por todo programa compilado. Tem de estar no disco para o programa rodar.'],
  ['COBFIL.LIB','Rotinas de arquivo em disco. O programa compilado só a lê se usar arquivo em disco.'],
  ['*.CBL','Os 8 exemplos (seção 7).']]),[3.2*cm,13*cm]))
-s.append(P('COBOL.OVL e COBFIL.LIB são procurados como o TK-DOS procura comandos: pasta atual, raiz e PATH.'))
+s.append(P('COBOL.OVL, COBRT.LIB e COBFIL.LIB são procurados como o TK-DOS procura comandos: pasta atual, raiz e PATH. '
+ 'Para levar um programa compilado para outro disco, copie junto o COBRT.LIB (e o COBFIL.LIB, se ele usar arquivo em disco). '
+ 'Sem o COBRT.LIB o programa mostra "ERRO: FALTA O ARQUIVO COBRT.LIB". Se o COBRT.LIB for de outra versão do compilador, mostra "ERRO: COBRT.LIB DE OUTRA VERSAO": compile o programa de novo. '
+ 'Programas compilados na V1.0 não usam o COBRT.LIB e continuam rodando sozinhos.'))
 s.append(Paragraph('2. Memória necessária',H2))
 s.append(P('<b>Compilar:</b> TK2000 com 64K (o compilador usa a RAM sob a ROM). '
  '<b>Rodar programa sem arquivo em disco:</b> o programa não usa a RAM sob a ROM, por isso deve rodar com 48K (não testado num TK de 48K). <b>Rodar programa com arquivo em disco:</b> 64K (a COBFIL.LIB fica na RAM sob a ROM). '
  'Se a COBFIL.LIB não estiver no disco, o programa mostra "ERRO: FALTA O ARQUIVO COBFIL.LIB".'))
-s.append(P('O programa compilado ocupa de $9000 a $BFFF (até 12 KB, incluindo as rotinas de execução que ele usa).'))
+s.append(P('O programa compilado ocupa de $9000 a $AAFF (até 6.630 bytes de código e dados). O COBRT.LIB é carregado de $AB00 a $BFFF ao abrir o programa, o que leva de 0,5 a 1 segundo a mais (medido no simulador).'))
 s.append(Paragraph('Espaço no disco',H2))
-s.append(P('O disco COBOL80_TKDOS4.dsk é o disco do TK-DOS 4 com o COBOL e os exemplos. Ele começa com 43.008 bytes livres. '
- 'Cada exemplo compilado ocupa de 5,5 a 8 KB, então cabem uns 5 ao mesmo tempo. Apague com DEL os .COM que não for usar. '
+s.append(P('O disco COBOL80_TKDOS4.dsk é o disco do TK-DOS 4 com o COBOL e os exemplos. Ele começa com 42.752 bytes livres. '
+ 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; os 8 compilados juntos, com os arquivos de dados, deixam 24.832 bytes livres (medido no simulador). Apague com DEL os .COM que não for usar. '
  'Se faltar espaço, o compilador avisa "DISCO CHEIO: NAO CABE O PROGRAMA".'))
 s.append(Paragraph('3. Como usar',H2))
 s.append(Preformatted('A>EDIT OLA.CBL        (escreve ou altera o fonte)\nA>COBOL OLA           (compila; mostra GRAVADO: OLA.COM)\nA>OLA                 (roda)',C))

@@ -800,7 +800,7 @@ ml2: lda OP+1
  clc
  adc md_ns,x
  bcs mlbig
- cmp #$C1
+ cmp #LIBPG+1
  bcc ml3
 mlbig: lda #<mgrd
  ldx #>mgrd

@@ -550,7 +550,7 @@ dn5x: lda OP
  sta W+1
  adc PLENH
  sta OP+1
- cmp #$C0
+ cmp #LIBPG
  bcc dn6
 dngrd: lda #<mgrd
  ldx #>mgrd
@@ -1171,7 +1171,7 @@ orp5: inc OP
  bne orp6
  inc OP+1
  lda OP+1
- cmp #$C0
+ cmp #LIBPG
  bcs orpg
 orp6: lda RTOT
  bne orp7

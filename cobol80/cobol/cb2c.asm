@@ -124,7 +124,7 @@ emit: ldy #0
  bne em1
  inc OP+1
  lda OP+1
- cmp #$C0
+ cmp #LIBPG
  bcc em1
  lda #<mgrd
  ldx #>mgrd

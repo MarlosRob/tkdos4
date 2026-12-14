@@ -27,8 +27,12 @@ dproc: lda #K_DIVISION
  jsr expkw
  jsr expper
  lda OP
- sta $9001
+ sta LGOP
  lda OP+1
+ sta LGOP+1
+ lda #$03
+ sta $9001
+ lda #$90
  sta $9002
  lda #$20
  jsr emit
