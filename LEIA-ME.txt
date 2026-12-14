@@ -12,8 +12,8 @@ Tudo testado so no simulador, nao no TK2000 real nem no MiSTer.
      "ERRO DE GRAVACAO NO DESTINO" (antes mostrava sempre a primeira).
   4. Testes no simulador: FORMAT B: com SDisk no A e drive mecanico com tempo real no B (PT); FORMAT B: em disco
      do DOS 3.3 (sementes 1, 2 e 3 em PT, 1 em EN); FORMAT com 1 drive no SDisk (PT e EN, pausa 60.000, 560
-     gravacoes a mais = 35 trilhas x 16 setores, CHKDSK sem erro); COPY *.COM B: e DISKCOPY A: B: para disco em
-     branco no B (formata, copia, CHKDSK sem erro). Nao medido: nada rodou no TK2000 real nem no drive mecanico dele.
+     gravacoes a mais = 35 trilhas x 16 setores, CHKDSK sem erro); COPY *.COM B: (PT e EN) e DISKCOPY A: B:
+     (PT) para disco sem formatacao no B (formata, copia, CHKDSK sem erro). Nao medido: nada rodou no TK2000 real nem no drive mecanico dele.
      O mecanismo fisico da falha nao esta provado; esta provado so que os setores regravados pela rotina normal
      foram lidos no TK dele.
 
