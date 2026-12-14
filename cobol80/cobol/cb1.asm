@@ -266,7 +266,9 @@ ov5: lda $0F00,y
  bne ovrd
  rts
 ; troca a fase 1 (DATA DIVISION) pela fase 2 (PROCEDURE DIVISION) e segue em dproc
-gproc: lda MYSL
+gproc: lda #1
+ sta INPH2
+ lda MYSL
  sta SVML
  lda MYSH
  sta SVMH
@@ -280,6 +282,18 @@ gproc: lda MYSL
  lda #OVLN2
  sta X4
  lda #>PHBEG
+ sta X5
+ jsr ovrd
+ lda OVSL
+ clc
+ adc #OVLN1+OVLN2+MODNS
+ sta MYSL
+ lda OVSH
+ adc #0
+ sta MYSH
+ lda #OVLN3
+ sta X4
+ lda #P3PG
  sta X5
  jsr ovrd
  lda SVML
@@ -505,7 +519,14 @@ so4: jmp pcr
 getc: lda RLENL
  ora RLENH
  bne gc1
+ lda CPYLV
+ bne gccp
  sec
+ rts
+; V1.4: fim do arquivo do COPY: volta ao fonte e entrega um fim de linha
+gccp: jsr cprst
+ lda #$0D
+ clc
  rts
 gc1: ldx SPOS
  bne gc2
@@ -593,13 +614,43 @@ rleof: lda #1
  bne rlend
  sec
  rts
-rlend: inc LINENO
+rlend: ldx LLEN
+ lda #0
+ sta LB,x
+ inc LINENO
  bne rle2
  inc LINENO+1
 rle2: clc
  rts
 ; nova linha util: pula comentarios; formato fixo se comeca com 6 digitos
-nline: jsr rdline
+; V1.4: linha que comeca com COPY abre o arquivo do COPY (so na fase 1)
+nline: jsr nlin
+ bcs nlr
+ lda CPYLV
+ ora INPH2
+ bne nlcc
+ ldx LPOS
+nls: lda LB,x
+ cmp #$20
+ bne nlc
+ inx
+ bne nls
+nlc: ldy #0
+nlc1: lda LB,x
+ cmp mcopy,y
+ bne nlcc
+ inx
+ iny
+ cpy #5
+ bne nlc1
+ jmp cpopen
+nlcc: clc
+nlr: rts
+mcopy: .byte $43,$4F,$50,$59,$20
+CPYLV: .byte 0
+DPCH: .byte $2E
+INPH2: .byte 0
+nlin: jsr rdline
  bcc nl0
  rts
 nl0: lda #0
@@ -624,11 +675,13 @@ nl1n: inx
  bne nl1
  lda LB+6
  cmp #$2A
- beq nline
+ beq nlin
  cmp #$2F
- beq nline
+ beq nlin
  ; colunas 1-6 em branco (formato fixo da internet): so e fixo se a coluna 7 tambem for espaco
  cpy #0
+ beq nlfix
+ cmp #$2D
  beq nlfix
  cmp #$20
  bne nlfree
@@ -643,9 +696,9 @@ nlok: clc
  rts
 nlfree: lda LB
  cmp #$2A
- beq nline
+ beq nlin
  cmp #$2F
- beq nline
+ beq nlin
  clc
  rts
 ; ================= analisador lexico: next -> TT, TK, TB/TL, TFIRST
@@ -687,7 +740,14 @@ nx3: lda LB,x
  beq nxsk
  cmp #$3B
  beq nxsk
- jmp nx4
+ ; V1.4: *> comentario ate o fim da linha
+ cmp #$2A
+ bne nx4
+ lda LB+1,x
+ cmp #$3E
+ bne nx4
+ ldx LLEN
+ jmp nx2
 nxsk: inx
  jmp nx2
 nx4: stx LPOS
@@ -845,7 +905,7 @@ wd3: lda TB,x
  cpx LLEN
  bcs wdn
  lda LB,x
- cmp #$2E
+ cmp DPCH
  bne wdn
  jsr nxdig
  bcs wdn
@@ -869,7 +929,7 @@ numsc: lda #0
 ns1: cpx LLEN
  bcs ns3
  lda LB,x
- cmp #$2E
+ cmp DPCH
  bne ns2
  lda X0
  bne ns3
@@ -899,7 +959,7 @@ str: sta X0
  inx
  ldy #0
 st1: cpx LLEN
- bcs stend
+ bcs stcont
  lda LB,x
  cmp X0
  bne st2
@@ -920,6 +980,46 @@ stend: stx LPOS
  lda #T_STR
  sta TT
  rts
+; V1.4: literal sem aspas de fechamento no fim da linha: se a linha seguinte e continuacao
+; (coluna 7 = '-'), completa com espacos ate a coluna 72 e continua depois da aspa da linha nova
+stcont: lda LLEN
+ sta SCLL
+ tya
+ pha
+ lda X0
+ pha
+ jsr nline
+ pla
+ sta X0
+ pla
+ tay
+ bcs scx
+ lda LB+6
+ cmp #$2D
+ bne scx
+scp: lda SCLL
+ cmp #72
+ bcs sc2
+ cpy #120
+ bcs sc2
+ lda #$20
+ sta TB,y
+ iny
+ inc SCLL
+ bne scp
+sc2: ldx #7
+sc3: cpx LLEN
+ bcs stend
+ lda LB,x
+ inx
+ cmp X0
+ bne sc3
+ jmp st1
+scx: lda #1
+ sta NEWLN
+ ldx LPOS
+ jmp stend
+SCLL: .byte 0
 ; palavra reservada? TB/TL -> A = codigo, C=0
 kwlook: lda TL
  cmp #2

@@ -99,8 +99,20 @@ dv1: jsr next
  beq ideof
  lda #K_FILE_CONTROL
  jsr iskw
- bne dv1b
+ bne dv1a
  jsr fctl
+ jmp dv1
+ ; V1.4: DECIMAL-POINT IS COMMA
+dv1a: lda #K_DECIMAL_POINT
+ jsr iskw
+ bne dv1b
+ jsr optis
+ jsr next
+ lda #K_COMMA
+ jsr iskw
+ bne dv1
+ lda #$2C
+ sta DPCH
  jmp dv1
 dv1b: lda #K_DATA
  jsr iskw
@@ -661,7 +673,23 @@ cg1: ldx LVSP
  jmp cg1
 cg9: rts
 ; ================= PICTURE em TB/TL -> PCLS, PLENL/H, PSCL, PSGN
-pic: lda #0
+pic: lda DPCH
+ cmp #$2C
+ bne pic0
+ ldx TL
+pcsw: dex
+ bmi pic0
+ lda TB,x
+ cmp #$2E
+ beq pcsw1
+ cmp #$2C
+ bne pcsw
+ lda #$2E
+ bne pcsw2
+pcsw1: lda #$2C
+pcsw2: sta TB,x
+ jmp pcsw
+pic0: lda #0
  sta MLEN
  sta MOVF
  sta MASKB
@@ -1344,8 +1372,7 @@ mkier: lda #<mtab
  jmp cerrn
 ; OCCURS n [TIMES] [ASCENDING|DESCENDING [KEY] [IS] nomes] [INDEXED [BY] nomes]
 docc: lda ELVL
- cmp #1
- beq docer
+ ; V1.4: OCCURS no nivel 01 aceito (como o GnuCOBOL)
  cmp #77
  beq docer
  jsr next

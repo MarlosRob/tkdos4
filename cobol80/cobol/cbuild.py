@@ -31,7 +31,7 @@ def dupchk(src,what):
         if m: seen[m.group(1)]+=1
     d=[k for k,v in seen.items() if v>1]
     assert not d,'%s: nomes repetidos %s'%(what,d)
-MODS=[('mod_txt.asm',1,['r_insp','r_str','r_unst']),('mod_acp.asm',2,['r_acp']),('mod_dat.asm',4,['r_date']),('mod_fst.asm',8,['r_fio','r_fend'])]
+MODS=[('mod_txt.asm',1,['r_insp','r_str','r_unst']),('mod_acp.asm',2,['r_acp']),('mod_dat.asm',4,['r_date']),('mod_fst.asm',8,['r_fio','r_fend']),('mod_fn.asm',16,['r_fn'])]
 def build(verbose=True):
     pre=open(os.path.join(DOS,'pre.txt')).read()
     kinc,ktab,_=kwgen.gen()
@@ -41,8 +41,8 @@ def build(verbose=True):
     (crt0,_,_),_=longbr(rd('crt.asm'),0x9003)
     libnp=(4+len(crt0)+255)//256; libpg=0xC0-libnp; libbase=libpg*256
     (crt,lo,cs),nlc=longbr(rd('crt.asm'),libbase+4); assert lo==libbase+4
-    vbase=cs['v_r_insp']; assert [cs['v_'+e] for m in MODS for e in m[2]]==[vbase+3*i for i in range(7)]
-    exp=['r_init','r_stop','r_move','r_disp','r_acc','mvcore','r_calc','r_rel','r_class','r_perf','r_pend','r_tset','r_times','r_godep','r_sub','d_zero','d_space','d_high','d_low','d_quote']
+    vbase=cs['v_r_insp']; assert [cs['v_'+e] for m in MODS for e in m[2]]==[vbase+3*i for i in range(sum(len(m[2]) for m in MODS))]
+    exp=['r_init','r_stop','r_move','r_disp','r_acc','mvcore','r_calc','r_rel','r_class','r_perf','r_pend','r_tset','r_times','r_godep','r_sub','d_zero','d_space','d_high','d_low','d_quote','DCF','CMPR']
     req=''.join('R_%s = $%04X\n'%(k,cs[k]) for k in exp)
     # modulos opcionais: montados a parte em $A000 e $A100; a diferenca da a tabela de relocacao (bytes altos)
     crt=bytearray(crt); mods=[]; mtab=[]; secs=0; vecs=[]
@@ -74,10 +74,11 @@ def build(verbose=True):
         secs+=ns
     crt=bytes(crt)
     # carregador LDR em $9003 (igual no COBOL.COM e em todo programa): assinatura = soma da biblioteca sem os vetores
-    pvec=crt[vbase-libbase-4:vbase-libbase-4+21]
-    sm=sum(crt[:vbase-libbase-4])+sum(crt[vbase-libbase-4+21:]); sig=bytes([0x43,0x52,sm&255,(sm>>8)&255])
+    NV3=3*sum(len(m[2]) for m in MODS)
+    pvec=crt[vbase-libbase-4:vbase-libbase-4+NV3]
+    sm=sum(crt[:vbase-libbase-4])+sum(crt[vbase-libbase-4+NV3:]); sig=bytes([0x43,0x52,sm&255,(sm>>8)&255])
     cobrt=sig+crt
-    ldeq='LIBPG = $%02X\nLIBSIG = $%04X\nLIBNP = %d\nLIBVEC = $%04X\nCOUT = $FDED\n'%(libpg,libbase,libnp,vbase)
+    ldeq='LIBPG = $%02X\nLIBSIG = $%04X\nLIBNP = %d\nLIBVEC = $%04X\nNV3 = %d\nCOUT = $FDED\n'%(libpg,libbase,libnp,vbase,NV3)
     lsrc=ldeq+sdefs+rd('ldr.asm')+'lsig: .byte %s\npvec: .byte %s\nldend:\n'%(','.join('$%02X'%b for b in sig),','.join('$%02X'%b for b in pvec))
     dupchk(lsrc,'LDR'); (ldr,llo0,lds),_=longbr(lsrc,0x9003); assert llo0==0x9003 and lds['ldend']==0x9003+len(ldr)
     vecs=[lds['pvec']+v for v in vecs]
@@ -91,34 +92,44 @@ def build(verbose=True):
     req+='R_LMVS = $%04X\nR_LMVN = $%04X\n'%(lds['lmvs'],lds['lmvn'])
     tr,tlo,ts=A.image(pre+rd('tramp.asm'),0x0800); assert tlo==0x0800 and len(tr)<128
     teq=''.join('%s = $%04X\n'%(k,v) for k,v in ts.items() if k.startswith('T_'))
-    PH2=['cb3.asm','cb4.asm','cb5.asm','cb6.asm']
+    PH2=['cb3.asm','cb4.asm','cb5.asm']
+    PH3=['cb6.asm','cb7.asm']  # V1.4: fase 2b, roda na area da biblioteca (livre durante a PROCEDURE DIVISION)
     def labs(src):
         return set(m.group(1) for m in re.finditer(r'(?m)^([A-Za-z_][A-Za-z0-9_]*)\s*(?::|=)',src))
     head=pre+req+teq+kinc
-    n1,n2=1,1
-    for it in range(4):
-        cnt='OVLN1 = %d\nOVLN2 = %d\nOVLNP = %d\n'%(n1,n2,n1+n2+secs)
-        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')
+    n1,n2,n3=1,1,1
+    l3=sorted(labs(''.join(rd(f) for f in PH3))); v3={k:libbase for k in l3}
+    for it in range(8):
+        cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3,libpg)
+        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')
         dupchk(src,'compilador fase 1')
         (body,blo,bs),nlb=longbr(src,0xC200); assert blo==0xC200
         ph=bs['PHBEG']; ob=bs['OVLBEG']
         ph1labs=labs(rd('cb2.asm')+rd('cb2f.asm'))
         skip=labs(head)|ph1labs
         eq=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs.items()) if k not in skip and not k.startswith('_LB'))
-        src2=head+eq+'PHBEG:\n jmp dproc\n jmp finish\n'+''.join(rd(f) for f in PH2)+mtxt
+        eq3=''.join('%s = $%04X\n'%(k,v3[k]) for k in l3)
+        src2=head+eq+eq3+'PHBEG:\n jmp dproc\n jmp finish\n'+''.join(rd(f) for f in PH2)+mtxt
         dupchk(src2,'compilador fase 2')
         (p2,p2lo,bs2),nl2=longbr(src2,ph); assert p2lo==ph
+        skip2=skip|set(l3)|labs(eq)
+        eq2=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs2.items()) if k not in skip2 and not k.startswith('_LB'))
+        src3=head+eq+eq2+''.join(rd(f) for f in PH3)
+        dupchk(src3,'compilador fase 2b')
+        (p3,p3lo,bs3),nl3=longbr(src3,libbase); assert p3lo==libbase
+        nv3={k:bs3[k] for k in l3}
         ovl1=body[ob-0xC200:]
-        m1=(len(ovl1)+255)//256; m2=(len(p2)+255)//256
-        if (m1,m2)==(n1,n2): break
-        n1,n2=m1,m2
+        m1=(len(ovl1)+255)//256; m2=(len(p2)+255)//256; m3=(len(p3)+255)//256
+        if (m1,m2,m3)==(n1,n2,n3) and nv3==v3: break
+        n1,n2,n3=m1,m2,m3; v3=nv3
     else: raise RuntimeError('tamanhos das fases nao estabilizam')
     end1=0xC200+len(body); end2=ph+len(p2)
     assert max(end1,end2)<=0xFFFA,'compilador grande demais: fase 1 ate $%04X, fase 2 ate $%04X'%(end1,end2)
-    ovl=ovl1+bytes(n1*256-len(ovl1))+p2+bytes(n2*256-len(p2))+b''.join(mods)
+    assert libbase+len(p3)<=0xC000,'fase 2b grande demais: ate $%04X'%(libbase+len(p3))
+    ovl=ovl1+bytes(n1*256-len(ovl1))+p2+bytes(n2*256-len(p2))+b''.join(mods)+p3+bytes(n3*256-len(p3))
     bodyA=body[:ob-0xC200]
     body=bodyA
-    bs.update(bs2)
+    bs.update(bs2); bs.update(bs3)
     s0=0x9003+len(ldr)
     def stub(tsrc,bsrc):
         npg=(len(body)+255)//256
@@ -155,6 +166,7 @@ ent: sta $C05B
     lsrc=pre+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
     (lib,llo,ls),nll=longbr(lsrc,0xC200); assert llo==0xC200 and ls['poolb']<0xF000
     info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
+    if verbose: print('livre: parte A %d, comum %d, fase 2b $%04X-$%04X (livre %d)'%(bs['OVLBEG']-bs['ENDA'],bs['PHBEG']-bs['ENDC'],libbase,libbase+len(p3)-1,0xC000-libbase-len(p3)))
     if verbose: print('COBOL.COM %d bytes: biblioteca %d, parte A %d ($C200-$%04X); comum $%04X-$%04X; fase 1 $%04X-$%04X (livre %d); fase 2 $%04X-$%04X (livre %d); COBOL.OVL %d setores; modulos %s'%(len(com),len(crt),len(body),0xC200+len(body)-1,ob,ph-1,ph,end1-1,0xFFFA-end1,ph,end2-1,0xFFFA-end2,n1+n2+secs,' '.join('%s %dB(%d rel)'%(m[6],m[3],m[7]) for m in mtab)))
     return com,info
 if __name__=='__main__':

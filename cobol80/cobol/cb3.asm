@@ -41,9 +41,7 @@ operand: lda TT
  bne op2
  jsr symfind
  bcc op1
- lda #<mndef
- ldx #>mndef
- jmp cerr
+ jmp opfn
 op1: ldy #1
  lda (SP_),y
  cmp #88
@@ -57,18 +55,28 @@ op1b: jsr qualif
  lda SP_+1
  sta W2+1
  jsr gext
- beq op1c
- sta SUBX
+ bne op1s
+ ; V1.4: nome(inicio:tamanho)
+ jsr next
+ lda TT
+ cmp #T_LP
+ bne op1u
+ jmp refmod
+op1s: sta SUBX
  jsr next
  lda TT
  cmp #T_LP
  beq opsub
- jsr unget
+op1u: jsr unget
 op1c: lda #0
  ldx SP_
  ldy SP_+1
  jmp addop
-op2: jsr litval
+op2: lda #K_LENGTH
+ jsr iskw
+ bne op2a
+ jsr lenof
+op2a: jsr litval
  bcc op3
  rts
 op3: lda EVTY

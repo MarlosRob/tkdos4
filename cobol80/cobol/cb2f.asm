@@ -107,7 +107,12 @@ fs2: cmp #T_KW
  bne fs2a
  jsr next
 fs2a: lda TT
- cmp #T_STR
+ ; V1.4: ASSIGN TO NOME (nome externo, sem aspas) vale como ASSIGN TO 'NOME'
+ cmp #T_ID
+ bne fs2c
+ lda #T_STR
+ sta TT
+fs2c: cmp #T_STR
  bne fs2b
  ; ASSIGN TO 'NOME': o nome vale como VALUE OF FILE-ID (COBOL-85)
  jsr litval
@@ -695,3 +700,160 @@ ff2: ldy #0
  inc SP_+1
  jmp ff1
 ff9: rts
+; ================= V1.4: COPY nome. (arquivo nome, nome.CPY ou nome.CBL no disco)
+; entra com X = posicao em LB depois de "COPY "
+cpopen: lda LB,x
+ cmp #$20
+ bne cpo1
+ inx
+ bne cpopen
+cpo1: cmp #$22
+ beq cpo1q
+ cmp #$27
+ bne cpo2
+cpo1q: inx
+cpo2: ldy #0
+ sty CPDOT
+cpo3: lda LB,x
+ beq cpo4
+ cmp #$20
+ beq cpo4
+ cmp #$22
+ beq cpo4
+ cmp #$27
+ beq cpo4
+ cmp #$2E
+ bne cpo3a
+ ; ponto: fim do comando se vier depois espaco ou fim da linha
+ lda LB+1,x
+ beq cpo4
+ cmp #$20
+ beq cpo4
+ lda #$2E
+ sta CPDOT
+cpo3a: cpy #16
+ bcs cpbad
+ ora #$80
+ sta S_FNAME,y
+ iny
+ inx
+ bne cpo3
+cpo4: cpy #0
+ beq cpbad
+ sty CPNL
+ lda #0
+ sta CPTRY
+cpo5: ldy CPNL
+ lda #$A0
+cpo5a: cpy #20
+ bcs cpo6
+ sta S_FNAME,y
+ iny
+ bne cpo5a
+cpo6: jsr T_ffind
+ bcc cpok
+ ; nao achou: tenta .CPY e .CBL se o nome nao tem ponto
+ lda CPDOT
+ bne cpnf
+ ldx CPTRY
+ cpx #8
+ bcs cpnf
+ ldy CPNL
+cpo7: lda mcpext,x
+ sta S_FNAME,y
+ iny
+ inx
+ txa
+ and #3
+ bne cpo7
+ stx CPTRY
+ lda #$A0
+cpo7a: cpy #20
+ bcs cpo6
+ sta S_FNAME,y
+ iny
+ bne cpo7a
+cpnf: lda #<mcpna
+ ldx #>mcpna
+ jmp cerrn
+cpbad: lda #<mcpbd
+ ldx #>mcpbd
+ jmp cerrn
+; achou: guarda o estado do fonte e passa a ler o arquivo do COPY
+cpok: lda MYSL
+ sta CPSV
+ lda MYSH
+ sta CPSV+1
+ lda RLENL
+ sta CPSV+2
+ lda RLENH
+ sta CPSV+3
+ lda SPOS
+ sta CPSV+4
+ lda LINENO
+ sta CPSV+5
+ lda LINENO+1
+ sta CPSV+6
+ ldy #22
+ lda (S_ENTL),y
+ sta MYSL
+ iny
+ lda (S_ENTL),y
+ sta MYSH
+ ldy #26
+ lda (S_ENTL),y
+ sta RLENL
+ iny
+ lda (S_ENTL),y
+ sta RLENH
+ lda #0
+ sta SPOS
+ sta LINENO
+ sta LINENO+1
+ lda #$FF
+ sta CURTRK
+ lda #1
+ sta CPYLV
+ jmp nline
+; fim do arquivo do COPY: volta ao fonte no ponto em que estava
+cprst: lda #0
+ sta CPYLV
+ lda CPSV+2
+ sta RLENL
+ lda CPSV+3
+ sta RLENH
+ ; a linha que fecha o COPY soma 1: volta um
+ lda CPSV+5
+ sec
+ sbc #1
+ sta LINENO
+ lda CPSV+6
+ sbc #0
+ sta LINENO+1
+ lda CPSV
+ sta MYSL
+ lda CPSV+1
+ sta MYSH
+ lda #$FF
+ sta CURTRK
+ lda CPSV+4
+ sta SPOS
+ beq cpr9
+ ; o setor em uso ja foi lido: le de novo (MYSL aponta para o seguinte)
+ lda MYSL
+ bne cpr1
+ dec MYSH
+cpr1: dec MYSL
+ jsr rdsec
+ lda CPSV+4
+ sta SPOS
+cpr9: rts
+mcpext: .byte $AE,$C3,$D0,$D9,$AE,$C3,$C2,$CC
+mcpna: .asc "COPY: ARQUIVO NAO ACHADO"
+ .byte 0
+mcpbd: .asc "COPY INVALIDO"
+ .byte 0
+CPDOT: .byte 0
+CPNL: .byte 0
+CPTRY: .byte 0
+CPSV: .byte 0,0,0,0,0,0,0

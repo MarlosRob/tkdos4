@@ -8,7 +8,8 @@ def words():
     w=[l.split()[0] for l in open(f) if l.strip()]
     return sorted(set(w))
 # V1.3: palavras do COBOL-85 aceitas a mais (codigos depois das 228 originais, que nao mudam)
-EXTRA=['CONTINUE','END-EVALUATE','END-IF','END-PERFORM','END-READ','EVALUATE','OTHER','TRUE']
+# V1.4: END-SEARCH e END-WRITE ficam antes de EVALUATE (faixa K_END_EVALUATE..K_EVALUATE-1 termina listas de comandos)
+EXTRA=['CONTINUE','END-EVALUATE','END-IF','END-PERFORM','END-READ','END-SEARCH','END-WRITE','EVALUATE','OTHER','TRUE','THEN','LENGTH','INITIALIZE']
 def gen():
     w0=words(); code={x:i+1 for i,x in enumerate(w0)}
     for x in EXTRA:

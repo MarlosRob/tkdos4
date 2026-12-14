@@ -8,7 +8,6 @@ r_calc: jsr getp
  sta DSP
 rc1: jsr nxb
  bne rc2
- lda CMPR
  jmp retp
 rc2: asl a
  tax
@@ -19,7 +18,7 @@ rc2: asl a
  jsr rcj
  jmp rc1
 rcj: jmp (Q3)
-rctab: .word cpush,cadd,csub,cmul,cdiv,cpow,cneg,cstore,cpop,ccmp
+rctab: .word cpush,cadd,csub,cmul,cdiv,cpow,cneg,cstore,cpop,ccmp,v_r_fn
 ; Q1 = topo, Q2 = segundo
 setp: ldx DSP
  lda #<DSTK

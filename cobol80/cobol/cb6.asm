@@ -95,33 +95,48 @@ fre: lda #<mfreg
 fflag: ora TPV+FFLI
  sta TPV+FFLI
  rts
-; AT END / END / INVALID [KEY]: marca a frase (bit 1)
+; AT END / END / INVALID [KEY] (FPHR=1) ou NOT AT END / NOT INVALID KEY (FPHR=2): marca a frase (bit 1)
 fphrase: lda #0
  sta FPHR
+ lda #1
+ sta FPN
  jsr next
- lda #K_AT
+ lda #K_NOT
  jsr iskw
  bne qfp1
- lda #K_END
- jsr expkw
- jmp qfp3
-qfp1: lda #K_END
- jsr iskw
- beq qfp3
- lda #K_INVALID
- jsr iskw
- bne qfp9
+ lda #2
+ sta FPN
  jsr next
- lda #K_KEY
- jsr iskw
+ jsr fphk
  beq qfp3
- jsr unget
-qfp3: lda #1
+ jmp slerr
+qfp1: jsr fphk
+ bne qfp9
+qfp3: lda FPN
  sta FPHR
  lda #2
  jmp fflag
 qfp9: jmp unget
-; chamada e frase
+; fphk: simbolo atual; Z=1 se era AT END / END / INVALID [KEY] (consumido)
+fphk: lda #K_AT
+ jsr iskw
+ bne qfk2
+ lda #K_END
+ jmp expkw
+qfk2: lda #K_END
+ jsr iskw
+ beq qfk4
+ lda #K_INVALID
+ jsr iskw
+ bne qfk5
+ jsr next
+ lda #K_KEY
+ jsr iskw
+ beq qfk4
+ jsr unget
+qfk4: lda #0
+qfk5: rts
+; chamada e frase: LDA FEX / BNE (BEQ se NOT) +3 / JMP L1 / comandos / [JMP L2 / L1: comandos NOT] / L1|L2:
 femit: lda #8
  jsr usem
  lda #<R_r_fio
@@ -130,14 +145,18 @@ femit: lda #8
  lda FPHR
  bne qfe1
  lda #K_END_READ
- jmp optend
+ jmp fend
 qfe1: lda #$AD
  jsr emit
  lda #<FEX
  ldx #>FEX
  jsr emitw
  lda #$D0
- jsr emit
+ ldx FPHR
+ cpx #2
+ bne qfe2
+ lda #$F0
+qfe2: jsr emit
  lda #3
  jsr emit
  lda #0
@@ -147,12 +166,52 @@ qfe1: lda #$AD
  txa
  pha
  jsr stlist
- lda #K_END_READ
- jsr optend
+ lda FPHR
+ cmp #2
+ beq qfe4
+ jsr next
+ lda #K_NOT
+ jsr iskw
+ bne qfe3
+ jsr next
+ jsr fphk
+ beq qfe5
+ jmp slerr
+qfe3: jsr unget
+qfe4: lda #K_END_READ
+ jsr fend
  pla
  tax
  pla
  jmp patch
+qfe5: pla
+ sta FT2
+ pla
+ sta FT1
+ lda #0
+ tax
+ jsr ejch
+ pha
+ txa
+ pha
+ lda FT1
+ ldx FT2
+ jsr patch
+ jsr stlist
+ jmp qfe4
+; fim opcional: END-READ (A) ou END-WRITE/REWRITE/DELETE/START
+fend: jsr next
+ lda #K_END_READ
+ jsr iskw
+ beq qfd9
+ lda #K_END_WRITE
+ jsr iskw
+ beq qfd9
+ jmp unget
+qfd9: rts
+FPN: .byte 0
+FT1: .byte 0
+FT2: .byte 0
 ; pula palavras opcionais da lista em A/X (terminada em 0)
 fskip: sta W
  stx W+1

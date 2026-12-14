@@ -39,6 +39,7 @@ dproc: lda #K_DIVISION
  lda #<R_r_init
  ldx #>R_r_init
  jsr emitw
+ jsr dcinit
  lda #0
  sta CURPL
  sta CURPH
@@ -94,7 +95,8 @@ estop: lda #$4C
  ldx #>R_r_stop
  jmp emitw
 ; fim do paragrafo atual / da secao atual
-ppend: lda CURPL
+ppend: jsr pxfix
+ lda CURPL
  ora CURPH
  beq pp1
  lda CURPL
@@ -371,6 +373,8 @@ stlist: jsr next
  lda TK
  cmp #K_ELSE
  beq sl9
+ cmp #K_NOT
+ beq sl9
  cmp #K_WHEN
  beq sl9
  cmp #K_END_EVALUATE
@@ -420,6 +424,8 @@ resetops: lda #0
  rts
 sttab: .byte K_DISPLAY
  .word sdisp
+ .byte K_SEARCH
+ .word ssrch
  .byte K_ACCEPT
  .word sacc
  .byte K_MOVE
@@ -472,6 +478,8 @@ sttab: .byte K_DISPLAY
  .word sexit
  .byte K_EVALUATE
  .word seval
+ .byte K_INITIALIZE
+ .word sinit
  .byte 0
 vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_ALTER,K_EXHIBIT,K_READY,K_RESET,K_COPY,K_USE,K_DECLARATIVES
 vbe:
@@ -480,7 +488,6 @@ vbn = vbe-vbtab
 sstop: lda #K_RUN
  jsr expkw
  jmp estop
-sexit: rts
 snext: lda #K_SENTENCE
  jsr expkw
 ejns: lda NSCL
@@ -494,6 +501,12 @@ sif: lda #0
  sta CURFL
  sta CURFH
  jsr cond
+ jsr next
+ lda #K_THEN
+ jsr iskw
+ beq sif0
+ jsr unget
+sif0:
  lda CURFL
  pha
  lda CURFH
@@ -827,9 +840,10 @@ si1: lda TT
 si2: jsr resetops
  lda #0
  sta ISF
- jsr operand
- bcc si3
- jmp cnderr
+ jsr unget
+ jsr sexpr
+ lda EXN
+ sta SXN
 si3: jsr next
  lda #K_IS
  jsr iskw
@@ -846,21 +860,10 @@ si4: lda #K_NOT
 si5: jsr isrelop
  bcs si6
  jsr relop
- jsr next
- jsr operand
- bcc si5b
- jmp cnderr
-si5b: jsr fixops
- lda OPL+1
- sta SUBJL
- lda OPL+2
- sta SUBJH
- lda #1
- sta SUBJT
- ldx #0
- ldy #1
- jmp emrel
-si6: lda TT
+ jsr sexpb
+ jmp cexp
+si6: jsr sxchk
+ lda TT
  cmp #T_KW
  bne si8
  lda TK
@@ -1458,17 +1461,7 @@ cm1: lda NOPS
  ldx #0
 cm2: cpx EXN
  beq cm4
- stx EI
- lda EXPB,x
- jsr emit
- ldx EI
- lda EXPB,x
- cmp #1
- bne cm3
- lda EXPB+1,x
- tax
- jsr opw
-cm3: ldx EI
+ jsr bcx
  inx
  inx
  jmp cm2
@@ -1484,6 +1477,7 @@ cm6: jmp bcend
 ; expressao -> EXPB (pares codigo, indice), notacao polonesa reversa
 sexpr: lda #0
  sta EXN
+sexpb: lda #0
  sta ESP
  sta X7
 ex1: jsr next
@@ -1502,6 +1496,8 @@ ex2: cmp #T_MIN
  jmp ex1
 ex3: cmp #T_PLUS
  beq ex1
+ jsr fnex
+ bcc ex1
  jsr operand
  bcc ex4
 experr: lda #<mexpr
@@ -1517,22 +1513,29 @@ ex4: lda #1
 exop: lda TT
  cmp #T_RP
  bne ex6
+ ; ) sem ( aberto na conta: fecha a condicao de fora
+ jsr hasgp
+ bcs exend
 ex5: ldx ESP
  beq experr
  lda OPSTK-1,x
  dec ESP
  cmp #$FF
- beq ex1
+ beq ex5f
  ldx #0
  jsr exout
  jmp ex5
+ex5f: jsr fnrp
+ jmp ex1
 ex6: ldx #4
 ex6a: cmp extk,x
  beq ex7
  dex
  bpl ex6a
- ; fim da expressao
- jsr unget
+ ; fim da expressao (ou novo argumento de FUNCTION)
+ jsr fnarg
+ bcc ex1
+exend: jsr unget
 ex6b: ldx ESP
  beq ex6c
  lda OPSTK-1,x
@@ -1676,7 +1679,8 @@ pic0: clc
 pic1: sec
  rts
 ; PERFORM ... comandos END-PERFORM: o corpo vira um paragrafo sem nome
-pinl: lda TL
+pinl: jsr xpush
+ lda TL
  pha
  lda #0
  sta TL
@@ -1692,6 +1696,7 @@ pinl: lda TL
  sta PTHRU+1
  pha
  jsr pf2
+ jsr xset
  lda #0
  tax
  jsr ejch
@@ -1708,6 +1713,9 @@ pinl: lda TL
  jsr stlist
  lda #K_END_PERFORM
  jsr expkw
+ lda EXCL
+ ldx EXCH
+ jsr patch
  pla
  sta X7
  pla
@@ -1718,7 +1726,8 @@ pinl: lda TL
  jsr empend
  lda X6
  ldx X7
- jmp patch
+ jsr patch
+ jmp xpop
 ; n TIMES
 ptimes: jsr resetops
  jsr operand
@@ -2085,7 +2094,8 @@ go7: stx EI
  rts
 
 ; ---- SET indices TO valor | SET indices UP|DOWN BY valor (marco 3)
-sset: jsr srcs
+sset: jsr settr
+ jsr srcs
  lda #K_TO
  jsr iskw
  beq sseto

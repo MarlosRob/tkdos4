@@ -1,12 +1,13 @@
-COBOL-80 PARA TK-DOS 4 V1.3 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.4 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
                      TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
 cobol/mkcrt.py       gera crt.asm (rotinas de execucao) a partir das partes crt_*.asm
                      crt.asm vira o COBRT.LIB (carregado de $AB00 a $BFFF)
 cobol/ldr.asm        carregador do COBRT.LIB: vai no inicio de todo .COM e do COBOL.COM
-cobol/cb1..cb6.asm   compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de dados,
-                     cb3 comum, cb4/cb5 procedimentos, cb6 arquivos), cbmsg.asm mensagens
+cobol/cb1..cb7.asm   compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de dados,
+                     cb3 comum, cb4/cb5 procedimentos, cb6 arquivos, cb7 comandos novos da V1.4
+                     na fase 2b), cbmsg.asm mensagens
 cobol/cobfil.asm     COBFIL.LIB (arquivos sequencial, relativo, indexado)
 cobol/mod_*.asm      modulos que o compilador junta ao programa so quando usados
 cobol/deftest_entrega.py  lista de arquivos do disco de entrega (usada pelo build.py do TK-DOS 4)
@@ -45,3 +46,27 @@ V1.3 (14/12/2026):
 - cobol/testes_v13: T1 a T5, programas de teste da V1.3 (deftest_v13.py monta o disco).
 - Regressao: 31 programas do simulador com o mesmo texto da V1.2 (so mudam versao e
   tamanhos); telas CANTO e CANTO2 iguais pixel a pixel. Testado so no simulador.
+
+V1.4 (14/12/2026):
+- Fase 2b nova do compilador (cb6+cb7 em $AB00, area da COBRT.LIB durante a compilacao).
+- cb6.asm: NOT AT END e NOT INVALID KEY; END-WRITE.
+- cb1.asm: comentario *>, acentos viram letra sem acento, linha de continuacao (-),
+  COPY de arquivo do disco (copybook).
+- cb2/cb2f: OCCURS no nivel 01, RECORD CONTAINS, DECIMAL-POINT IS COMMA.
+- cb4/cb7: IF ... THEN; INITIALIZE (com REPLACING); pedaco de campo NOME(inicio:tamanho);
+  contas dentro da condicao e do indice (IF A + B > C, N(I) > N(I + 1));
+  INSPECT LEADING e INSPECT em varias linhas; LENGTH OF; FUNCTION LENGTH e REVERSE;
+  SEARCH e SEARCH ALL (AT END, WHEN, END-SEARCH); SET condicao TO TRUE;
+  EXIT PERFORM e EXIT PARAGRAPH; ACCEPT FROM DATE YYYYMMDD e DAY YYYYDDD.
+- mod_fn.asm (modulo novo): FUNCTION MOD, INTEGER, ORD, INTEGER-OF-DATE e RANDOM.
+- crt_calc.asm: comparacao de contas (operacao 10) e chamada do modulo de funcoes.
+  COBRT.LIB mudou: programas da V1.3 precisam ser compilados de novo.
+- Limites: condicao que comeca com conta entre parenteses ((A + B) * 2 = 26) da
+  CONDICAO INVALIDA; SEARCH ALL procura em sequencia; SEARCH sem VARYING; SET condicao
+  TO TRUE sem indice; FUNCTION REVERSE so em campo sem OCCURS ate 255 bytes; FUNCTION de
+  numero so dentro de conta; RANDOM comeca pelo relogio do TK-DOS.
+- cobol/testes_v14: programas de teste da V1.4 (N1 N2W X1 X2 D1 L1 C1 CP1 I1 DC1 R1 R2
+  E1 E2 IN1 FN1 S1).
+- Regressao: 31 programas do simulador e T1-T5 com o mesmo texto da V1.3 (so mudam versao
+  e tamanhos). Programas do repositorio Coboldicas (83): compilam 14 na V1.3 e 47 na V1.4
+  (simulador; mede so se compila, nao se roda certo). Testado so no simulador.

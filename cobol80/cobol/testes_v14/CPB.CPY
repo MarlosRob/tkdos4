@@ -1,0 +1,1 @@
+       01  CPB-TOTAL  PIC 9(05) VALUE 77.

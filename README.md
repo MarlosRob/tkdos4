@@ -34,13 +34,18 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.3**, 14 Dec 2026,
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.4**, 14 Dec 2026,
 built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
 sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING` and screen handling. Fixed-format
 sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted.
 Version 1.3 adds `SELECT ... ASSIGN TO 'NAME.DAT'`, `EVALUATE`, `END-IF`, `END-READ`, `CONTINUE`, `>=`/`<=` and inline
 `PERFORM`; the file, date and `ACCEPT` modules now run at $6800-$6FFF, so programs up to 6,592 bytes of code and data fit.
 Programs compiled with 1.2 must be recompiled (the runtime library `COBRT.LIB` changed).
+Version 1.4 adds `NOT AT END`/`NOT INVALID KEY`, `*>` comments, continuation lines, `COPY`, `INITIALIZE`,
+`DECIMAL-POINT IS COMMA`, reference modification, arithmetic inside conditions and subscripts, `INSPECT ... LEADING`,
+`FUNCTION` (LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE, RANDOM), `SEARCH`/`SEARCH ALL`, `SET condition TO TRUE`,
+`EXIT PERFORM` and `EXIT PARAGRAPH`; 47 of the 83 programs in the Coboldicas sample repository compile (14 with 1.3,
+simulator, compile only). Programs compiled with 1.3 must be recompiled.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
 Binaries and the Portuguese guide are in `cobol80/bin/`, sources in `cobol80/cobol/`, notes in `cobol80/LEIAME.txt`.
 Tested in the simulator; real-TK2000 testing is in progress.

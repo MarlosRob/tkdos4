@@ -70,6 +70,7 @@ NDIG = $0FC1
 DSP = $0FC2
 EP = $0FC3
 ENIN = $0FC4
+DCF = $0FC5
 TD3 = $0FC8
 TXB = $0FE0
 ; ---------------------------------------------------------------
@@ -93,6 +94,7 @@ ri2: sta SLOTS,x
  sta PSP
  sta DSP
  sta SZF
+ sta DCF
  sta $1000
  rts
 r_stop: lda $1000
@@ -851,7 +853,8 @@ edt1: cpy T2
  cmp #$2E
  beq edt2
  lda #$2A
-edt2: sta (P2),y
+edt2: jsr edtr
+ sta (P2),y
  iny
  jmp edt1
 ed8: lda #0
@@ -950,11 +953,23 @@ edl11: lda ENEG
  lda #$20
  jmp edout
 edl12: lda edcr2,x
-edout: ldy EP
+edout: jsr edtr
+ ldy EP
  sta (P2),y
  inc EP
  jmp edlp
 edins: .byte $2C,$42,$30,$2F
+; V1.4: DECIMAL-POINT IS COMMA (DCF<>0): troca . e , na saida
+edtr: ldx DCF
+ beq et9
+ cmp #$2E
+ beq et1
+ cmp #$2C
+ bne et9
+ lda #$2E
+ rts
+et1: lda #$2C
+et9: rts
 edcr: .byte $63,$72,$64,$62
 edcr2: .byte $43,$52,$44,$42
 ; C=0 se o codigo A e posicao de digito (9 Z * f)
@@ -1017,7 +1032,6 @@ r_calc: jsr getp
  sta DSP
 rc1: jsr nxb
  bne rc2
- lda CMPR
  jmp retp
 rc2: asl a
  tax
@@ -1028,7 +1042,7 @@ rc2: asl a
  jsr rcj
  jmp rc1
 rcj: jmp (Q3)
-rctab: .word cpush,cadd,csub,cmul,cdiv,cpow,cneg,cstore,cpop,ccmp
+rctab: .word cpush,cadd,csub,cmul,cdiv,cpow,cneg,cstore,cpop,ccmp,v_r_fn
 ; Q1 = topo, Q2 = segundo
 setp: ldx DSP
  lda #<DSTK
@@ -2337,6 +2351,7 @@ v_r_acp: jmp $A000
 v_r_date: jmp $A000
 v_r_fio: jmp $A000
 v_r_fend: jmp $A000
+v_r_fn: jmp $A000
 valint: jsr unpack
  jmp accint
 

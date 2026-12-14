@@ -51,7 +51,7 @@ lv1: lda LIBSIG,x
  bne lrver2
  dex
  bpl lv1
- ldx #20
+ ldx #NV3-1
 lv2: lda pvec,x
  sta LIBVEC,x
  dex

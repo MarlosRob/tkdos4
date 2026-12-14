@@ -1,0 +1,15 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CP1.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  ANTES      PIC X(05) VALUE 'ANTES'.
+           COPY CPA.
+       COPY "CPB.CPY".
+       01  DEPOIS     PIC X(06) VALUE 'DEPOIS'.
+       PROCEDURE DIVISION.
+           DISPLAY ANTES.
+           DISPLAY CPA-NOME ' ' CPA-NUM.
+           ADD 1 TO CPB-TOTAL.
+           DISPLAY 'TOTAL ' CPB-TOTAL.
+           DISPLAY DEPOIS.
+           STOP RUN.

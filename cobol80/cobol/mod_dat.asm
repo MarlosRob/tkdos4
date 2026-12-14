@@ -1,5 +1,5 @@
 ; ---- modulo DAT: ACCEPT FROM DATE/DAY/TIME
-; ---- ACCEPT campo FROM DATE/DAY/TIME: JSR r_date / .word campo / .byte 0 DATE (AAMMDD), 1 DAY (AADDD), 2 TIME (HHMMSSCC)
+; ---- ACCEPT campo FROM DATE/DAY/TIME: JSR r_date / .word campo / .byte 0 DATE (AAMMDD), 1 DAY (AADDD), 2 TIME (HHMMSSCC), 3 DATE YYYYMMDD, 4 DAY YYYYDDD
 ; relogio do TK-DOS 4 em $8006: +0 seg, +1 min, +2 hora, +3 dia, +4 mes, +5 ano-1980
 r_date: jsr getp
  jsr nxw
@@ -8,6 +8,20 @@ r_date: jsr getp
  jsr nxb
  sta IX3
  ldx #0
+ ; V1.4: 3 = DATE YYYYMMDD, 4 = DAY YYYYDDD: seculo antes do ano
+ cmp #3
+ bcc dtn
+ lda CLKB+5
+ cmp #20
+ lda #19
+ bcc dty
+ lda #20
+dty: jsr xdd2
+ lda IX3
+ sec
+ sbc #3
+ sta IX3
+dtn: lda IX3
  cmp #2
  beq dt3
  lda CLKB+5

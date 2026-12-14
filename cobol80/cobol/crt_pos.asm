@@ -133,5 +133,6 @@ v_r_acp: jmp $A000
 v_r_date: jmp $A000
 v_r_fio: jmp $A000
 v_r_fend: jmp $A000
+v_r_fn: jmp $A000
 valint: jsr unpack
  jmp accint

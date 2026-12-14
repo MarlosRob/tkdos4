@@ -314,7 +314,8 @@ ksa5: jsr operand
  jsr iskw
  beq ksa7
  jmp opinv
-ksa7: lda #0
+ksa7: jsr adyy
+ lda #0
  jsr tpx
  lda ADK
  jsr tpb
@@ -790,7 +791,7 @@ modld: lda #0
  lda MODU
  bne mo0
  rts
-mo0: ldx #15
+mo0: ldx #31
 mh1: stx MMK
  txa
  and MODU

@@ -87,7 +87,8 @@ edt1: cpy T2
  cmp #$2E
  beq edt2
  lda #$2A
-edt2: sta (P2),y
+edt2: jsr edtr
+ sta (P2),y
  iny
  jmp edt1
 ed8: lda #0
@@ -186,11 +187,23 @@ edl11: lda ENEG
  lda #$20
  jmp edout
 edl12: lda edcr2,x
-edout: ldy EP
+edout: jsr edtr
+ ldy EP
  sta (P2),y
  inc EP
  jmp edlp
 edins: .byte $2C,$42,$30,$2F
+; V1.4: DECIMAL-POINT IS COMMA (DCF<>0): troca . e , na saida
+edtr: ldx DCF
+ beq et9
+ cmp #$2E
+ beq et1
+ cmp #$2C
+ bne et9
+ lda #$2E
+ rts
+et1: lda #$2C
+et9: rts
 edcr: .byte $63,$72,$64,$62
 edcr2: .byte $43,$52,$44,$42
 ; C=0 se o codigo A e posicao de digito (9 Z * f)
