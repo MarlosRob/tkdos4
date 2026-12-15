@@ -1,5 +1,5 @@
 ; BASICDOS.SYS - comandos de disco do TK-DOS 4 dentro do BASIC do TK2000 (PRINT CHR$(4)"COMANDO")
-; Mora em $8000-$9FFF (HIMEM baixa para $8000). Os buffers do nucleo de disco ficam na RAM sob a ROM
+; Mora em $8000-$9FFF (HIMEM baixa para $7800; variaveis e buffers em $7800-$7AFF). Os buffers do nucleo de disco ficam na RAM sob a ROM
 ; ($C200-$FFFF, $C05B liga a RAM, $C05A volta a ROM): precisa de TK2000 com 64K.
 ; Arquivo sequencial: um aberto por vez, buffer em $A000-$BFFF (pagina 2 da alta resolucao), ate 8K.
 ; Carregado pelo EXIT do shell em $A000; as primeiras instrucoes (relocaveis) copiam tudo para $8000.
@@ -9,62 +9,66 @@ CSWH = $37
 KSWL = $38
 KSWH = $39
 PROMPT = $33
-CBUF = $9E00
-ZPS = $9D60
-OMODE = $9D70
-CAP = $9D71
-CLEN = $9D72
-DDRV = $9D73
-EATCR = $9D74
-BNC = $9D75
-REMLO = $9D76
-REMHI = $9D77
-SRCL = $9D78
-SRCH = $9D79
-FOPEN = $9D7A
-BUFV = $9D7B
-DIRTY = $9D7C
-FPL = $9D7D
-FPH = $9D7E
-FEL = $9D7F
-FEH = $9D80
-CHR = $9D81
-SVX = $9D82
-SVY = $9D83
-XSVX = $9D84
-XSVY = $9D85
-ARGAL = $9D86
-ARGAH = $9D87
-ARGLL = $9D88
-ARGLH = $9D89
-HASA = $9D8A
-HASL = $9D8B
-INITF = $9D8C
-TAH = $9D8D
-CURD = $9D8E
-HTS = $9D8F
-HTV = $9D91
-ZSW = $9D93
-LCNT = $9D94
-QAI = $9D95
-QV = $9D96
-NUMLO = $9D97
-NUMHI = $9D98
-NDIG = $9D99
-TQL = $9D9A
-TQH = $9D9B
-ERRC = $9D9C
-QLZ = $9D9D
-NDRV = $9D9E
-QNS = $9D9F
-QJL = $9DA0
-QJH = $9DA1
-CIX = $9DA2
-CATF = $9DA3
-RCH = $9DA4
-FOPN = $9DB0
-NNEW = $9DD8
-OLDN = $9DEC
+CBUF = $7900
+ZPS = $7860
+OMODE = $7870
+CAP = $7871
+CLEN = $7872
+DDRV = $7873
+EATCR = $7874
+BNC = $7875
+REMLO = $7876
+REMHI = $7877
+SRCL = $7878
+SRCH = $7879
+FOPEN = $787A
+BUFV = $787B
+DIRTY = $787C
+FPL = $787D
+FPH = $787E
+FEL = $787F
+FEH = $7880
+CHR = $7881
+SVX = $7882
+SVY = $7883
+XSVX = $7884
+XSVY = $7885
+ARGAL = $7886
+ARGAH = $7887
+ARGLL = $7888
+ARGLH = $7889
+HASA = $788A
+HASL = $788B
+INITF = $788C
+TAH = $788D
+CURD = $788E
+HTS = $788F
+HTV = $7891
+ZSW = $7893
+LCNT = $7894
+QAI = $7895
+QV = $7896
+NUMLO = $7897
+NUMHI = $7898
+NDIG = $7899
+TQL = $789A
+TQH = $789B
+ERRC = $789C
+QLZ = $789D
+NDRV = $789E
+QNS = $789F
+QJL = $78A0
+QJH = $78A1
+CIX = $78A2
+CATF = $78A3
+RCH = $78A4
+LKV = $78A5
+FLK = $78A6
+RCL = $78A7
+RCLH = $78A8
+FOPN = $78B0
+NNEW = $78D8
+OLDN = $78EC
 ; ---- copiador relocavel: roda em $A000 e copia $A000-$BFFF para $8000-$9FFF
  ldy #0
  sty $06
@@ -237,19 +241,23 @@ Qk2: lda PROMPT
  bne Qk3
  lda OMODE
  beq Qk3
+ cmp #4
+ beq Qk3
  lda #3
  sta OMODE
 Qk3: lda OMODE
  cmp #2
  beq Qkrd
- ldx SVX
+ cmp #4
+ beq Qkrd
+Qk3x: ldx SVX
  ldy SVY
  jmp (OKSW)
 Qkrd: lda FPL
  cmp FEL
  lda FPH
  sbc FEH
- bcs Qeof
+ bcs Qkeo
  lda FPL
  sta Qrsm+1
  lda FPH
@@ -268,7 +276,19 @@ Qkr2: and #$7F
  and #$5F
 Qkr3: ora #$80
  bne Qkr
-Qkcr: lda #1
+; fim do arquivo do EXEC: solta o arquivo e volta ao teclado
+Qkeo: lda OMODE
+ cmp #4
+ bne Qeof
+ lda #0
+ sta OMODE
+ sta FOPEN
+ sta BUFV
+ jmp Qk3x
+; o Enter lido some do eco no READ (modo 2), mas aparece no EXEC (modo 4)
+Qkcr: lda OMODE
+ lsr a
+ and #1
  sta EATCR
  lda #$8D
  bne Qkr
@@ -276,13 +296,13 @@ Qeof: lda #5
  jmp Qerr
 Qtahs: .asc "RUN"
  .byte $8D
-; ---- primeira entrada depois da partida do BASIC: HIMEM $8000 e, se veio do FORMAT, devolve o programa
+; ---- primeira entrada depois da partida do BASIC: HIMEM $7800 e, se veio do FORMAT, devolve o programa
 Qinit1: lda #0
  sta INITF
  sta $73
  sta $6F
  sta $71
- lda #$80
+ lda #$78
  sta $74
  sta $70
  sta $72
@@ -449,10 +469,16 @@ Qerr: sta ERRC
  sta TAH
  sta EATCR
  sta BNC
+; erro: READ/WRITE param (arquivo continua aberto); o EXEC termina
  lda OMODE
  beq Qe0
- lda #3
- sta OMODE
+ ldx #3
+ cmp #4
+ bne Qe0x
+ ldx #0
+ stx FOPEN
+ stx BUFV
+Qe0x: stx OMODE
 Qe0: lda ZSW
  beq Qe1
  jsr Qzsw
@@ -488,6 +514,8 @@ Qemsg: .byte 5
  .asc "ERRO DE DISCO"
  .byte 0,9
  .asc "DISCO CHEIO"
+ .byte 0,10
+ .asc "ARQUIVO TRAVADO"
  .byte 0,11
  .asc "COMANDO DE DISCO INVALIDO"
  .byte 0,12
@@ -520,6 +548,8 @@ Qdk9: lda #9
  jmp Qerr
 Qdk13: lda #13
  jmp Qerr
+Qe10: lda #10
+ jmp Qerr
 Qe11: lda #11
  jmp Qerr
 Qe13: lda #13
@@ -531,7 +561,10 @@ Qe6: lda #6
 ; ---- executa o comando guardado em CBUF
 Qexe: lda #0
  sta CAP
+; comando de disco: READ/WRITE param; o EXEC (modo 4) continua
  lda OMODE
+ beq Qx0
+ cmp #4
  beq Qx0
  lda #3
  sta OMODE
@@ -649,6 +682,18 @@ Qctab: .asc "CATALOG"
  .asc "FORMAT"
  .byte 0
  .word Qfmt
+ .asc "LOCK"
+ .byte 0
+ .word Qlock
+ .asc "UNLOCK"
+ .byte 0
+ .word Qunlk
+ .asc "VERIFY"
+ .byte 0
+ .word Qver
+ .asc "EXEC"
+ .byte 0
+ .word Qexec
  .byte 0
 ; ---- analise: pula espacos em CBUF,x
 Qskp: lda CBUF,x
@@ -734,6 +779,8 @@ Qop1: ldx QAI
  lda CBUF,x
  inx
  cmp #$C1
+ beq Qopa
+ cmp #$D2
  beq Qopa
  cmp #$CC
  bne Qgerr
@@ -913,6 +960,13 @@ Qcn3: jsr Qcr
 Qct1: ldy #0
  lda (CMPL),y
  beq Qct5
+ ldx #$A0
+ ldy #21
+ lda (CMPL),y
+ beq Qctu
+ ldx #$AA
+Qctu: txa
+ jsr Qout
  ldy #20
  lda (CMPL),y
  cmp #8
@@ -1033,7 +1087,8 @@ Qsave: jsr Qgnam
  cmp #5
  beq Qsv0
  jmp Qe13
-Qsv0: jsr fdel
+Qsv0: jsr Qlkc
+ jsr fdel
  bne Qsv9
 Qsv1: lda #5
  sta FTYPE
@@ -1060,7 +1115,11 @@ Qrun: lda #1
  bne Qld0
 Qload: lda #0
 Qld0: pha
+ lda OMODE
+ cmp #4
+ beq Qld0x
  jsr Qacls
+Qld0x:
  jsr Qgnam
  jsr Qend
  jsr Qprep
@@ -1135,7 +1194,8 @@ Qbs1: jsr Qrng
  cmp #5
  bne Qbs4
 Qbs2: jmp Qe13
-Qbs4: jsr fdel
+Qbs4: jsr Qlkc
+ jsr fdel
  bne Qbs9
 Qbs3: lda #6
  sta FTYPE
@@ -1209,12 +1269,12 @@ Qbl3: ldy #26
  lda (ENTL),y
  sta ARGAH
 Qbl4: jsr Qrng
-; nao pode cair em cima do BASICDOS ($8000-$9FFF): inicio < $A000 e fim > $8000
+; nao pode cair em cima do BASICDOS ($7800-$9FFF): inicio < $A000 e fim > $7800
  lda ARGAH
  cmp #$A0
  bcs Qbl5
  lda TQH
- cmp #$80
+ cmp #$78
  bcc Qbl5
  bne Qbl4e
  lda TQL
@@ -1256,7 +1316,8 @@ Qdel: jsr Qgnam
  jsr ffind
  bcc Qde1
  jmp Qe6
-Qde1: ldy #20
+Qde1: jsr Qlkc
+ ldy #20
  lda (ENTL),y
  cmp #4
  bne Qde2
@@ -1318,12 +1379,13 @@ Qrn7: lda OLDN,y
  jsr ffind
  bcc Qrn8
  jmp Qe6
-Qrn8: ldy #19
+Qrn8: jsr Qlkc
+ ldy #19
 Qrnc: lda NNEW,y
  sta (ENTL),y
  dey
  bpl Qrnc
- lda ENTH
+Qflpg: lda ENTH
  jsr flushpg
  bne Qrne
  jmp Qdone
@@ -1355,6 +1417,8 @@ Qsame: ldx QAI
 Qsm1: lda CBUF,x
  cmp #$A0
  beq Qsm2
+ cmp #$AC
+ beq Qsm3
  cmp FOPN,y
  bne Qsm9
  cmp #$8D
@@ -1365,11 +1429,14 @@ Qsm1: lda CBUF,x
 Qsm2: jsr Qskp
  lda CBUF,x
  cmp #$8D
+ beq Qsm3
+ cmp #$AC
  bne Qsm9
- lda FOPN,y
+Qsm3: lda FOPN,y
  cmp #$8D
  bne Qsm9
-Qsm8: clc
+Qsm8: stx QAI
+ clc
  rts
 Qsm9: sec
  rts
@@ -1394,7 +1461,9 @@ Qro1: lda FOPN,y
  sta QAI
  rts
 ; arquivo de texto? (nao achado: C=1; pasta ou programa: erro 13)
-Qtxt: jsr ffind
+Qtxt: lda #0
+ sta FLK
+ jsr ffind
  bcs Qtx9
  ldy #20
  lda (ENTL),y
@@ -1402,6 +1471,9 @@ Qtxt: jsr ffind
  beq Qtxe
  cmp #5
  beq Qtxe
+ iny
+ lda (ENTL),y
+ sta FLK
  clc
 Qtx9: rts
 Qtxe: jmp Qe13
@@ -1442,7 +1514,6 @@ Qlb8: lda #1
  sta BUFV
 Qlb9: rts
 Qopen: jsr Qgnam
- jsr Qend
  lda FOPEN
  beq Qop2
  jsr Qsvn2
@@ -1450,7 +1521,16 @@ Qopen: jsr Qgnam
  lda #16
  jmp Qerr
 Qop2: jsr Qsvn
-Qop3: jsr Qprep
+Qop3: jsr Qopts
+ ldx #0
+ ldy #0
+ lda HASL
+ beq Qop4
+ ldx ARGLL
+ ldy ARGLH
+Qop4: stx RCL
+ sty RCLH
+ jsr Qprep
  jsr Qtxt
  lda #1
  sta FOPEN
@@ -1482,14 +1562,37 @@ Qchkf: lda FOPEN
 Qck9: lda #15
  jmp Qerr
 Qread: jsr Qchkf
+ jsr Qopts
  jsr Qldb
+ jsr Qpos
  lda #0
  sta EATCR
  lda #2
  sta OMODE
  jmp Qdone
 Qwrit: jsr Qchkf
- lda BUFV
+ jsr Qopts
+ lda HASA
+ beq Qwsq
+ jsr Qldb
+ jsr Qpos
+; registro depois do fim: completa com Enter (registro vazio)
+Qwp1: lda FEL
+ cmp FPL
+ lda FEH
+ sbc FPH
+ bcs Qwr1
+ lda FEL
+ sta Qwpm+1
+ lda FEH
+ sta Qwpm+2
+ lda #$8D
+Qwpm: sta $A000
+ inc FEL
+ bne Qwp1
+ inc FEH
+ bne Qwp1
+Qwsq: lda BUFV
  bne Qwr1
  lda #1
  sta BUFV
@@ -1499,7 +1602,10 @@ Qwrit: jsr Qchkf
  lda #$A0
  sta FPH
  sta FEH
-Qwr1: lda #1
+Qwr1: lda FLK
+ beq Qwr2
+ jmp Qe10
+Qwr2: lda #1
  sta DIRTY
  sta OMODE
  jmp Qdone
@@ -1625,17 +1731,112 @@ Qfm3: lda Qsigf,x
  lda #0
  sta $03F4
  jmp $FA62
+; ---- LOCK nome / UNLOCK nome: byte 21 da entrada do diretorio (0 = livre)
+Qlock: lda #1
+ .byte $2C
+Qunlk: lda #0
+ sta LKV
+ jsr Qgnam
+ jsr Qend
+ jsr Qprep
+ jsr ffind
+ bcc Qlk1
+ jmp Qe6
+Qlk1: ldy #21
+ lda LKV
+ sta (ENTL),y
+ jmp Qflpg
+; arquivo travado: DELETE, RENAME, SAVE e BSAVE por cima dele dao ARQUIVO TRAVADO
+Qlkc: ldy #21
+ lda (ENTL),y
+ beq Qlk9
+ jmp Qe10
+Qlk9: rts
+; ---- VERIFY nome: le todos os setores e confere a soma de cada um, sem gravar na memoria
+Qver: jsr Qgnam
+ jsr Qend
+ jsr Qprep
+ jsr ffind
+ bcc Qvr1
+ jmp Qe6
+Qvr1: lda #0
+ sta REMLO
+ sta REMHI
+ lda #1
+ sta BNC
+ jsr fload
+ bne Qvr9
+ jmp Qdone
+Qvr9: jmp Qdkerr
+; ---- EXEC nome: o arquivo de texto entra como se fosse digitado (usa o mesmo buffer do OPEN)
+Qexec: lda FOPEN
+ beq Qxc1
+ lda #16
+ jmp Qerr
+Qxc1: jsr Qgnam
+ jsr Qend
+ jsr Qsvn
+ jsr Qprep
+ jsr Qtxt
+ bcc Qxc2
+ jmp Qe6
+Qxc2: lda #1
+ sta FOPEN
+ lda #0
+ sta BUFV
+ sta DIRTY
+ jsr Qldb
+ lda #4
+ sta OMODE
+ jmp Qdone
+; ---- ,R n: posicao = n x tamanho do registro (OPEN ,L); passa de 8K = ARQUIVO MAIOR QUE 8K
+Qpos: lda HASA
+ beq Qps9
+ lda RCL
+ ora RCLH
+ bne Qps1
+ jmp Qe11
+Qps1: lda #0
+ sta TQL
+ sta TQH
+ ldx #16
+Qps2: asl TQL
+ rol TQH
+ bcs Qpsf
+ asl ARGAL
+ rol ARGAH
+ bcc Qps3
+ lda TQL
+ clc
+ adc RCL
+ sta TQL
+ lda TQH
+ adc RCLH
+ sta TQH
+ bcs Qpsf
+Qps3: dex
+ bne Qps2
+ lda TQH
+ cmp #$20
+ bcs Qpsf
+ adc #$A0
+ sta FPH
+ lda TQL
+ sta FPL
+Qps9: rts
+Qpsf: lda #17
+ jmp Qerr
 ; linha do comando (20 bytes) e nome da pasta DOS (20 bytes): o shell entra nela para achar o FORMAT.COM
 Qfcm: .asc "FORMAT A:"
  .byte $8D,0,0,0,0,0,0,0,0,0,0
  .asc "DOS                 "
-; ---- ganchos do nucleo: BLOAD/BSAVE passam pela pagina $9F00
+; ---- ganchos do nucleo: BLOAD/BSAVE passam pela pagina $7A00
 Qflhk: lda BNC
  bne Qfl1x
  lda DPG
  sta DSTH
  jmp decode
-Qfl1x: lda #$9F
+Qfl1x: lda #$7A
  sta DSTH
  jsr decode
  bne Qflx
@@ -1648,7 +1849,7 @@ Qfl2: lda REMHI
  bne Qfl3
  cpy REMLO
  bcs Qfl4
-Qfl3: lda $9F00,y
+Qfl3: lda $7A00,y
 Qfdm: sta $FFFF,y
  iny
  bne Qfl2
@@ -1677,12 +1878,12 @@ Qfc1: lda REMHI
  lda #0
  beq Qfc2
 Qfsm: lda $FFFF,y
-Qfc2: sta $9F00,y
+Qfc2: sta $7A00,y
  iny
  bne Qfc1
  inc SRCH
  jsr Qrem
- lda #$9F
+ lda #$7A
  sta ESH
 Qfc9: jmp encode
 ;@CORE@

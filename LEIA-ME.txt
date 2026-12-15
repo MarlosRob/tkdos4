@@ -1,3 +1,24 @@
+TK-DOS 4 - VERSAO n (15/12/2026): LOCK, UNLOCK, VERIFY, EXEC E ACESSO DIRETO NO BASIC
+Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
+  1. A versao m deixou de fora LOCK, VERIFY, EXEC e os arquivos de acesso direto. Agora o BASIC tem:
+     LOCK nome / UNLOCK nome (travado: DELETE, RENAME, SAVE e BSAVE por cima dao erro 10 ARQUIVO TRAVADO, e o CATALOG
+     mostra * antes do tipo); VERIFY nome (le todos os setores e confere a soma; setor estragado da erro 8);
+     EXEC nome (as linhas do arquivo de texto entram como se fossem digitadas, ate o fim do arquivo);
+     OPEN nome,L tam e READ/WRITE nome,R n (registro n de tam bytes; o primeiro e o 0).
+  2. Para caber, o BASICDOS.SYS (7.780 bytes, antes 7.268) mora em $8000-$9E63 e as variaveis e buffers dele
+     desceram para $7800-$7AFF. HIMEM passa de $8000 para $7800: o BASIC fica com cerca de 28 KB (antes 30 KB).
+  3. Limites: o EXEC usa o mesmo buffer de 8 KB do OPEN, entao enquanto ele roda OPEN da erro 16; erro, CLOSE ou
+     FORMAT encerram o EXEC, RUN nome e LOAD nome nao. A trava vale para os comandos do BASIC: DEL e REN da linha de
+     comando do DOS nao olham a trava (o shell nao tem espaco: 3.324 de 3.328 bytes). Nao ha MON.
+  4. Testes no simulador: LOCK/DELETE/SAVE/RENAME/VERIFY/UNLOCK; VERIFY com os setores de uma trilha estragados (erro
+     de disco); acesso direto com 5 registros gravados e lidos fora de ordem, registro vazio, regravacao e registro
+     alem de 8 KB (erro 17); EXEC que digita NEW, uma linha, SAVE, RUN P2 e PRINT 2+3 e volta ao teclado no fim;
+     arquivo sequencial da versao m (mesmo resultado); BSAVE/BLOAD; FORMAT B: pelo BASIC (programa mantido, 393
+     setores livres). Versao em ingles: LOCK e mensagem FILE LOCKED conferidos. Regressao R1-R7 do DOS contra a
+     versao m: mesmos textos tirando os totais de bytes (+512, os 2 setores a mais do BASICDOS.SYS), mesmos arquivos
+     tirando o BASICDOS.SYS, 0 setores ilegiveis; ciclos de -0,3% a +3,1% (mais setores para copiar).
+  5. Os discos do COBOL-80 ainda levam a versao l, sem o BASICDOS.SYS.
+
 TK-DOS 4 - VERSAO m (15/12/2026): COMANDOS DE DISCO NO BASIC
 Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
   1. Antes, o EXIT levava ao BASIC da ROM e o BASIC nao tinha como usar o disco. Agora o disco traz BASICDOS.SYS

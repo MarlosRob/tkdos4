@@ -1,5 +1,5 @@
 # BASICDOS: gera o nucleo de disco (stage2 de producao) relocado para morar em $8000-$9FFF
-# com os buffers na RAM sob a ROM ($C200-$FFFF) e as variaveis em $9D00. Usado pelo build.py.
+# com os buffers na RAM sob a ROM ($C200-$FFFF) e as variaveis em $7800. Usado pelo build.py.
 import re,sys,os
 sys.path.insert(0,'.'); sys.path.insert(0,'m')
 import asm6502 as A, diskmodel as D
@@ -22,8 +22,8 @@ def core():
     # tira o inicio (teste do RWTS e entrada de boot) e a entrada de producao: o residente so usa as rotinas
     a=s.index('.org $1100'); z=s.index('phx: '); s=s[:a]+s[z:]
     a=s.index('; ---- entrada de producao'); s=s[:a]
-    # variaveis $0300-$035C -> $9D00-$9D5C
-    s=re.sub(r'^([A-Z0-9_]+) = \$03([0-9A-F]{2})$',r'\1 = $9D\2',s,flags=re.M)
+    # variaveis $0300-$035C -> $7800-$785C
+    s=re.sub(r'^([A-Z0-9_]+) = \$03([0-9A-F]{2})$',r'\1 = $78\2',s,flags=re.M)
     assert not re.search(r'\$03[0-9A-F]{2}',s)
     # paginas de buffer $40-$7D -> $C2-$FF (RAM sob a ROM)
     s=rep(s,'DIRB = $7600','DIRB = $F800'); s=rep(s,'BMAP = $7500','BMAP = $F700')
@@ -40,10 +40,10 @@ def core():
     s=rep(s,' cmp #$76\n bcc fpr\n cmp #$7E\n bcs fpr\n',' cmp #$F8\n bcc fpr\n')
     s=rep(s,' sbc #$76\n',' sbc #$F8\n'); s=rep(s,' sbc #$74\n',' sbc #$F6\n')
     s=rep(s,' lda #$76\n sta DPG\n',' lda #$F8\n sta DPG\n')
-    # ganchos para BSAVE/BLOAD em endereco qualquer (passam por $9F00)
+    # ganchos para BSAVE/BLOAD em endereco qualquer (passam por $7A00)
     s=rep(s,'fl2: lda DPG\n sta DSTH\n jsr decode\n','fl2: jsr Qflhk\n')
     s=rep(s,' jsr seek\n jsr encode\n jsr wrsec\n beq fc3\n',' jsr seek\n jsr Qfchk\n jsr wrsec\n beq fc3\n')
-    left=[l for l in s.split('\n') if re.search(r'#\$[4-7][0-9A-F]\b|\$[4-7][0-9A-F]{3}\b',l.split(';')[0])]
+    left=[l for l in s.split('\n') if not re.match(r'^[A-Z0-9_]+ = ',l) and re.search(r'#\$[4-7][0-9A-F]\b|\$[4-7][0-9A-F]{3}\b',l.split(';')[0])]
     return s,left
 
 def build(k87=0):
@@ -81,10 +81,10 @@ def image():
     k=img[0x7FF] if len(img)>0x7FF else 0
     img2,sym2,_=build(k)
     assert img2[0x7FF]==k and len(img2)==len(img)
-    assert lo_ok(sym2,len(img2)), 'residente passa de $9CFF'
+    assert lo_ok(sym2,len(img2)), 'residente passa de $9FFF'
     return img2,sym2,left
 
-def lo_ok(sym,n): return 0x8000+n<=0x9D00
+def lo_ok(sym,n): return 0x8000+n<=0xA000
 
 if __name__=='__main__':
     img,sym,left=image()

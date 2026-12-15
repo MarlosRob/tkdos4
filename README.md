@@ -18,7 +18,7 @@ a complete set of disk utilities, while keeping the original hardware untouched.
   `CHKDSK [/F]`, `SCANDISK` (with defragmentation), `LABEL`, `FREE`, `MEM`, `EDIT` (text editor), `DATE` and `TIME`.
 - **Fast disk access**: a new RWTS that reads a whole track at once and decodes it afterwards.
 - **Return to BASIC and back**: `EXIT` goes to the TK2000 ROM BASIC; `CALL 976` or `&` returns to the DOS.
-- **Disk commands in BASIC** (version m, 64K TK, simulator only): with `BASICDOS.SYS` on the disk, `EXIT` loads a resident DOS at `$8000` and BASIC gets `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, sequential files (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) and `FORMAT` via `PRINT CHR$(4)"..."`.
+- **Disk commands in BASIC** (version m, 64K TK, simulator only): with `BASICDOS.SYS` on the disk, `EXIT` loads a resident DOS at `$7800-$9FFF` and BASIC gets `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, sequential files (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) and `FORMAT` via `PRINT CHR$(4)"..."`. Version n adds `LOCK`/`UNLOCK`, `VERIFY`, `EXEC` and random-access files (`OPEN name,L len`, `READ`/`WRITE name,R n`); HIMEM is now `$7800`.
 
 ## Disk format
 

@@ -1,3 +1,24 @@
+TK-DOS 4 - VERSION n (2026-12-15): LOCK, UNLOCK, VERIFY, EXEC AND RANDOM ACCESS IN BASIC
+Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000.
+  1. Version m left out LOCK, VERIFY, EXEC and random-access files. BASIC now has: LOCK name / UNLOCK name (when
+     locked, DELETE, RENAME, SAVE and BSAVE over it give error 10 FILE LOCKED, and CATALOG shows * before the type);
+     VERIFY name (reads every sector and checks its sum; a damaged sector gives error 8); EXEC name (the lines of a
+     text file are fed as if typed, up to the end of the file); OPEN name,L len and READ/WRITE name,R n (record n of
+     len bytes; the first is 0).
+  2. To fit, BASICDOS.SYS (7,780 bytes, was 7,268) lives at $8000-$9E63 and its variables and buffers moved down to
+     $7800-$7AFF. HIMEM goes from $8000 to $7800: BASIC gets about 28 KB (was 30 KB).
+  3. Limits: EXEC uses the same 8 KB buffer as OPEN, so while it runs OPEN gives error 16; an error, CLOSE or FORMAT
+     end the EXEC, RUN name and LOAD name do not. The lock applies to the BASIC commands: DEL and REN on the DOS
+     command line ignore it (the shell has no room: 3,324 of 3,328 bytes). There is no MON.
+  4. Simulator tests: LOCK/DELETE/SAVE/RENAME/VERIFY/UNLOCK; VERIFY with one track's sectors damaged (disk error);
+     random access with 5 records written and read out of order, empty record, rewrite and record past 8 KB (error
+     17); EXEC typing NEW, a line, SAVE, RUN P2 and PRINT 2+3 and returning to the keyboard at the end; version m
+     sequential file test (same result); BSAVE/BLOAD; FORMAT B: from BASIC (program kept, 393 free sectors). English
+     edition: LOCK and FILE LOCKED message checked. DOS regression R1-R7 against version m: same texts except byte
+     totals (+512, the 2 extra sectors of BASICDOS.SYS), same files except BASICDOS.SYS, 0 unreadable sectors;
+     cycles from -0.3% to +3.1% (more sectors to copy).
+  5. The COBOL-80 disks still carry version l, without BASICDOS.SYS.
+
 TK-DOS 4 - VERSION m (15/12/2026): DISK COMMANDS IN BASIC
 Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000.
   1. Before, EXIT went to the ROM BASIC and BASIC had no way to use the disk. Now the disk carries BASICDOS.SYS
