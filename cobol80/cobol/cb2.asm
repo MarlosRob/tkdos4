@@ -18,14 +18,24 @@ RCNT = $0EF6
 DCLV = $08FE
 IXBASE = $0E00
 ; ================= compilacao
-compile: lda #K_IDENTIFICATION
- jsr expkw
+; V1.5: IDENTIFICATION DIVISION opcional (pode comecar em PROGRAM-ID)
+compile: lda #0
+ sta GBF
+ jsr next
+ lda #K_IDENTIFICATION
+ jsr iskw
+ bne cp0
  lda #K_DIVISION
  jsr expkw
  jsr expper
+ jsr next
+cp0: lda #K_PROGRAM_ID
+ jsr iskw
+ beq cp00
+ jsr unget
  lda #K_PROGRAM_ID
  jsr expkw
- jsr expper
+cp00: jsr expper
  jsr next
  lda TT
  cmp #T_ID
@@ -35,7 +45,12 @@ compile: lda #K_IDENTIFICATION
  lda #<mnome
  ldx #>mnome
  jmp cerr
-cp1: jsr expper
+; V1.5: ponto depois do nome do programa e opcional
+cp1: jsr next
+ lda TT
+ cmp #T_PER
+ beq idp
+ jsr unget
 ; paragrafos opcionais da IDENTIFICATION (texto livre ate o proximo paragrafo)
 idp: jsr next
  lda TT
@@ -134,6 +149,21 @@ dd1: jsr next
  lda #K_WORKING_STORAGE
  jsr iskw
  beq dws
+ ; V1.5: LOCAL-STORAGE vale como WORKING-STORAGE
+ lda TT
+ cmp #T_ID
+ bne dd1b
+ ldx TL
+ cpx #13
+ bne dd1b
+dls1: lda TB-1,x
+ cmp mlocs-1,x
+ bne dd1b
+ dex
+ bne dls1
+ beq dws
+mlocs: .byte $4C,$4F,$43,$41,$4C,$2D,$53,$54,$4F,$52,$41,$47,$45
+dd1b:
  lda #K_PROCEDURE
  jsr iskw
  bne dd2

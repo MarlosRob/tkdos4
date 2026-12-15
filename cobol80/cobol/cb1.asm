@@ -664,12 +664,17 @@ nl0: lda #0
 nl1: lda LB,x
  cmp #$20
  bne nl1d
- ldy #1
+ tya
+ ora #1
+ tay
  bne nl1n
 nl1d: cmp #$30
  bcc nlfree
  cmp #$3A
  bcs nlfree
+ tya
+ ora #2
+ tay
 nl1n: inx
  cpx #6
  bne nl1
@@ -678,8 +683,11 @@ nl1n: inx
  beq nlin
  cmp #$2F
  beq nlin
+ ; V1.5: Y=1 so espacos, 2 so digitos (numero de sequencia), 3 misturado = formato livre
  ; colunas 1-6 em branco (formato fixo da internet): so e fixo se a coluna 7 tambem for espaco
- cpy #0
+ cpy #3
+ beq nlfree
+ cpy #2
  beq nlfix
  cmp #$2D
  beq nlfix
@@ -740,6 +748,15 @@ nx3: lda LB,x
  beq nxsk
  cmp #$3B
  beq nxsk
+ ; V1.5: >> diretiva (>>SOURCE FREE etc.) ignorada ate o fim da linha
+ cmp #$3E
+ bne nxg
+ lda LB+1,x
+ cmp #$3E
+ bne nx4
+ ldx LLEN
+ jmp nx2
+nxg:
  ; V1.4: *> comentario ate o fim da linha
  cmp #$2A
  bne nx4
@@ -920,9 +937,26 @@ wdw: jsr kwlook
  lda #T_KW
  sta TT
  rts
-wdid: lda #T_ID
+wdid: ldx TL
+ cpx #6
+ bne wdi2
+zgb1: lda TB-1,x
+ cmp mgob-1,x
+ bne wdi2
+ dex
+ bne zgb1
+ ; V1.5: GOBACK = STOP RUN
+ inc GBF
+ lda #K_STOP
+ sta TK
+ lda #T_KW
  sta TT
  rts
+wdi2: lda #T_ID
+ sta TT
+ rts
+mgob: .byte $47,$4F,$42,$41,$43,$4B
+GBF: .byte 0
 ; numero: X em LB, Y em TB: digitos [. digitos]
 numsc: lda #0
  sta X0

@@ -1,4 +1,4 @@
-COBOL-80 PARA TK-DOS 4 V1.4 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.5 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
                      TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
@@ -78,3 +78,20 @@ Cada disco: TK-DOS 4 completo + compilador + parte dos exemplos.
  DISCO3_V14      NOTAS, DATAS, TEXTO (novos)       43.520 bytes livres
 Exemplos novos em cobol/exemplos_v14. Montagem: cobol/deftest_3d.py (env EXS).
 Testado so no simulador.
+
+V1.5 (15/12/2026): sintaxe moderna dos exemplos da internet
+- cb1.asm: linhas >> (>>SOURCE FORMAT FREE e outras) sao puladas; GOBACK vale como
+  STOP RUN; regra das colunas 1-6: so numeros = numero de sequencia (formato fixo),
+  letras/numeros misturados = formato livre. Correcao: em formato livre, numero de
+  nivel nas colunas 5-6 (ex.: "    10 COD") nao vira mais numero de sequencia.
+- cb2.asm: IDENTIFICATION DIVISION opcional (pode comecar em PROGRAM-ID); ponto depois
+  do nome do programa opcional; LOCAL-STORAGE SECTION aceita como WORKING-STORAGE.
+- cbmsg.asm: banner V1.5. COBRT.LIB e COBFIL.LIB iguais aos da V1.4: programas da V1.4
+  NAO precisam ser compilados de novo. COBOL.OVL cresceu 256 bytes (29.184).
+- cobol/exemplos_v15/MODERNO.CBL: exemplo com a sintaxe nova.
+- Tres discos: DISCO1 42.752, DISCO2 39.168, DISCO3_V15 (NOTAS, DATAS, TEXTO, MODERNO)
+  42.752 bytes livres.
+- Regressao: testes da V1.4, T1-T5 e os 31 do simulador com o mesmo texto (so muda o
+  tamanho do OVL). Coboldicas: 47 de 83 compilam (iguais a V1.4). 576 fontes da internet
+  (Rosetta Code e 2 repositorios): 91 compilam na V1.5, 69 na V1.4, nenhum perdido
+  (mede so se compila). Testado so no simulador.

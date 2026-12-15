@@ -17,13 +17,14 @@ def tab(rows,w):
     return t
 def wrap(rows): return [[Paragraph(c,ParagraphStyle('t',fontSize=9,leading=11)) for c in r] for r in rows]
 s=[]
-s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.4',ss['Title']))
+s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.5',ss['Title']))
 s.append(P('Compilador nativo 6502 da linguagem do Microsoft COBOL-80 V3.0, escrito do zero para o TK2000 com TK-DOS 4. '
  'Ele lê o programa-fonte (.CBL) do disco e grava um programa .COM que roda direto no TK-DOS. É 100% nativo: não há tradução '
  'de código Z80 nem emulação escondida. Tudo o que está neste guia foi testado só no simulador do TK-DOS 4, não num TK2000 real. '
  'Novo na V1.1: as rotinas de execução ficam num arquivo só, o COBRT.LIB, e não mais dentro de cada programa; por isso cada .COM ficou uns 5 KB menor. '
  'Novo na V1.2: o disco vem com o TK-DOS 4 versão l; fonte trazido da internet com as colunas 1 a 6 em branco compila; e, se a gravação do .COM falhar, a mensagem mostra o código do erro do disco entre parênteses. '
  'Novo na V1.3: EVALUATE, PERFORM em linha com END-PERFORM, END-IF, END-READ, CONTINUE, &gt;= e &lt;=; SELECT ... ASSIGN TO \'nome\'; LABEL RECORD pode faltar no FD; PERFORM até 63 níveis um dentro do outro; programas maiores cabem, porque os módulos de arquivo, data e ACCEPT passam a rodar em $6800; o .COM de um programa que usa esses módulos fica um pouco maior no disco (exemplo TELA: de 1.592 para 1.854 bytes). Programas compilados na V1.2 precisam ser compilados de novo (o COBRT.LIB mudou). '
+ 'Novo na V1.5: sintaxe dos exemplos modernos da internet: linhas &gt;&gt; (como &gt;&gt;SOURCE FORMAT FREE) são ignoradas; o programa pode começar direto em PROGRAM-ID; o ponto depois do nome do programa pode faltar; AUTHOR e os outros parágrafos da IDENTIFICATION aceitam qualquer texto; LOCAL-STORAGE SECTION vale como WORKING-STORAGE; GOBACK vale como STOP RUN. Correção: em formato livre, uma linha com o número de nível nas colunas 5 e 6 (ex.: "    10 COD") não perde mais o número. Os programas da V1.4 não precisam ser compilados de novo. '
  'Novo na V1.4: NOT AT END e NOT INVALID KEY; comentário *> e acentos no fonte; IF ... THEN; END-WRITE; linha de continuação (-); COPY de arquivo do disco; INITIALIZE; DECIMAL-POINT IS COMMA; pedaço de campo NOME(início:tamanho); contas dentro do IF e dentro do índice (N(I + 1)); INSPECT com LEADING e em várias linhas; FUNCTION LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE e RANDOM; LENGTH OF; SEARCH e SEARCH ALL; SET condição TO TRUE; EXIT PERFORM e EXIT PARAGRAPH; ACCEPT FROM DATE YYYYMMDD; OCCURS no nível 01. Programas compilados na V1.3 precisam ser compilados de novo (o COBRT.LIB mudou).'))
 s.append(Paragraph('1. Arquivos',H2))
 s.append(tab(wrap([['Arquivo','Para que serve'],
@@ -42,8 +43,8 @@ s.append(P('<b>Compilar:</b> TK2000 com 64K (o compilador usa a RAM sob a ROM). 
  'Se a COBFIL.LIB não estiver no disco, o programa mostra "ERRO: FALTA O ARQUIVO COBFIL.LIB".'))
 s.append(P('O programa compilado ocupa de $9000 a $AAFF (até 6.592 bytes de código e dados, pela conta do montador). Os módulos de arquivo, data e ACCEPT que o programa usa (até 8 páginas juntos) rodam de $6800 a $6FFF: o carregador copia para lá ao abrir o programa. O módulo de texto (INSPECT, STRING, UNSTRING) fica junto do programa. De $6000 a $67FF ficam os buffers dos arquivos abertos. O COBRT.LIB é carregado de $AB00 a $BFFF ao abrir o programa, o que leva de 0,5 a 1 segundo a mais (medido no simulador).'))
 s.append(Paragraph('Espaço no disco',H2))
-s.append(P('O disco COBOL80_TKDOS4.dsk é o disco do TK-DOS 4 com o COBOL e os exemplos. Ele começa com 35.840 bytes livres (o COBOL.OVL cresceu na V1.4). '
- 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; os 8 compilados juntos, com os arquivos de dados, deixam 17.664 bytes livres (medido no simulador). Apague com DEL os .COM que não for usar. '
+s.append(P('A V1.5 vem em 3 discos, cada um com o TK-DOS 4 completo e o COBOL: DISCO1_BASICO (OLA, CALC, TABUADA, TELA, começa com 42.752 bytes livres), DISCO2_ARQUIVOS (AGENDA, ESTOQUE, CLIENTES, RELAT, 39.168 bytes livres) e DISCO3_V15 (NOTAS, DATAS, TEXTO, MODERNO, 42.752 bytes livres). '
+ 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; com os exemplos de cada disco compilados (e os arquivos de dados), sobram 37.632 bytes no DISCO1, 26.112 no DISCO2 e 34.816 no DISCO3 (medido no simulador). Apague com DEL os .COM que não for usar. '
  'Se faltar espaço, o compilador avisa "DISCO CHEIO: NAO CABE O PROGRAMA".'))
 s.append(Paragraph('3. Como usar',H2))
 s.append(Preformatted('A>EDIT OLA.CBL        (escreve ou altera o fonte)\nA>COBOL OLA           (compila; mostra GRAVADO: OLA.COM)\nA>OLA                 (roda)',C))

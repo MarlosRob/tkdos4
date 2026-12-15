@@ -485,7 +485,12 @@ vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_ALTER,K_EXHIBIT,K_R
 vbe:
 vbn = vbe-vbtab
 ; ---- STOP RUN / EXIT / NEXT SENTENCE
-sstop: lda #K_RUN
+sstop: lda GBF
+ beq sst1
+ lda #0
+ sta GBF
+ jmp estop
+sst1: lda #K_RUN
  jsr expkw
  jmp estop
 snext: lda #K_SENTENCE
