@@ -17,7 +17,7 @@ def tab(rows,w):
     return t
 def wrap(rows): return [[Paragraph(c,ParagraphStyle('t',fontSize=9,leading=11)) for c in r] for r in rows]
 s=[]
-s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.5',ss['Title']))
+s.append(Paragraph('COBOL-80 para TK-DOS 4 (TK2000): guia V1.6',ss['Title']))
 s.append(P('Compilador nativo 6502 da linguagem do Microsoft COBOL-80 V3.0, escrito do zero para o TK2000 com TK-DOS 4. '
  'Ele lê o programa-fonte (.CBL) do disco e grava um programa .COM que roda direto no TK-DOS. É 100% nativo: não há tradução '
  'de código Z80 nem emulação escondida. Tudo o que está neste guia foi testado só no simulador do TK-DOS 4, não num TK2000 real. '
@@ -25,6 +25,7 @@ s.append(P('Compilador nativo 6502 da linguagem do Microsoft COBOL-80 V3.0, escr
  'Novo na V1.2: o disco vem com o TK-DOS 4 versão l; fonte trazido da internet com as colunas 1 a 6 em branco compila; e, se a gravação do .COM falhar, a mensagem mostra o código do erro do disco entre parênteses. '
  'Novo na V1.3: EVALUATE, PERFORM em linha com END-PERFORM, END-IF, END-READ, CONTINUE, &gt;= e &lt;=; SELECT ... ASSIGN TO \'nome\'; LABEL RECORD pode faltar no FD; PERFORM até 63 níveis um dentro do outro; programas maiores cabem, porque os módulos de arquivo, data e ACCEPT passam a rodar em $6800; o .COM de um programa que usa esses módulos fica um pouco maior no disco (exemplo TELA: de 1.592 para 1.854 bytes). Programas compilados na V1.2 precisam ser compilados de novo (o COBRT.LIB mudou). '
  'Novo na V1.5: sintaxe dos exemplos modernos da internet: linhas &gt;&gt; (como &gt;&gt;SOURCE FORMAT FREE) são ignoradas; o programa pode começar direto em PROGRAM-ID; o ponto depois do nome do programa pode faltar; AUTHOR e os outros parágrafos da IDENTIFICATION aceitam qualquer texto; LOCAL-STORAGE SECTION vale como WORKING-STORAGE; GOBACK vale como STOP RUN. Correção: em formato livre, uma linha com o número de nível nas colunas 5 e 6 (ex.: "    10 COD") não perde mais o número. Os programas da V1.4 não precisam ser compilados de novo. '
+ 'Novo na V1.6: END PROGRAM; ID DIVISION e REMARKS; PERFORM WITH TEST BEFORE/AFTER; DIVIDE com REMAINDER; EVALUATE com ALSO e ANY (até 3 assuntos); VALUE "texto" sem PICTURE, também em grupo com campos dentro; USAGE BINARY, COMP-4 e COMP-5 (iguais a COMP); FUNCTION UPPER-CASE, LOWER-CASE e TRIM (com LEADING ou TRAILING); END-ADD, END-SUBTRACT, END-MULTIPLY, END-DIVIDE, END-COMPUTE, END-DISPLAY, END-ACCEPT, END-STRING, END-UNSTRING, END-CALL, END-DELETE, END-REWRITE e END-START; ACCEPT FROM DAY-OF-WEEK (1 segunda a 7 domingo); o mesmo nome de parágrafo em seções diferentes. Correção: letras minúsculas de p a z e os sinais { | } ~ em texto não viram mais números ou outros sinais no DISPLAY e no MOVE. O compilador agora troca pedaços do próprio código no disco durante a compilação (no simulador, 5 programas com arquivo levaram juntos 1,4 milhão de ciclos a mais para compilar, cerca de 1,4 segundo). Programas compilados na V1.5 precisam ser compilados de novo (o COBRT.LIB mudou). Um programa que usa ACCEPT FROM DATE, DAY ou TIME fica 84 bytes maior. '
  'Novo na V1.4: NOT AT END e NOT INVALID KEY; comentário *> e acentos no fonte; IF ... THEN; END-WRITE; linha de continuação (-); COPY de arquivo do disco; INITIALIZE; DECIMAL-POINT IS COMMA; pedaço de campo NOME(início:tamanho); contas dentro do IF e dentro do índice (N(I + 1)); INSPECT com LEADING e em várias linhas; FUNCTION LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE e RANDOM; LENGTH OF; SEARCH e SEARCH ALL; SET condição TO TRUE; EXIT PERFORM e EXIT PARAGRAPH; ACCEPT FROM DATE YYYYMMDD; OCCURS no nível 01. Programas compilados na V1.3 precisam ser compilados de novo (o COBRT.LIB mudou).'))
 s.append(Paragraph('1. Arquivos',H2))
 s.append(tab(wrap([['Arquivo','Para que serve'],
@@ -32,7 +33,7 @@ s.append(tab(wrap([['Arquivo','Para que serve'],
  ['COBOL.OVL','Partes do compilador lidas do disco durante a compilação. Tem de estar no disco.'],
  ['COBRT.LIB','Rotinas de execução usadas por todo programa compilado. Tem de estar no disco para o programa rodar.'],
  ['COBFIL.LIB','Rotinas de arquivo em disco. O programa compilado só a lê se usar arquivo em disco.'],
- ['*.CBL','Os 8 exemplos (seção 7).']]),[3.2*cm,13*cm]))
+ ['*.CBL','Os exemplos (seção 7).']]),[3.2*cm,13*cm]))
 s.append(P('COBOL.OVL, COBRT.LIB e COBFIL.LIB são procurados como o TK-DOS procura comandos: pasta atual, raiz e PATH. '
  'Para levar um programa compilado para outro disco, copie junto o COBRT.LIB (e o COBFIL.LIB, se ele usar arquivo em disco). '
  'Sem o COBRT.LIB o programa mostra "ERRO: FALTA O ARQUIVO COBRT.LIB". Se o COBRT.LIB for de outra versão do compilador, mostra "ERRO: COBRT.LIB DE OUTRA VERSAO": compile o programa de novo. '
@@ -43,8 +44,8 @@ s.append(P('<b>Compilar:</b> TK2000 com 64K (o compilador usa a RAM sob a ROM). 
  'Se a COBFIL.LIB não estiver no disco, o programa mostra "ERRO: FALTA O ARQUIVO COBFIL.LIB".'))
 s.append(P('O programa compilado ocupa de $9000 a $AAFF (até 6.592 bytes de código e dados, pela conta do montador). Os módulos de arquivo, data e ACCEPT que o programa usa (até 8 páginas juntos) rodam de $6800 a $6FFF: o carregador copia para lá ao abrir o programa. O módulo de texto (INSPECT, STRING, UNSTRING) fica junto do programa. De $6000 a $67FF ficam os buffers dos arquivos abertos. O COBRT.LIB é carregado de $AB00 a $BFFF ao abrir o programa, o que leva de 0,5 a 1 segundo a mais (medido no simulador).'))
 s.append(Paragraph('Espaço no disco',H2))
-s.append(P('A V1.5 vem em 3 discos, cada um com o TK-DOS 4 completo e o COBOL: DISCO1_BASICO (OLA, CALC, TABUADA, TELA, começa com 42.752 bytes livres), DISCO2_ARQUIVOS (AGENDA, ESTOQUE, CLIENTES, RELAT, 39.168 bytes livres) e DISCO3_V15 (NOTAS, DATAS, TEXTO, MODERNO, 42.752 bytes livres). '
- 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; com os exemplos de cada disco compilados (e os arquivos de dados), sobram 37.632 bytes no DISCO1, 26.112 no DISCO2 e 34.816 no DISCO3 (medido no simulador). Apague com DEL os .COM que não for usar. '
+s.append(P('A V1.6 vem em 3 discos, cada um com o TK-DOS 4 completo e o COBOL: DISCO1_BASICO (OLA, CALC, TABUADA, TELA, começa com 40.704 bytes livres), DISCO2_ARQUIVOS (AGENDA, ESTOQUE, CLIENTES, RELAT, 37.120 bytes livres) e DISCO3_V16 (NOTAS, DATAS, TEXTO, MODERNO, NOVOS16, 39.168 bytes livres). '
+ 'Cada exemplo compilado ocupa de 0,5 a 3,2 KB; com os exemplos de cada disco compilados, sobram 35.584 bytes no DISCO1, 24.832 no DISCO2 e 29.696 no DISCO3, antes de rodar os exemplos que criam arquivos (medido no simulador). Apague com DEL os .COM que não for usar. '
  'Se faltar espaço, o compilador avisa "DISCO CHEIO: NAO CABE O PROGRAMA".'))
 s.append(Paragraph('3. Como usar',H2))
 s.append(Preformatted('A>EDIT OLA.CBL        (escreve ou altera o fonte)\nA>COBOL OLA           (compila; mostra GRAVADO: OLA.COM)\nA>OLA                 (roda)',C))
@@ -53,11 +54,11 @@ s.append(P('Fonte em formato livre (como nos exemplos) ou em formato fixo: linha
  'por isso os exemplos usam no máximo 38.'))
 s.append(Paragraph('4. O que a linguagem tem',H2))
 s.append(tab(wrap([['Parte','O que existe nesta versão'],
- ['Dados','Níveis 01-49 e 77, PICTURE (9 X A S V, edição Z * , . / - + CR DB B 0 $), VALUE, USAGE DISPLAY e COMP (até 9 dígitos), até 18 dígitos, OCCURS até 3 níveis, REDEFINES, INDEXED BY, FILLER, nível 88 (condição), constantes figurativas (ZERO, SPACE, HIGH-VALUES, LOW-VALUES, QUOTE, ALL).'],
- ['Contas','ADD, SUBTRACT, MULTIPLY, DIVIDE (INTO, BY, GIVING, ROUNDED, ON SIZE ERROR), COMPUTE com + - * / ** e parênteses; FUNCTION LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE e RANDOM.'],
- ['Controle','IF/ELSE com AND, OR, NOT, classes NUMERIC/ALPHABETIC, sinal POSITIVE/NEGATIVE; comparação com &gt;= e &lt;=; END-IF; EVALUATE (com assunto ou TRUE, WHEN OTHER, END-EVALUATE); GO TO e GO TO DEPENDING ON; PERFORM (simples, THRU, TIMES, UNTIL, VARYING com AFTER) e PERFORM em linha (UNTIL, VARYING, TIMES) com END-PERFORM; SECTION; EXIT, EXIT PERFORM e EXIT PARAGRAPH; CONTINUE; SEARCH e SEARCH ALL (AT END, WHEN, END-SEARCH); contas dentro da condição (IF A + B &gt; C, N(I) &gt; N(I + 1)); NEXT SENTENCE; STOP RUN.'],
+ ['Dados','Níveis 01-49 e 77, PICTURE (9 X A S V, edição Z * , . / - + CR DB B 0 $), VALUE (também em grupo), USAGE DISPLAY e COMP (até 9 dígitos; BINARY, COMP-4 e COMP-5 valem como COMP), até 18 dígitos, OCCURS até 3 níveis, REDEFINES, INDEXED BY, FILLER, nível 88 (condição), constantes figurativas (ZERO, SPACE, HIGH-VALUES, LOW-VALUES, QUOTE, ALL).'],
+ ['Contas','ADD, SUBTRACT, MULTIPLY, DIVIDE (INTO, BY, GIVING, ROUNDED, ON SIZE ERROR, REMAINDER), COMPUTE com + - * / ** e parênteses; FUNCTION LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE e RANDOM; FUNCTION UPPER-CASE, LOWER-CASE e TRIM.'],
+ ['Controle','IF/ELSE com AND, OR, NOT, classes NUMERIC/ALPHABETIC, sinal POSITIVE/NEGATIVE; comparação com &gt;= e &lt;=; END-IF; EVALUATE (com assunto ou TRUE, ALSO, ANY, WHEN OTHER, END-EVALUATE); GO TO e GO TO DEPENDING ON; PERFORM (simples, THRU, TIMES, UNTIL, VARYING com AFTER, WITH TEST BEFORE/AFTER) e PERFORM em linha (UNTIL, VARYING, TIMES) com END-PERFORM; SECTION; EXIT, EXIT PERFORM e EXIT PARAGRAPH; CONTINUE; SEARCH e SEARCH ALL (AT END, WHEN, END-SEARCH); contas dentro da condição (IF A + B &gt; C, N(I) &gt; N(I + 1)); NEXT SENTENCE; STOP RUN.'],
  ['Texto','MOVE, INITIALIZE, INSPECT (TALLYING, REPLACING, ALL, LEADING), STRING, UNSTRING, SET (TO, UP BY, DOWN BY, condição TO TRUE), pedaço de campo NOME(início:tamanho), qualificação OF/IN, COPY de arquivo do disco, linha de continuação (-), DECIMAL-POINT IS COMMA.'],
- ['Tela','DISPLAY e ACCEPT, com posição (linha, coluna), ERASE, NO ADVANCING, PROMPT, AUTO-SKIP, UPDATE, LENGTH-CHECK; ACCEPT FROM DATE, DAY e TIME.'],
+ ['Tela','DISPLAY e ACCEPT, com posição (linha, coluna), ERASE, NO ADVANCING, PROMPT, AUTO-SKIP, UPDATE, LENGTH-CHECK; ACCEPT FROM DATE, DAY, TIME e DAY-OF-WEEK.'],
  ['Arquivos','SEQUENTIAL, LINE SEQUENTIAL, RELATIVE e INDEXED; nome do arquivo no SELECT (ASSIGN TO \'ESTOQUE.DAT\') ou no FD (VALUE OF FILE-ID); ACCESS SEQUENTIAL, RANDOM e DYNAMIC; FILE STATUS; OPEN INPUT, OUTPUT, I-O e EXTEND; CLOSE; READ (NEXT, AT END, NOT AT END, INVALID KEY, NOT INVALID KEY, END-READ); WRITE (FROM, BEFORE/AFTER ADVANCING, INVALID KEY, END-WRITE); REWRITE; DELETE; START (=, &gt;, NOT &lt;); impressora (ASSIGN TO PRINTER).']]),[2.4*cm,13.8*cm]))
 s.append(Paragraph('5. Limites e diferenças desta versão',H2))
 for t in ['A impressora sai na tela. AFTER ADVANCING PAGE limpa a tela. BEFORE ADVANCING começa linha nova se a linha atual já tem texto (para não colar duas linhas).',
@@ -68,8 +69,8 @@ for t in ['A impressora sai na tela. AFTER ADVANCING PAGE limpa a tela. BEFORE A
  'Condição que começa com conta entre parênteses (por exemplo IF (A + B) * 2 = 26) dá CONDICAO INVALIDA: escreva IF 2 * (A + B) = 26.',
  'SEARCH ALL procura em sequência a partir do 1º item (dá o mesmo resultado quando as chaves não se repetem). SEARCH usa o primeiro INDEXED BY da tabela e não aceita VARYING.',
  'SET condição TO TRUE não aceita índice na condição.',
- 'FUNCTION de número (MOD, INTEGER, ORD, INTEGER-OF-DATE, RANDOM) só vale dentro de conta (COMPUTE, IF). FUNCTION REVERSE só em campo sem OCCURS de até 255 bytes. FUNCTION RANDOM começa pelo relógio do TK-DOS.',
- 'Não existem nesta versão: CALL, ALTER, EXHIBIT, READY/RESET TRACE, USE, DECLARATIVES, SORT, SCREEN SECTION, CORRESPONDING, REMAINDER, DISPLAY AT (o compilador avisa "AINDA NAO SUPORTADO"), nem LINAGE no FD.',
+ 'FUNCTION de número (MOD, INTEGER, ORD, INTEGER-OF-DATE, RANDOM) só vale dentro de conta (COMPUTE, IF). FUNCTION REVERSE, UPPER-CASE, LOWER-CASE e TRIM só em campo sem OCCURS de até 255 bytes (TRIM dentro de DISPLAY ou MOVE). EVALUATE com condição como assunto (EVALUATE N &gt; 5) não é aceito: use EVALUATE TRUE. FUNCTION RANDOM começa pelo relógio do TK-DOS.',
+ 'Não existem nesta versão: CALL, ALTER, EXHIBIT, READY/RESET TRACE, USE, DECLARATIVES, SORT, SCREEN SECTION, CORRESPONDING, DISPLAY AT (o compilador avisa "AINDA NAO SUPORTADO"), nem LINAGE no FD.',
  'Abrir para leitura um arquivo que não existe dá estado 91. Sem FILE STATUS, o programa para com "ERRO NO ARQUIVO nome: ESTADO 91".',
  'PICTURE com P (escala) não é aceita.',
  'No EVALUATE não são aceitos ALSO, THRU nem dois WHEN seguidos sem comando entre eles.',
@@ -96,7 +97,8 @@ s.append(tab(wrap([['Exemplo','O que mostra','Como testar'],
  ['AGENDA','Arquivo LINE SEQUENTIAL, OPEN EXTEND','Inclua nomes e liste. Grava AGENDA.TXT.'],
  ['ESTOQUE','Arquivo RELATIVE com acesso DYNAMIC, START, READ NEXT','Itens por número; o arquivo ESTOQUE.DAT continua entre execuções.'],
  ['CLIENTES','Arquivo INDEXED: incluir, consultar, lançar, excluir, listar em ordem','Grava CLIENTES.DAT.'],
- ['RELAT','Relatório na impressora (tela) com cabeçalho e total','Rode depois de CLIENTES.']]),[2.2*cm,7.4*cm,6.6*cm]))
+ ['RELAT','Relatório na impressora (tela) com cabeçalho e total','Rode depois de CLIENTES.'],
+ ['NOVOS16','Novidades da V1.6: TRIM, UPPER-CASE, WITH TEST AFTER, REMAINDER, EVALUATE ALSO, VALUE em grupo, DAY-OF-WEEK','Disco 3. Mostra o dia da semana pela data do TK-DOS.']]),[2.2*cm,7.4*cm,6.6*cm]))
 for im in imgs:
     s.append(Spacer(1,8)); i=Image(im); w=16*cm; i.drawHeight=i.drawHeight*w/i.drawWidth; i.drawWidth=w; s.append(i)
 SimpleDocTemplate(out,pagesize=A4,leftMargin=2*cm,rightMargin=2*cm,topMargin=1.8*cm,bottomMargin=1.8*cm,title='COBOL-80 para TK-DOS 4').build(s)

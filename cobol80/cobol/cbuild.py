@@ -93,14 +93,29 @@ def build(verbose=True):
     tr,tlo,ts=A.image(pre+rd('tramp.asm'),0x0800); assert tlo==0x0800 and len(tr)<128
     teq=''.join('%s = $%04X\n'%(k,v) for k,v in ts.items() if k.startswith('T_'))
     PH2=['cb3.asm','cb4.asm','cb5.asm']
-    PH3=['cb6.asm','cb7.asm']  # V1.4: fase 2b, roda na area da biblioteca (livre durante a PROCEDURE DIVISION)
+    PH3=['cb7.asm','bank.asm']
+    BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit')]),
+           ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')])]
+    def pooled(t,base):
+        lines=t.split('\n'); st=set(m for l in lines for m in re.findall(r'\bst[axy]\s+(\w+)',re.sub(r';.*','',l))); out=[]; n=base
+        for l in lines:
+            m=re.match(r'(\w+):\s*\.(byte|word)\s+([0,\s]+)$',l)
+            if m and m.group(1) in st:
+                k=len(m.group(3).split(','))*(2 if m.group(2)=='word' else 1); out.append('%s = BKPOOL+%d'%(m.group(1),n)); n+=k
+            else: out.append(l)
+        return '\n'.join(out),n
+    bsrc=[]; np=0
+    for f,tb in BANKS:
+        t,np=pooled(''.join(rd(x) for x in f.split()),np); bsrc.append('BKHDR:\n'+''.join(' .byte K_%s\n .word %s\n'%(k,h) for k,h in tb)+' .byte 0\n'+t)
+    bktok=' .byte '+','.join('K_%s'%k for f,tb in BANKS for k,h in tb)+',0\n'; bkno=' .byte '+','.join(str(i+1) for i,(f,tb) in enumerate(BANKS) for k,h in tb)+'\n'
+    bkn=[1]*len(BANKS); winb=0xBF00  # V1.4: fase 2b, roda na area da biblioteca (livre durante a PROCEDURE DIVISION)
     def labs(src):
         return set(m.group(1) for m in re.finditer(r'(?m)^([A-Za-z_][A-Za-z0-9_]*)\s*(?::|=)',src))
     head=pre+req+teq+kinc
     n1,n2,n3=1,1,1
-    l3=sorted(labs(''.join(rd(f) for f in PH3))); v3={k:libbase for k in l3}
+    l3=sorted(labs(''.join(rd(f) for f in PH3))|{'BKPOOL','bktok','bkno','bkoff','bkns'}); v3={k:libbase for k in l3}
     for it in range(8):
-        cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3,libpg)
+        cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3+sum(bkn),libpg)
         src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')
         dupchk(src,'compilador fase 1')
         (body,blo,bs),nlb=longbr(src,0xC200); assert blo==0xC200
@@ -114,19 +129,30 @@ def build(verbose=True):
         (p2,p2lo,bs2),nl2=longbr(src2,ph); assert p2lo==ph
         skip2=skip|set(l3)|labs(eq)
         eq2=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs2.items()) if k not in skip2 and not k.startswith('_LB'))
-        src3=head+eq+eq2+''.join(rd(f) for f in PH3)
+        o=n1+n2+secs+n3; bko=[]
+        for k in bkn: bko.append(o); o+=k
+        bkt='WINB = $%04X\nbktok:'%winb+bktok+'bkno:'+bkno+'bkoff: .byte %s\nbkns: .byte %s\nBKPOOL: .byte %s\n'%(','.join(map(str,bko)),','.join(map(str,bkn)),','.join(['0']*np))
+        src3=head+eq+eq2+bkt+''.join(rd(f) for f in PH3)
         dupchk(src3,'compilador fase 2b')
         (p3,p3lo,bs3),nl3=longbr(src3,libbase); assert p3lo==libbase
         nv3={k:bs3[k] for k in l3}
+        nwinb=(libbase+len(p3)+255)//256*256
+        eq3c=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs3.items()) if k in set(l3))
+        bimg=[]
+        for t in bsrc:
+            sb=head+eq+eq2+eq3c+t; dupchk(sb,'banco')
+            (bi,blo2,bbs),_=longbr(sb,winb); assert blo2==winb; bimg.append(bi)
+        nbkn=[(len(b)+255)//256 for b in bimg]
         ovl1=body[ob-0xC200:]
         m1=(len(ovl1)+255)//256; m2=(len(p2)+255)//256; m3=(len(p3)+255)//256
-        if (m1,m2,m3)==(n1,n2,n3) and nv3==v3: break
-        n1,n2,n3=m1,m2,m3; v3=nv3
+        if (m1,m2,m3)==(n1,n2,n3) and nv3==v3 and nwinb==winb and nbkn==bkn: break
+        n1,n2,n3=m1,m2,m3; v3=nv3; winb=nwinb; bkn=nbkn
     else: raise RuntimeError('tamanhos das fases nao estabilizam')
     end1=0xC200+len(body); end2=ph+len(p2)
     assert max(end1,end2)<=0xFFFA,'compilador grande demais: fase 1 ate $%04X, fase 2 ate $%04X'%(end1,end2)
     assert libbase+len(p3)<=0xC000,'fase 2b grande demais: ate $%04X'%(libbase+len(p3))
-    ovl=ovl1+bytes(n1*256-len(ovl1))+p2+bytes(n2*256-len(p2))+b''.join(mods)+p3+bytes(n3*256-len(p3))
+    for b in bimg: assert winb+len(b)<=0xC000,'banco grande demais: ate $%04X'%(winb+len(b))
+    ovl=ovl1+bytes(n1*256-len(ovl1))+p2+bytes(n2*256-len(p2))+b''.join(mods)+p3+bytes(n3*256-len(p3))+b''.join(b+bytes(k*256-len(b)) for b,k in zip(bimg,bkn))
     bodyA=body[:ob-0xC200]
     body=bodyA
     bs.update(bs2); bs.update(bs3)
@@ -166,7 +192,7 @@ ent: sta $C05B
     lsrc=pre+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
     (lib,llo,ls),nll=longbr(lsrc,0xC200); assert llo==0xC200 and ls['poolb']<0xF000
     info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
-    if verbose: print('livre: parte A %d, comum %d, fase 2b $%04X-$%04X (livre %d)'%(bs['OVLBEG']-bs['ENDA'],bs['PHBEG']-bs['ENDC'],libbase,libbase+len(p3)-1,0xC000-libbase-len(p3)))
+    if verbose: print('livre: parte A %d, comum %d, fase 2b $%04X-$%04X (livre %d); janela $%04X: bancos %s (livre %s)'%(bs['OVLBEG']-bs['ENDA'],bs['PHBEG']-bs['ENDC'],libbase,libbase+len(p3)-1,winb-libbase-len(p3),winb,[len(b) for b in bimg],[0xC000-winb-len(b) for b in bimg]))
     if verbose: print('COBOL.COM %d bytes: biblioteca %d, parte A %d ($C200-$%04X); comum $%04X-$%04X; fase 1 $%04X-$%04X (livre %d); fase 2 $%04X-$%04X (livre %d); COBOL.OVL %d setores; modulos %s'%(len(com),len(crt),len(body),0xC200+len(body)-1,ob,ph-1,ph,end1-1,0xFFFA-end1,ph,end2-1,0xFFFA-end2,n1+n2+secs,' '.join('%s %dB(%d rel)'%(m[6],m[3],m[7]) for m in mtab)))
     return com,info
 if __name__=='__main__':

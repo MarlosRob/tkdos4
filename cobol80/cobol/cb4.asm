@@ -23,7 +23,11 @@ QL = $0E2D
 QH = $0E2E
 R_SZF = $0FA1
 ; ================= Fase 2 (PROCEDURE DIVISION): carregada em PHBEG por gproc
-dproc: lda #K_DIVISION
+dproc: lda #<endcls
+ sta WHOOK
+ lda #>endcls
+ sta WHOOK+1
+ lda #K_DIVISION
  jsr expkw
  jsr expper
  lda OP
@@ -65,7 +69,16 @@ pl1b: cmp #T_ID
  bne pl2
  jsr para
  jmp pl
-pl2: jsr unget
+pl2: lda #K_END
+ jsr iskw
+ bne pl2e
+ jsr next
+ lda #K_PROGRAM
+ jsr iskw
+ beq pl2p
+ jmp slerr
+pl2p: jmp pend
+pl2e: jsr unget
  jsr stlist
  jsr next
  lda TT
@@ -86,8 +99,13 @@ nsfix: lda NSCL
  sta NSCH
  rts
 ; fim do programa
-pend: jsr nsfix
+pend: lda #<wdi3
+ sta WHOOK
+ lda #>wdi3
+ sta WHOOK+1
+ jsr nsfix
  jsr psend
+ jsr secfix
  jsr chkfwd
 estop: lda #$4C
  jsr emit
@@ -133,7 +151,11 @@ para: jsr symfind
  lda (SP_),y
  cmp #$FD
  beq pa1
- lda #<mdup
+ cmp #$FF
+ bne padup
+ jsr pdupok
+ bcc pa0
+padup: lda #<mdup
  ldx #>mdup
  jmp cerr
 pa0: jsr newpar
@@ -146,6 +168,11 @@ pa1: lda SP_
  jsr iskw
  bne pa2
  jsr psend
+ jsr secfix
+ lda OP
+ sta SECOL
+ lda OP+1
+ sta SECOH
  ldx PTGT
  stx CURSL
  ldx PTGT+1
@@ -190,8 +217,32 @@ pdset: ldy #1
  sta (SP_),y
  pla
  jmp patch
+; V1.6: paragrafo de mesmo nome em outra secao: o antigo some da busca (nome com tamanho 0)
+; se nao foi definido nem usado na secao atual. C=0 se pode
+SECOL: .byte 0
+SECOH: .byte 0
+pdupok: ldy #5
+ lda (SP_),y
+ cmp SECOH
+ bne pdk1
+ dey
+ lda (SP_),y
+ cmp SECOL
+pdk1: bcs pdk9
+ ldy #12
+ lda #0
+ sta (SP_),y
+ clc
+ rts
+pdk9: sec
+ rts
 ; cria paragrafo ainda nao definido (nivel $FD), com sua vaga de saida
 newpar: jsr symadd
+ ldy #10
+ lda #0
+ sta (SP_),y
+ iny
+ sta (SP_),y
  ldy #1
  lda #$FD
  sta (SP_),y
@@ -228,7 +279,114 @@ pr2: ldy #1
  lda (SP_),y
  cmp #$FD
  bcc pr0
+ cmp #$FF
+ bne pr9
+ ldy #5
+ lda (SP_),y
+ cmp SECOH
+ bne pr3
+ dey
+ lda (SP_),y
+ cmp SECOL
+pr3: bcs pr9
+ ; V1.6: paragrafo de secao anterior: vira referencia adiantada da secao atual; se a secao
+ ; nao definir esse nome, no fim dela volta para o antigo (secfix)
+ lda SP_
+ sta SXPL
+ lda SP_+1
+ sta SXPH
+ ldy #12
+ lda #0
+ sta (SP_),y
+ jsr newpar
+ ldy #10
+ lda SXPL
+ sta (SP_),y
+ iny
+ lda SXPH
+ sta (SP_),y
+ sta W+1
+ lda SXPL
+ sta W
+ ldy #6
+ lda (W),y
+ sta (SP_),y
+ iny
+ lda (W),y
+ sta (SP_),y
+pr9: rts
+SXPL: .byte 0
+SXPH: .byte 0
+SXOL: .byte 0
+SXOH: .byte 0
+SXSL: .byte 0
+SXSH: .byte 0
+secfix: lda SP_
+ sta SXSL
+ lda SP_+1
+ sta SXSH
+ lda #<SYMT
+ sta SP_
+ lda #>SYMT
+ sta SP_+1
+sx1: ldy #0
+ lda (SP_),y
+ bne sx2
+ lda SXSL
+ sta SP_
+ lda SXSH
+ sta SP_+1
  rts
+sx2: ldy #1
+ lda (SP_),y
+ cmp #$FD
+ bne sxn
+ ldy #11
+ lda (SP_),y
+ beq sxn
+ sta W+1
+ dey
+ lda (SP_),y
+ sta W
+ lda #0
+ sta (SP_),y
+ iny
+ sta (SP_),y
+ ldy #12
+ lda (SP_),y
+ sta (W),y
+ lda #0
+ sta (SP_),y
+ ldy #1
+ lda #$FF
+ sta (SP_),y
+ lda OP
+ sta SXOL
+ lda OP+1
+ sta SXOH
+ ldy #4
+ lda (W),y
+ sta OP
+ iny
+ lda (W),y
+ sta OP+1
+ lda (SP_),y
+ tax
+ dey
+ lda (SP_),y
+ jsr patch
+ lda SXOL
+ sta OP
+ lda SXOH
+ sta OP+1
+sxn: ldy #0
+ lda (SP_),y
+ clc
+ adc SP_
+ sta SP_
+ bcc sx1
+ inc SP_+1
+ jmp sx1
 ; emite o endereco do paragrafo SP_ (encadeia se ainda nao definido)
 emtgt: ldy #1
  lda (SP_),y
@@ -368,6 +526,8 @@ stlist: jsr next
  beq sl9
  cmp #T_PER
  beq sl9
+ cmp #T_ENDX
+ beq sl9
  cmp #T_KW
  bne slerr
  lda TK
@@ -381,9 +541,79 @@ stlist: jsr next
  bcc slx
  cmp #K_EVALUATE
  bcc sl9
-slx: jsr stmt
+slx: lda TK
+ pha
+ jsr stmt
+ pla
+ sta ENC0
+ jsr next
+ lda TT
+ cmp #T_ENDX
+ bne slx9
+ lda TK
+ cmp ENC0
+ beq stlist
+slx9: jsr unget
  jmp stlist
 sl9: jmp unget
+; V1.6: END-x de comando que nao e palavra reservada (END-ADD, END-DISPLAY ...)
+; o lexico devolve T_ENDX com TK = codigo do comando; fecha a lista e o comando x
+ENC0: .byte 0
+endcls: lda #T_ID
+ sta TT
+ ldx TL
+ cpx #5
+ bcc ecl9
+ ldx #3
+ecl1: lda TB,x
+ cmp send4,x
+ bne ecl9
+ dex
+ bpl ecl1
+ ldx #0
+ecl2: lda TB+4,x
+ sta TB,x
+ inx
+ cpx #60
+ bcc ecl2
+ lda TL
+ sec
+ sbc #4
+ sta TL
+ jsr kwlook
+ php
+ sta ENCK
+ ldx #59
+ecl3: lda TB,x
+ sta TB+4,x
+ dex
+ bpl ecl3
+ ldx #3
+ecl4: lda send4,x
+ sta TB,x
+ dex
+ bpl ecl4
+ lda TL
+ clc
+ adc #4
+ sta TL
+ plp
+ bcs ecl9
+ ldx #evbn-1
+ecl5: lda ENCK
+ cmp evbtab,x
+ beq ecl6
+ dex
+ bpl ecl5
+ecl9: rts
+ecl6: sta TK
+ lda #T_ENDX
+ sta TT
+ rts
+ENCK: .byte 0
+send4: .byte $45,$4E,$44,$2D
+evbtab: .byte K_ADD,K_SUBTRACT,K_MULTIPLY,K_DIVIDE,K_COMPUTE,K_DISPLAY,K_ACCEPT,K_STRING,K_UNSTRING,K_CALL,K_DELETE,K_REWRITE,K_START
+evbn = 13
 slerr: lda #<mcmd
  ldx #>mcmd
  jmp cerr
@@ -406,7 +636,9 @@ stm2: lda sttab+1,x
  pla
  sta W
  jmp (W)
-stns: ldx #vbn-1
+stns: jsr bkfind
+ bcc stns9
+ ldx #vbn-1
 st5: lda TK
  cmp vbtab,x
  beq stnsup
@@ -414,6 +646,7 @@ st5: lda TK
  bpl st5
  jmp slerr
 stnsup: jmp nsup
+stns9: jmp bkst
 resetops: lda #0
  sta NOPS
  sta PSUBN
@@ -424,8 +657,6 @@ resetops: lda #0
  rts
 sttab: .byte K_DISPLAY
  .word sdisp
- .byte K_SEARCH
- .word ssrch
  .byte K_ACCEPT
  .word sacc
  .byte K_MOVE
@@ -454,32 +685,10 @@ sttab: .byte K_DISPLAY
  .word snext
  .byte K_SET
  .word sset
- .byte K_INSPECT
- .word sinsp
- .byte K_STRING
- .word sstr
- .byte K_UNSTRING
- .word sunst
- .byte K_OPEN
- .word sopen
- .byte K_CLOSE
- .word sclose
- .byte K_READ
- .word sread
- .byte K_WRITE
- .word swrite
- .byte K_REWRITE
- .word srewr
- .byte K_DELETE
- .word sdelt
- .byte K_START
- .word sstart
  .byte K_CONTINUE
  .word sexit
  .byte K_EVALUATE
  .word seval
- .byte K_INITIALIZE
- .word sinit
  .byte 0
 vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_ALTER,K_EXHIBIT,K_READY,K_RESET,K_COPY,K_USE,K_DECLARATIVES
 vbe:
@@ -554,22 +763,42 @@ oe1: rts
 seval: lda #0
  pha
  pha
- jsr next
+ sta EVNT
+; V1.6: ate 3 sujeitos separados por ALSO (TRUE = sem sujeito); objetos ALSO, ANY
+evs1: jsr next
  lda #K_TRUE
  jsr iskw
- beq evt
+ beq evst
  jsr resetops
  jsr operand
- bcc ev1
+ bcc evs2
  jmp cnderr
-ev1: jsr fixops
+evs2: jsr fixops
+ ldx EVNT
  lda OPL+1
- pha
+ sta EVTS,x
  lda OPL+2
+ sta EVTS+1,x
+ jmp evs3
+evst: ldx EVNT
+ lda #0
+ sta EVTS,x
+ sta EVTS+1,x
+evs3: inx
+ inx
+ stx EVNT
+ jsr isalso
+ bne evs4
+ lda EVNT
+ cmp #6
+ bcc evs1
+ jmp cnderr
+evs4: ldx #5
+evs5: lda EVTS,x
  pha
- jmp evw
-evt: lda #0
- pha
+ dex
+ bpl evs5
+ lda EVNT
  pha
 evw: jsr next
  lda #K_WHEN
@@ -579,12 +808,20 @@ evw: jsr next
  lda #K_OTHER
  jsr iskw
  beq evoth
+ jsr unget
  lda #0
  sta CURFL
  sta CURFH
+ sta EVI
+evo1: lda #0
  sta NEGF
+ sta SUBJT
  tsx
- lda $0101,x
+ txa
+ clc
+ adc EVI
+ tax
+ lda $0103,x
  sta SUBJH
  ora $0102,x
  beq evc
@@ -594,16 +831,31 @@ evw: jsr next
  sta SUBJT
  lda #2
  sta RELM
-evc: jsr unget
+evc: jsr next
+ lda #<sany
+ ldx #>sany
+ jsr tcmpi
+ beq evo2
+ jsr unget
  jsr cond
- lda CURFL
+evo2: inc EVI
+ inc EVI
+ tsx
+ lda $0101,x
+ cmp EVI
+ beq evo3
+ bcc evo3
+ jsr isalso
+ beq evo1
+ jmp cnderr
+evo3: lda CURFL
  pha
  lda CURFH
  pha
  jsr stlist
  tsx
- ldy $0106,x
- lda $0105,x
+ ldy $010B,x
+ lda $010A,x
  tax
  tya
  jsr ejch
@@ -611,9 +863,9 @@ evc: jsr unget
  stx X7
  tsx
  lda X6
- sta $0106,x
+ sta $010B,x
  lda X7
- sta $0105,x
+ sta $010A,x
  pla
  tax
  pla
@@ -625,12 +877,33 @@ evend: lda #K_END_EVALUATE
  jsr iskw
  beq eve1
  jsr unget
-eve1: pla
- pla
+eve1: ldx #7
+eve2: pla
+ dex
+ bne eve2
  pla
  tax
  pla
  jmp patch
+EVNT: .byte 0
+EVI: .byte 0
+EVTS: .byte 0,0,0,0,0,0
+salso: .byte 4,$41,$4C,$53,$4F
+sany: .byte 3,$41,$4E,$59
+; Z=1 se o proximo simbolo e ALSO (senao devolve o simbolo)
+isalso: jsr next
+ lda #<salso
+ ldx #>salso
+ jsr tcmpi
+ beq isa9
+ jsr unget
+ lda #1
+isa9: rts
+tcmpi: ldy TT
+ cpy #T_ID
+ bne tci9
+ jmp tcmp
+tci9: rts
 if2: jsr unget
  jmp if2b
 ifbr: jsr next
@@ -1105,6 +1378,8 @@ tgts: jsr next
  lda TT
  cmp #T_ID
  bne tg9
+ jsr isrem
+ beq tg9
  jsr operand
  ldx NOPS
  lda #0
@@ -1422,6 +1697,7 @@ mdg: lda NOPS
 mdg1: lda NOPS
  sta NSRC
  jsr tgts
+ jsr remcl
  jsr needt
  jsr sizecl
  jsr bcbeg
@@ -1442,8 +1718,59 @@ mdg2: ldx #0
 mdg3: lda AMOD
  and #$7F
  jsr emit
- jsr bcall
+ jsr dvcall
  jmp bcend
+; V1.6: DIVIDE ... GIVING q REMAINDER r: r = dividendo - q * divisor (q como ficou guardado)
+srem: .byte 9,$52,$45,$4D,$41,$49,$4E,$44,$45,$52
+REMF: .byte 0
+REMD: .byte 0
+isrem: lda #<srem
+ ldx #>srem
+ jmp tcmp
+remcl: lda #0
+ sta REMF
+ jsr next
+ lda TT
+ cmp #T_ID
+ bne rmc0
+ jsr isrem
+ beq rmc1
+rmc0: jmp unget
+rmc1: jsr next
+ jsr operand
+ bcs rmce
+ ldx NOPS
+ lda #0
+ sta TFLG-1,x
+ stx REMF
+ rts
+rmce: jmp opinv
+dvcall: lda REMF
+ bne dvc1
+ jmp bcall
+dvc1: dec NOPS
+ jsr bcall
+ inc NOPS
+ ldx #0
+ lda AMOD
+ cmp #5
+ bne dvc2
+ inx
+dvc2: stx REMD
+ jsr bcpush
+ ldx NSRC
+ jsr bcpush
+ lda REMD
+ eor #1
+ tax
+ jsr bcpush
+ lda #4
+ jsr emit
+ lda #3
+ jsr emit
+ ldx REMF
+ dex
+ jmp bcst
 ; ---- COMPUTE destinos [ROUNDED] = expressao
 scomp: lda #0
  sta NSRC
@@ -1603,7 +1930,47 @@ excd: .byte 2,3,4,5,6
 ; precedencia por codigo (0..7)
 expr: .byte 0,0,1,1,2,2,3,4
 ; ================= PERFORM
-sperf: jsr next
+; V1.6: [WITH] TEST BEFORE|AFTER. Com AFTER o corpo vem antes do teste (VARYING so com 1 nivel)
+PTAFT: .byte 0
+stest: .byte 4,$54,$45,$53,$54
+ptest: lda #K_WITH
+ jsr iskw
+ beq ptt0
+ lda TT
+ cmp #T_ID
+ bne ptt9
+ lda #<stest
+ ldx #>stest
+ jsr tcmp
+ bne ptt9
+ jmp ptt2
+ptt0: jsr next
+ lda #<stest
+ ldx #>stest
+ jsr tcmp
+ bne pterr
+ptt2: jsr next
+ lda #K_AFTER
+ jsr iskw
+ bne ptt1
+ inc PTAFT
+ jmp next
+ptt1: lda #K_BEFORE
+ jsr iskw
+ bne pterr
+ jmp next
+ptt9: rts
+pterr: jmp slerr
+ptaft: lda PTAFT
+ beq ptt9
+ jmp emperf
+ptbody: lda PTAFT
+ bne ptt9
+ jmp emperf
+sperf: lda #0
+ sta PTAFT
+ jsr next
+ jsr ptest
  jsr pinchk
  bcs pfout
  jmp pinl
@@ -1628,7 +1995,8 @@ pf1: jsr next
  lda SP_+1
  sta PTHRU+1
  jsr next
-pf2: lda #K_UNTIL
+pf2: jsr ptest
+ lda #K_UNTIL
  jsr iskw
  bne pf3
  jmp puntil
@@ -1792,6 +2160,7 @@ puntil: lda OP
  sta VT
  lda OP+1
  sta VT+1
+ jsr ptaft
  lda #0
  sta CURFL
  sta CURFH
@@ -1804,7 +2173,7 @@ puntil: lda OP
  lda CURFL
  ldx CURFH
  jsr patch
- jsr emperf
+ jsr ptbody
  lda #$4C
  jsr emit
  lda VT
@@ -1870,6 +2239,7 @@ pv1: jsr resetops
  sta VT,x
  lda OP+1
  sta VT+1,x
+ jsr ptaft
  lda #0
  sta CURFL
  sta CURFH
@@ -1909,10 +2279,12 @@ pv3: lda CURFL
  lda VLEV
  cmp #2
  bcs pverr
+ lda PTAFT
+ bne pverr
  inc VLEV
  jmp pv1
 pv4: jsr unget
- jsr emperf
+ jsr ptbody
  ; incrementos, do nivel mais interno para fora
  lda VLEV
  sta EI

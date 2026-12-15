@@ -1,4 +1,4 @@
-COBOL-80 PARA TK-DOS 4 V1.5 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.6 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
                      TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
@@ -8,6 +8,8 @@ cobol/ldr.asm        carregador do COBRT.LIB: vai no inicio de todo .COM e do CO
 cobol/cb1..cb7.asm   compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de dados,
                      cb3 comum, cb4/cb5 procedimentos, cb6 arquivos, cb7 comandos novos da V1.4
                      na fase 2b), cbmsg.asm mensagens
+cobol/bank.asm       V1.6: troca de pedacos (bancos) da fase 2b: cb6+cb8 (arquivos, INITIALIZE)
+                     e cb9 (SEARCH, INSPECT, STRING, UNSTRING) lidos do COBOL.OVL quando usados
 cobol/cobfil.asm     COBFIL.LIB (arquivos sequencial, relativo, indexado)
 cobol/mod_*.asm      modulos que o compilador junta ao programa so quando usados
 cobol/deftest_entrega.py  lista de arquivos do disco de entrega (usada pelo build.py do TK-DOS 4)
@@ -95,3 +97,14 @@ V1.5 (15/12/2026): sintaxe moderna dos exemplos da internet
   tamanho do OVL). Coboldicas: 47 de 83 compilam (iguais a V1.4). 576 fontes da internet
   (Rosetta Code e 2 repositorios): 91 compilam na V1.5, 69 na V1.4, nenhum perdido
   (mede so se compila). Testado so no simulador.
+
+V1.6 (15/12/2026):
+- bank.asm, cb8.asm, cb9.asm, cbuild.py: comandos de arquivo, INITIALIZE, SEARCH, INSPECT, STRING e
+  UNSTRING saem da fase 2b residente e viram 2 bancos lidos do COBOL.OVL numa janela antes de $C000.
+- cb4.asm: END PROGRAM, PERFORM WITH TEST BEFORE/AFTER, DIVIDE ... REMAINDER, EVALUATE com ALSO e ANY,
+  mesmo nome de paragrafo em secoes diferentes, END-ADD/END-DISPLAY e os outros END- de comando.
+- cb2.asm: VALUE "texto" sem PICTURE (tambem em grupo com campos dentro), USAGE BINARY/COMP-4/COMP-5,
+  ID DIVISION, REMARKS. cb7.asm: FUNCTION UPPER-CASE, LOWER-CASE, TRIM [LEADING|TRAILING].
+- mod_dat.asm: ACCEPT FROM DAY-OF-WEEK. crt_parts.py: o sinal embutido so e desfeito em campo numerico
+  com sinal (antes, p a z minusculas e { | } ~ viravam numeros ou sinais no DISPLAY e no MOVE).
+- Programas da V1.5 precisam ser compilados de novo (COBRT.LIB mudou). Testado so no simulador.

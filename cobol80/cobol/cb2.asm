@@ -22,10 +22,14 @@ IXBASE = $0E00
 compile: lda #0
  sta GBF
  jsr next
+ lda #<sid
+ ldx #>sid
+ jsr tcmpid
+ beq cpid
  lda #K_IDENTIFICATION
  jsr iskw
  bne cp0
- lda #K_DIVISION
+cpid: lda #K_DIVISION
  jsr expkw
  jsr expper
  jsr next
@@ -50,15 +54,26 @@ cp1: jsr next
  lda TT
  cmp #T_PER
  beq idp
+ cmp #T_EOF
+ beq ideof
+ cmp #T_KW
+ bne cp1
+ lda TFIRST
+ beq cp1
  jsr unget
 ; paragrafos opcionais da IDENTIFICATION (texto livre ate o proximo paragrafo)
 idp: jsr next
  lda TT
  cmp #T_KW
+ beq idp1
+ lda #<srmk
+ ldx #>srmk
+ jsr tcmpid
  bne iderr
- jsr idpar
+ beq idrm
+idp1: jsr idpar
  bcs id3
- jsr expper
+idrm: jsr expper
 id2: jsr next
  lda TT
  beq ideof
@@ -104,6 +119,14 @@ ip0: lda TK
  rts
 ip1: clc
  rts
+; V1.6: ID DIVISION, REMARKS
+sid: .byte 2,$49,$44
+srmk: .byte 7,$52,$45,$4D,$41,$52,$4B,$53
+tcmpid: ldy TT
+ cpy #T_ID
+ bne tci9
+ jmp tcmpp
+tci9: rts
 idtab: .byte K_AUTHOR,K_INSTALLATION,K_DATE_WRITTEN,K_DATE_COMPILED,K_SECURITY
 ; ENVIRONMENT DIVISION: (marco 1) ignorada ate DATA ou PROCEDURE DIVISION
 denv: lda #K_DIVISION
@@ -260,6 +283,8 @@ dc0: jsr next
  jmp dend
 dc1: cmp #T_KW
  beq dc2
+ jsr usgid
+ bcc dcuid
 dcerr: lda #<mclau
  ldx #>mclau
  jmp cerr
@@ -285,7 +310,14 @@ dc4: cmp #K_USAGE
  bne dc5
  jsr optis
  jsr next
- lda TK
+ lda TT
+ cmp #T_ID
+ bne dc4k
+ jsr usgid
+ bcs dcerr
+dcuid: ldx #$80
+ jmp dcusg
+dc4k: lda TK
 dc5: cmp #K_DISPLAY
  bne dc5a
  jmp dc0
@@ -384,6 +416,77 @@ nv1: cpx TL
  jmp nv1
 nv2: lda X0
  rts
+; V1.6: VALUE "texto" sem PIC vira PIC X(tamanho do texto)
+vpic: ldy #0
+ lda EVLEN
+vp1: cmp #100
+ bcc vp2
+ sbc #100
+ iny
+ bne vp1
+vp2: sty TB+2
+ ldy #0
+vp3: cmp #10
+ bcc vp4
+ sbc #10
+ iny
+ bne vp3
+vp4: ora #$30
+ sta TB+4
+ tya
+ ora #$30
+ sta TB+3
+ lda TB+2
+ ora #$30
+ sta TB+2
+ lda #$58
+ sta TB
+ lda #$28
+ sta TB+1
+ lda #$29
+ sta TB+5
+ lda #6
+ sta TL
+ jsr pic
+ lda #1
+ sta EPIC
+ rts
+; V1.6: USAGE BINARY, COMP-4, COMP-5 = COMP. C=0 se o simbolo atual e um deles
+ubin: .byte 6,$42,$49,$4E,$41,$52,$59
+uc4: .byte 6,$43,$4F,$4D,$50,$2D,$34
+uc5: .byte 6,$43,$4F,$4D,$50,$2D,$35
+usgid: lda TT
+ cmp #T_ID
+ bne usg9
+ lda #<ubin
+ ldx #>ubin
+ jsr tcmpp
+ beq usg0
+ lda #<uc4
+ ldx #>uc4
+ jsr tcmpp
+ beq usg0
+ lda #<uc5
+ ldx #>uc5
+ jsr tcmpp
+ beq usg0
+usg9: sec
+ rts
+usg0: clc
+ rts
+tcmpp: sta W
+ stx W+1
+ ldy #0
+ lda (W),y
+ cmp TL
+ bne tcp9
+ tay
+tcp1: lda (W),y
+ cmp TB-1,y
+ bne tcp9
+ dey
+ bne tcp1
+tcp9: rts
 ; fim da entrada: fecha grupos, aloca
 dend: lda ESYML
  sta SP_
@@ -400,7 +503,26 @@ dend: lda ESYML
  sta (SP_),y
  lda EPIC
  bne dn3
- ; grupo
+ lda EVTY
+ cmp #1
+ bne dngr
+ lda ELVL
+ cmp #77
+ beq dnvp
+ sta VPL
+ lda SP_
+ sta VPSL
+ lda SP_+1
+ sta VPSH
+ lda OP
+ sta VPA
+ lda OP+1
+ sta VPA+1
+ lda EVLEN
+ sta VPN
+dnvp: jsr vpic
+ jmp dn3
+dngr: ; grupo
  lda ELVL
  cmp #77
  beq dnpic
@@ -532,7 +654,15 @@ dn3f:
  lda RDSP
  beq dn3n
  jmp dn5x
-dn3n: ldy #2
+dn3n: lda OP+1
+ cmp GVH
+ bcc dn3sk
+ bne dn3n0
+ lda OP
+ cmp GVL
+ bcs dn3n0
+dn3sk: jmp dn5x
+dn3n0: ldy #2
  lda (SP_),y
  and #7
  cmp #C_NUM
@@ -672,7 +802,8 @@ dcl2: dex
  dex
  stx RDSP
  jmp dcl1
-dcl9: lda DCLV
+dcl9: jsr vpconv
+ lda DCLV
 closegrp: sta X4
 cg1: ldx LVSP
  beq cg9
@@ -702,6 +833,53 @@ cg1: ldx LVSP
  stx LVSP
  jmp cg1
 cg9: rts
+; V1.6: grupo com VALUE "texto": o item foi feito X(n); se o proximo item e filho (nivel maior, ate 49),
+; ele volta a ser grupo no mesmo endereco e os filhos dentro do texto nao recebem valor inicial proprio
+VPL: .byte 0
+VPSL: .byte 0
+VPSH: .byte 0
+VPA: .word 0
+VPN: .byte 0
+GVL: .byte 0
+GVH: .byte 0
+vpconv: lda VPSH
+ beq vpc9
+ lda DCLV
+ cmp #50
+ bcs vpc8
+ cmp VPL
+ bcc vpc8
+ beq vpc8
+ ldx LVSP
+ cpx #48
+ bcs vpc8
+ lda VPL
+ sta LVST,x
+ lda VPSL
+ sta LVST+1,x
+ sta W
+ lda VPSH
+ sta LVST+2,x
+ sta W+1
+ inx
+ inx
+ inx
+ stx LVSP
+ ldy #2
+ lda #C_GRP
+ sta (W),y
+ lda VPA
+ sta OP
+ clc
+ adc VPN
+ sta GVL
+ lda VPA+1
+ sta OP+1
+ adc #0
+ sta GVH
+vpc8: lda #0
+ sta VPSH
+vpc9: rts
 ; ================= PICTURE em TB/TL -> PCLS, PLENL/H, PSCL, PSGN
 pic: lda DPCH
  cmp #$2C
@@ -1219,10 +1397,17 @@ orp3: dec RTOT+2
 orp4: lda RTOT
  ora RTOT+1
  beq orp9
- ldy #0
+ lda OP+1
+ cmp GVH
+ bcc orp4s
+ bne orp4c
+ lda OP
+ cmp GVL
+ bcc orp4s
+orp4c: ldy #0
  lda (W),y
  sta (OP),y
- inc W
+orp4s: inc W
  bne orp5
  inc W+1
 orp5: inc OP

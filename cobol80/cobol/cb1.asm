@@ -30,6 +30,7 @@ T_EQ = 13
 T_GT = 14
 T_LT = 15
 T_OTH = 16
+T_ENDX = 17
 C_ALN = 0
 C_NUM = 1
 C_NED = 2
@@ -952,7 +953,10 @@ zgb1: lda TB-1,x
  lda #T_KW
  sta TT
  rts
-wdi2: lda #T_ID
+wdi2: jmp (WHOOK)
+; V1.6: a fase 2 troca WHOOK para reconhecer END-ADD, END-DISPLAY ...
+WHOOK: .word wdi3
+wdi3: lda #T_ID
  sta TT
  rts
 mgob: .byte $47,$4F,$42,$41,$43,$4B

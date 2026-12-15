@@ -1,0 +1,35 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. NOVOS16.
+      * NOVIDADES DA V1.6 DO COBOL-80 PARA TK-DOS 4
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 NOME     PIC X(20) VALUE "   maria silva".
+       01 SAIDA    PIC X(20).
+       01 N        PIC 99.
+       01 Q        PIC 99.
+       01 R        PIC 99.
+       01 DIA      PIC 9.
+       01 TAB-DIAS VALUE "SEGTERQUAQUISEXSABDOM".
+          05 NDIA  PIC XXX OCCURS 7.
+       01 CONT     USAGE BINARY PIC 9(4) VALUE 0.
+       PROCEDURE DIVISION.
+       INICIO.
+           DISPLAY "COBOL-80 V1.6 - NOVIDADES"
+           MOVE FUNCTION TRIM(NOME) TO SAIDA
+           DISPLAY "(" FUNCTION UPPER-CASE(SAIDA) ")"
+           PERFORM WITH TEST AFTER UNTIL CONT > 2
+              ADD 1 TO CONT END-ADD
+           END-PERFORM
+           DISPLAY "VOLTAS: " CONT
+           DIVIDE 17 BY 5 GIVING Q REMAINDER R
+           DISPLAY "17 / 5 = " Q " RESTO " R
+           MOVE 7 TO N
+           EVALUATE TRUE ALSO R
+              WHEN N > 5 ALSO 2 DISPLAY "GRANDE E RESTO 2"
+              WHEN N > 5 ALSO ANY DISPLAY "GRANDE"
+              WHEN OTHER DISPLAY "PEQUENO"
+           END-EVALUATE
+           ACCEPT DIA FROM DAY-OF-WEEK
+           DISPLAY "HOJE: " NDIA(DIA)
+           STOP RUN.
+       END PROGRAM NOVOS16.

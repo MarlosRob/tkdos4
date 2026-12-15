@@ -2461,9 +2461,13 @@ mf1: lda T2
 mf3: rts
 ; digito com sinal embutido ($70-$79) volta a ser '0'-'9'
 
+; V1.6: so desfaz o sinal embutido se a origem e numerica com sinal (texto com p-z fica como esta)
 unov: pha
- and #$F0
- cmp #$70
+ ldy #4
+ lda (D1),y
+ ldy #0
+ and #$47
+ cmp #$41
  bne uo1
  pla
  and #$3F

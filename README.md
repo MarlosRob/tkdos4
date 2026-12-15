@@ -34,10 +34,10 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.5**, 15 Dec 2026,
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.6**, 15 Dec 2026,
 built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
 sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING` and screen handling. Fixed-format
-sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted. Modern syntax (V1.5): `>>` directives skipped, optional IDENTIFICATION DIVISION, `LOCAL-STORAGE`, `GOBACK`.
+sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted. Modern syntax (V1.5): `>>` directives skipped, optional IDENTIFICATION DIVISION, `LOCAL-STORAGE`, `GOBACK`. V1.6: `END PROGRAM`, `PERFORM WITH TEST`, `REMAINDER`, `EVALUATE ... ALSO`, group `VALUE`, `BINARY`, `UPPER-CASE`/`LOWER-CASE`/`TRIM`, `END-ADD` and other scope terminators, `DAY-OF-WEEK`.
 Version 1.3 adds `SELECT ... ASSIGN TO 'NAME.DAT'`, `EVALUATE`, `END-IF`, `END-READ`, `CONTINUE`, `>=`/`<=` and inline
 `PERFORM`; the file, date and `ACCEPT` modules now run at $6800-$6FFF, so programs up to 6,592 bytes of code and data fit.
 Programs compiled with 1.2 must be recompiled (the runtime library `COBRT.LIB` changed).

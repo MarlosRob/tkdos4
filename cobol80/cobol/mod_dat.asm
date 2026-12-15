@@ -8,6 +8,12 @@ r_date: jsr getp
  jsr nxb
  sta IX3
  ldx #0
+ ; V1.6: 5 = DAY-OF-WEEK (1 segunda ... 7 domingo)
+ cmp #5
+ bne dwn
+ sta DWF
+ jmp xdt1
+dwn:
  ; V1.4: 3 = DATE YYYYMMDD, 4 = DAY YYYYDDD: seculo antes do ano
  cmp #3
  bcc dtn
@@ -60,8 +66,42 @@ dt1b: cpy #2
  bne dt1a
  inc IW+1
  jmp dt1a
-dt2: jsr xdd3
+dt2: lda DWF
+ bne dwk
+ jsr xdd3
  jmp dt9
+; 1/1/1980 foi terca: dia = ((dia do ano + ano + (ano+3)/4) mod 7) + 1, ano contado de 1980
+dwk: lda #0
+ sta DWF
+ lda CLKB+5
+ clc
+ adc #3
+ lsr a
+ lsr a
+ clc
+ adc CLKB+5
+ clc
+ adc IW
+ sta IW
+ bcc dwk1
+ inc IW+1
+dwk1: lda IW
+ sec
+ sbc #7
+ tay
+ lda IW+1
+ sbc #0
+ bcc dwk2
+ sta IW+1
+ sty IW
+ jmp dwk1
+dwk2: lda IW
+ clc
+ adc #$31
+ sta IBUF,x
+ inx
+ jmp dt9
+DWF: .byte 0
 dt3: lda CLKB+2
  jsr xdd2
  lda CLKB+1
