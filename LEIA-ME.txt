@@ -169,6 +169,40 @@ Tudo testado so no simulador (py65 + modelo do Disk II e modelo do SDisk II), na
   6. EDIT: linha de ajuda em portugues cabia fora da caixa.
   Diferenca que continua: COPY com curinga no nome de destino (COPY *.TXT *.BAK) nao existe.
 
+TK-DOS 4 - EDICAO EM INGLES (13/12/2026)
+Tudo testado so no simulador (py65 + modelo do Disk II), nao no TK2000 real nem no MiSTer.
+
+O QUE E
+  O mesmo codigo da versao e (abaixo) com todas as mensagens da tela em ingles. Nada mudou na logica.
+  O CHANGELOG.txt e este historico em ingles, com as mensagens como aparecem no disco em ingles.
+COMO E MONTADA
+  lang_en.py tem a tabela dos textos da tela (portugues -> ingles, cerca de 230 entradas) e alguns remendos de codigo.
+  build.py e extras.py leem cada fonte por lang_en.rd(): com LANG_TK=EN os textos sao trocados na montagem;
+  sem ele os fontes sao usados como estao e o disco em portugues sai igual byte a byte ao da versao e.
+    LANG_TK=EN BOOT=1 SYS=sys_shell.asm OUT=disco.dsk python3 -I build.py   (DEFTEST=extras_t11.py para o disco de teste)
+  A montagem confere se todas as entradas da tabela foram usadas ("EN: textos nao usados: []").
+DIFERENCAS PARA O DISCO EM PORTUGUES
+  Sim e Y em vez de S (FORMAT, DISKCOPY, COPY "FORMATAR AGORA?", DEL *.*, EDIT "GRAVAR MUDANCAS?", DEFRAG do SCANDISK).
+  Milhar com virgula (91,392 BYTES FREE) em vez de ponto.
+  Pastas aparecem como <DIR>. Dias da semana e menus em ingles (EDIT: FILE / EDIT / HELP).
+  Arquivos de exemplo: BATCH.BAT (era LOTE.BAT), TEST.BAT (TESTE.BAT), README.TXT (LEIA.TXT), DATA.BIN (DADOS.BIN),
+  LONG.COM (LONGO.COM). O AUTOEXEC.BAT mostra "WELCOME TO THE NEW TK-DOS FOR THE TK2000".
+  Tamanhos: TKDOS4.SYS 3.078 B (3.113 em portugues), FORMAT.COM 4.094 B (igual), estagio 2 3.839 B (igual).
+DEFEITO ACHADO NO TESTE E CORRIGIDO
+  A primeira linha da caixa de ajuda do EDIT tinha 38 letras e passava da caixa (cabem 33). Agora e
+  "ARROWS MOVE; CTRL-G = LEFT". A linha em portugues "SETAS DIR/CIMA/BAIXO MOVEM; CTRL-G ESQ" tambem tem 38 letras.
+TESTES (simulador; cada linha e uma execucao)
+  - Partida, AUTOEXEC, PAUSE, DATE, TIME, VER, DIR, DIR /W, DIR /P, DIR /S, TYPE, FREE, CD DOS, CD .., MEM, LABEL WORK,
+    MD, COPY para pasta, DEL *.BIN, DEL *.* respondido N, BAD COMMAND, FILE NOT FOUND, FOLDER IS NOT EMPTY.
+  - TIME 25:00:00 -> INVALID TIME e pergunta de novo.
+  - FORMAT no mesmo disco, Y, nome "MY DISK": 143.360 / 33.280 / 110.080 bytes, 7 arquivos.
+  - Dois drives: FORMAT B: (nome DATA), DIR B:, CHKDSK B: (sem erros), DISKCOPY A: B: (COPY COMPLETE, NO ERRORS),
+    DIR B:/W, FREE B:.
+  - Disco de teste: SCANDISK (560 setores lidos, 0 com erro), DEL DATA.BIN, SCANDISK + DEFRAG com Y (50 arquivos
+    movidos), CHKDSK sem erros.
+  - EDIT: menu FILE e caixa de teclas do HELP, telas conferidas.
+NAO TESTADO: TK2000 real e MiSTer (tempo real de disco, teclado real, troca fisica de disco).
+
 TK-DOS 4 - VERSAO e (13/12/2026): NOME DO DISCO NO FORMAT, FERRAMENTAS DE DISCO NO DISCO FORMATADO,
 CHKDSK E SCANDISK COM A: E B:
 Tudo testado so no simulador (py65 + modelo do Disk II), nao no TK2000 real nem no MiSTer.

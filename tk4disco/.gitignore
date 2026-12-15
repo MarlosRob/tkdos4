@@ -1,0 +1,5 @@
+build_en/
+*.pdb
+/TK4DISCO*.exe
+/tk4cli*
+!/tk4cli.c

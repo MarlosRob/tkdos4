@@ -73,7 +73,7 @@ for t in ['A impressora sai na tela. AFTER ADVANCING PAGE limpa a tela. BEFORE A
  'Não existem nesta versão: CALL, ALTER, EXHIBIT, READY/RESET TRACE, USE, DECLARATIVES, SORT, SCREEN SECTION, CORRESPONDING, DISPLAY AT (o compilador avisa "AINDA NAO SUPORTADO"), nem LINAGE no FD.',
  'Abrir para leitura um arquivo que não existe dá estado 91. Sem FILE STATUS, o programa para com "ERRO NO ARQUIVO nome: ESTADO 91".',
  'PICTURE com P (escala) não é aceita.',
- 'No EVALUATE não são aceitos ALSO, THRU nem dois WHEN seguidos sem comando entre eles.',
+ 'No EVALUATE não são aceitos THRU nem dois WHEN seguidos sem comando entre eles (ALSO é aceito desde a V1.6).',
  'PERFORM aceita até 63 níveis um dentro do outro (no 64º o programa para com "ERRO: PERFORM ANINHADO DEMAIS").',
  'O TK2000 não desenha | (aparece como &lt;), { } ~ nem letras minúsculas.',
  'Escrever na última coluna da última linha não rola a tela. A tela tem 40 colunas: linha maior continua na linha de baixo (na V1.2, na última linha da tela, o que passava da coluna 40 se perdia).']:

@@ -1,0 +1,130 @@
+COBOL-80 FOR TK-DOS 4 V1.6 - SOURCES
+(English version of LEIAME.txt)
+
+cobol/cbuild.py      builds COBOL.COM, COBOL.OVL, COBRT.LIB and COBFIL.LIB:
+                     TKDOS=<folder with the TK-DOS 4 version l sources> python3 cbuild.py
+cobol/mkcrt.py       generates crt.asm (run-time routines) from the crt_*.asm parts
+                     crt.asm becomes COBRT.LIB (loaded from $AB00 to $BFFF)
+cobol/ldr.asm        COBRT.LIB loader: placed at the start of every .COM and of COBOL.COM
+cobol/cb1..cb7.asm   compiler (cb1 loading and overlay, cb2/cb2c/cb2f data division,
+                     cb3 common, cb4/cb5 procedure division, cb6 files, cb7 V1.4 new statements
+                     in phase 2b), cbmsg.asm messages
+cobol/bank.asm       V1.6: bank switching for phase 2b: cb6+cb8 (files, INITIALIZE)
+                     and cb9 (SEARCH, INSPECT, STRING, UNSTRING) read from COBOL.OVL when used
+cobol/cobfil.asm     COBFIL.LIB (sequential, relative and indexed files)
+cobol/mod_*.asm      modules the compiler adds to a program only when it uses them
+cobol/deftest_entrega.py  file list of the release disk (used by the TK-DOS 4 build.py)
+cobol/sim.py, t_m1.py     simulator and test script (need the TK-DOS 4 sources)
+cobol/exemplos*, testes_m5  test programs used in milestones 1 to 5
+cobol/regressao      V1.1 scripts: compare V1.0 x V1.1 screens, measure start-up time, release disk
+ferramentas/          list of reserved words taken from the original COBOL-80, and the guide generator
+
+Release disk: in the TK-DOS 4 (version l) source folder,
+BOOT=1 SYS=sys_shell.asm OUT=COBOL80_TKDOS4.dsk DEFTEST=.../cobol/deftest_entrega.py python3 build.py
+Tested only in the TK-DOS 4 simulator.
+
+ENGLISH EDITION (15/12/2026)
+What it is: the same V1.6 compiler, with every message of the compiler (COBOL.COM, COBOL.OVL)
+and of the runtime (COBRT.LIB, COBFIL.LIB) in English. Files in bin/EN; guide in
+bin/COBOL80_TKDOS4_guide_EN.pdf (generator ferramentas/guia_pdf_en.py).
+How it is built: LANG_CB=EN TKDOS=<TK-DOS 4 folder> python3 cbuild.py. cbuild.py passes every source
+through cobol/lang_en_cb.py, which swaps the text only on .asc lines (73 pairs); the build stops if any
+pair is not found. Output goes to cobol/en/. Without LANG_CB=EN the build gives the Portuguese files,
+byte-identical to V1.6 (compared on 15/12/2026).
+Differences: a program compiled by the English compiler needs the English COBRT.LIB, and a program
+compiled by the Portuguese compiler needs the Portuguese one; mixing them gives
+"ERROR: COBRT.LIB FROM ANOTHER VERSION" (compile again). The example programs (OLA, CALC, TABUADA,
+TELA, AGENDA, ESTOQUE, CLIENTES, RELAT, NOTAS, DATAS, TEXTO, MODERNO, NOVOS16) still show their own
+texts in Portuguese. The English disk is built with LANG_TK=EN on the TK-DOS 4 side as well.
+Fits: COBOL.COM 3,822 bytes, COBRT.LIB 5,374 bytes still at $AB00 (measured by the assembler).
+Tested in the simulator (15/12/2026): English disk with TK-DOS 4 version l in English: COBOL OLA shows
+"COBOL-80 FOR TK-DOS 4 V1.6", "COMPILING OLA.CBL", "SAVED: OLA.COM", "608 BYTES, 21 LINES"; OLA runs;
+COBOL ERRO1 shows "ERROR IN LINE 9: UNDEFINED NAME (NADA)".
+Not tested: the other messages one by one, programs with files, a real TK2000.
+
+V1.2 (14/12/2026):
+- cb1.asm: columns 1 to 6 accept digits or blanks; * or / in column 7 is a comment;
+  in fixed format anything past column 72 is ignored (sources from the internet compile).
+- cb3.asm: an error while writing the .COM shows in parentheses the DOS code, track, sector,
+  headers read, read counter (high and low) and drive, in hexadecimal.
+- cbmsg.asm: V1.2 banner. Built with the TK-DOS 4 version l sources.
+- Regression: 31 simulator programs with the same screens as V1.1 (only the free space changes).
+
+V1.3 (14/12/2026):
+- cb2f.asm: SELECT ... ASSIGN TO 'name' (file name in quotes); FILE-ID accepted the same
+  way; LABEL RECORD may be missing in the FD.
+- kwgen.py and cb4.asm: EVALUATE (TRUE or a variable, WHEN, WHEN OTHER, END-EVALUATE),
+  CONTINUE, END-IF, >= and <=, inline PERFORM (UNTIL, VARYING, TIMES) with END-PERFORM.
+  Fixed in cb4: the SECTION level was lost when the next item was read.
+- cb6.asm: END-READ.
+- crt_ctl.asm: PERFORM accepts 63 levels; the 64th stops with "ERRO: PERFORM ANINHADO DEMAIS".
+  Temporary stack moved to $1080 (crt_head.asm).
+- ldr.asm, cbuild.py and cb5.asm: file, date and ACCEPT modules run at $6800-$6FFF;
+  the loader copies them there when the program starts. Programs of up to 6,592 bytes of code
+  and data (before, PROG023A, 7,811 bytes, gave PROGRAMA GRANDE DEMAIS).
+- crt_head/crt_pos/mod_acp: a line longer than 40 columns on the last screen line wraps
+  to the next line, as on the other lines (before, whatever passed column 40 was lost).
+- cbmsg.asm: V1.3 banner. COBRT.LIB changed: V1.2 programs must be compiled again.
+- cobol/testes_v13: T1 to T5, V1.3 test programs (deftest_v13.py builds the disk).
+- Regression: 31 simulator programs with the same text as V1.2 (only version and
+  sizes change); CANTO and CANTO2 screens identical pixel by pixel. Tested only in the simulator.
+
+V1.4 (14/12/2026):
+- New compiler phase 2b (cb6+cb7 at $AB00, the COBRT.LIB area during compilation).
+- cb6.asm: NOT AT END and NOT INVALID KEY; END-WRITE.
+- cb1.asm: *> comments, accented letters become plain letters, continuation line (-),
+  COPY of a file on disk (copybook).
+- cb2/cb2f: OCCURS at level 01, RECORD CONTAINS, DECIMAL-POINT IS COMMA.
+- cb4/cb7: IF ... THEN; INITIALIZE (with REPLACING); reference modification NAME(start:length);
+  arithmetic inside conditions and subscripts (IF A + B > C, N(I) > N(I + 1));
+  INSPECT LEADING and INSPECT over several lines; LENGTH OF; FUNCTION LENGTH and REVERSE;
+  SEARCH and SEARCH ALL (AT END, WHEN, END-SEARCH); SET condition TO TRUE;
+  EXIT PERFORM and EXIT PARAGRAPH; ACCEPT FROM DATE YYYYMMDD and DAY YYYYDDD.
+- mod_fn.asm (new module): FUNCTION MOD, INTEGER, ORD, INTEGER-OF-DATE and RANDOM.
+- crt_calc.asm: comparison of expressions (operation 10) and call to the functions module.
+  COBRT.LIB changed: V1.3 programs must be compiled again.
+- Limits: a condition starting with an expression in parentheses ((A + B) * 2 = 26) gives
+  CONDICAO INVALIDA; SEARCH ALL searches sequentially; SEARCH without VARYING; SET condition
+  TO TRUE without subscript; FUNCTION REVERSE only on a field without OCCURS up to 255 bytes;
+  numeric FUNCTIONs only inside an expression; RANDOM is seeded from the TK-DOS clock.
+- cobol/testes_v14: V1.4 test programs (N1 N2W X1 X2 D1 L1 C1 CP1 I1 DC1 R1 R2
+  E1 E2 IN1 FN1 S1).
+- Regression: 31 simulator programs and T1-T5 with the same text as V1.3 (only version
+  and sizes change). Programs from the Coboldicas repository (83): 14 compile in V1.3 and 47 in V1.4
+  (simulator; measures only whether they compile, not whether they run correctly). Tested only in the simulator.
+
+V1.4 ON THREE DISKS (14/12/2026)
+Each disk: complete TK-DOS 4 + compiler + part of the examples.
+ DISCO1_BASICO   OLA, CALC, TABUADA, TELA          43,008 bytes free
+ DISCO2_ARQUIVOS AGENDA, ESTOQUE, CLIENTES, RELAT  39,424 bytes free
+ DISCO3_V14      NOTAS, DATAS, TEXTO (new)         43,520 bytes free
+New examples in cobol/exemplos_v14. Build: cobol/deftest_3d.py (env EXS).
+Tested only in the simulator.
+
+V1.5 (15/12/2026): modern syntax of the internet examples
+- cb1.asm: >> lines (>>SOURCE FORMAT FREE and others) are skipped; GOBACK works as
+  STOP RUN; rule for columns 1-6: digits only = sequence number (fixed format),
+  letters and digits mixed = free format. Fix: in free format, a level number
+  in columns 5-6 (e.g. "    10 COD") is no longer taken as a sequence number.
+- cb2.asm: IDENTIFICATION DIVISION optional (a program may start at PROGRAM-ID); period after
+  the program name optional; LOCAL-STORAGE SECTION accepted as WORKING-STORAGE.
+- cbmsg.asm: V1.5 banner. COBRT.LIB and COBFIL.LIB are the same as V1.4: V1.4 programs
+  do NOT need to be compiled again. COBOL.OVL grew 256 bytes (29,184).
+- cobol/exemplos_v15/MODERNO.CBL: example with the new syntax.
+- Three disks: DISCO1 42,752, DISCO2 39,168, DISCO3_V15 (NOTAS, DATAS, TEXTO, MODERNO)
+  42,752 bytes free.
+- Regression: V1.4 tests, T1-T5 and the 31 simulator programs with the same text (only the
+  OVL size changes). Coboldicas: 47 of 83 compile (same as V1.4). 576 sources from the internet
+  (Rosetta Code and 2 repositories): 91 compile in V1.5, 69 in V1.4, none lost
+  (measures only whether they compile). Tested only in the simulator.
+
+V1.6 (15/12/2026):
+- bank.asm, cb8.asm, cb9.asm, cbuild.py: file statements, INITIALIZE, SEARCH, INSPECT, STRING and
+  UNSTRING leave the resident phase 2b and become 2 banks read from COBOL.OVL into a window below $C000.
+- cb4.asm: END PROGRAM, PERFORM WITH TEST BEFORE/AFTER, DIVIDE ... REMAINDER, EVALUATE with ALSO and ANY,
+  the same paragraph name in different sections, END-ADD/END-DISPLAY and the other statement END-s.
+- cb2.asm: VALUE "text" without PICTURE (also in a group with fields inside), USAGE BINARY/COMP-4/COMP-5,
+  ID DIVISION, REMARKS. cb7.asm: FUNCTION UPPER-CASE, LOWER-CASE, TRIM [LEADING|TRAILING].
+- mod_dat.asm: ACCEPT FROM DAY-OF-WEEK. crt_parts.py: the embedded sign is only undone in a signed
+  numeric field (before, lowercase p to z and { | } ~ became digits or signs in DISPLAY and MOVE).
+- V1.5 programs must be compiled again (COBRT.LIB changed). Tested only in the simulator.

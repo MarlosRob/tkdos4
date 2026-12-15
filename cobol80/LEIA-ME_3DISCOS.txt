@@ -1,0 +1,19 @@
+COBOL-80 V1.6 PARA TK-DOS 4 - TRES DISCOS
+
+Cada disco tem o TK-DOS 4 completo, o compilador (COBOL.COM, COBOL.OVL,
+COBFIL.LIB, COBRT.LIB) e parte dos exemplos. Todos dao partida sozinhos.
+
+DISCO1_BASICO   : OLA, CALC, TABUADA, TELA                40.704 bytes livres
+DISCO2_ARQUIVOS : AGENDA, ESTOQUE, CLIENTES, RELAT        37.120 bytes livres
+DISCO3_V16      : NOTAS, DATAS, TEXTO, MODERNO, NOVOS16   39.168 bytes livres
+
+Espaco livre no disco novo, antes de compilar (simulador).
+Novo na V1.6: END PROGRAM, ID DIVISION, REMARKS, PERFORM WITH TEST,
+DIVIDE ... REMAINDER, EVALUATE ... ALSO / ANY, VALUE "texto" sem PICTURE
+(tambem em grupo), USAGE BINARY / COMP-4 / COMP-5, FUNCTION UPPER-CASE,
+LOWER-CASE e TRIM, END-ADD, END-DISPLAY e os outros END- de comando,
+ACCEPT FROM DAY-OF-WEEK, mesmo nome de paragrafo em secoes diferentes.
+Correcao: letras minusculas p a z e os sinais { | } ~ em texto nao viram
+mais numeros ou outros sinais no DISPLAY e no MOVE.
+Programas da V1.5 precisam ser compilados de novo (COBRT.LIB mudou).
+Testado so no simulador.

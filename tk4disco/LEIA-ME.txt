@@ -36,6 +36,8 @@ LIMITES (do TK4FS)
 
 REQUISITOS
   Windows 10 ou 11, 64 bits. Um arquivo so (TK4DISCO.exe), sem instalacao.
+  Edicao em ingles (15/12/2026): TK4DISCO_EN.exe e tk4cli_en.exe, mesmo codigo com os textos da tela em ingles
+  (lang_en.py troca os textos na montagem; milhar com virgula). Explicacao em ingles em README_EN.txt.
   tk4cli.exe e o mesmo motor na linha de comando:  tk4cli DISCO.dsk dir | put | get | del | md
 
 TESTADO (Wine no Linux, NAO num Windows de verdade)

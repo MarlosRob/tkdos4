@@ -22,7 +22,14 @@ def longbr(src,org):
             n+=1; lb='_LB%d'%n
             L[ln-1]='%s%s %s\n jmp %s\n%s:'%(mm.group(1),INV[mm.group(2).upper()],lb,mm.group(3),lb)
             src='\n'.join(L)
-def rd(n): return open(os.path.join(HERE,n)).read()
+EN=os.environ.get('LANG_CB')=='EN'   # edicao em ingles: textos da tela trocados por lang_en_cb.py
+OUTD=os.path.join(HERE,'en') if EN else HERE
+os.makedirs(OUTD,exist_ok=True)
+def rd(n):
+    s=open(os.path.join(HERE,n)).read()
+    if EN:
+        import lang_en_cb; s=lang_en_cb.tr(n,s)
+    return s
 def dupchk(src,what):
     import collections
     seen=collections.Counter()
@@ -194,9 +201,11 @@ ent: sta $C05B
     info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
     if verbose: print('livre: parte A %d, comum %d, fase 2b $%04X-$%04X (livre %d); janela $%04X: bancos %s (livre %s)'%(bs['OVLBEG']-bs['ENDA'],bs['PHBEG']-bs['ENDC'],libbase,libbase+len(p3)-1,winb-libbase-len(p3),winb,[len(b) for b in bimg],[0xC000-winb-len(b) for b in bimg]))
     if verbose: print('COBOL.COM %d bytes: biblioteca %d, parte A %d ($C200-$%04X); comum $%04X-$%04X; fase 1 $%04X-$%04X (livre %d); fase 2 $%04X-$%04X (livre %d); COBOL.OVL %d setores; modulos %s'%(len(com),len(crt),len(body),0xC200+len(body)-1,ob,ph-1,ph,end1-1,0xFFFA-end1,ph,end2-1,0xFFFA-end2,n1+n2+secs,' '.join('%s %dB(%d rel)'%(m[6],m[3],m[7]) for m in mtab)))
+    if EN:
+        import lang_en_cb; f=lang_en_cb.nao_usados(); assert not f,'EN: textos nao usados: %s'%f
     return com,info
 if __name__=='__main__':
     com,info=build()
-    open(os.path.join(HERE,'COBFIL.LIB'),'wb').write(info['lib']); print('COBFIL.LIB %d bytes, indices de $%04X a $FEFF'%(len(info['lib']),info['libpool']))
-    open(os.path.join(HERE,'COBRT.LIB'),'wb').write(info['cobrt']); print('COBRT.LIB %d bytes em $%02X00, carregador %d bytes'%(len(info['cobrt']),info['libpg'],info['ldr']))
-    open(os.path.join(HERE,'COBOL.COM'),'wb').write(com); open(os.path.join(HERE,'COBOL.OVL'),'wb').write(info['ovl'])
+    open(os.path.join(OUTD,'COBFIL.LIB'),'wb').write(info['lib']); print('COBFIL.LIB %d bytes, indices de $%04X a $FEFF'%(len(info['lib']),info['libpool']))
+    open(os.path.join(OUTD,'COBRT.LIB'),'wb').write(info['cobrt']); print('COBRT.LIB %d bytes em $%02X00, carregador %d bytes'%(len(info['cobrt']),info['libpg'],info['ldr']))
+    open(os.path.join(OUTD,'COBOL.COM'),'wb').write(com); open(os.path.join(OUTD,'COBOL.OVL'),'wb').write(info['ovl'])

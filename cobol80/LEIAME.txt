@@ -22,6 +22,25 @@ Disco de entrega: na pasta das fontes do TK-DOS 4 (versao l),
 BOOT=1 SYS=sys_shell.asm OUT=COBOL80_TKDOS4.dsk DEFTEST=.../cobol/deftest_entrega.py python3 build.py
 Testado so no simulador do TK-DOS 4.
 
+EDICAO EM INGLES (15/12/2026)
+O que e: o mesmo compilador V1.6, com todas as mensagens do compilador (COBOL.COM, COBOL.OVL)
+e da execucao (COBRT.LIB, COBFIL.LIB) em ingles. Arquivos em bin/EN; guia em
+bin/COBOL80_TKDOS4_guide_EN.pdf (gerador ferramentas/guia_pdf_en.py).
+Como e montada: LANG_CB=EN TKDOS=<pasta do TK-DOS 4> python3 cbuild.py. O cbuild.py passa cada fonte
+pelo cobol/lang_en_cb.py, que troca o texto so nas linhas .asc (73 pares); a montagem para se algum
+par nao for achado. A saida vai para cobol/en/. Sem LANG_CB=EN a montagem gera os arquivos em
+portugues, iguais byte a byte aos da V1.6 (comparado em 15/12/2026).
+Diferencas: programa compilado pelo compilador em ingles precisa do COBRT.LIB em ingles, e programa
+compilado pelo compilador em portugues precisa do COBRT.LIB em portugues; misturar da
+"ERRO: COBRT.LIB DE OUTRA VERSAO" (compile de novo). Os programas de exemplo (OLA, CALC, TABUADA,
+TELA, AGENDA, ESTOQUE, CLIENTES, RELAT, NOTAS, DATAS, TEXTO, MODERNO, NOVOS16) continuam mostrando
+os seus textos em portugues. O disco em ingles e montado com LANG_TK=EN tambem no lado do TK-DOS 4.
+Cabe: COBOL.COM 3.822 bytes, COBRT.LIB 5.374 bytes, ainda em $AB00 (medido pelo montador).
+Testado no simulador (15/12/2026): disco em ingles com o TK-DOS 4 versao l em ingles: COBOL OLA mostra
+"COBOL-80 FOR TK-DOS 4 V1.6", "COMPILING OLA.CBL", "SAVED: OLA.COM", "608 BYTES, 21 LINES"; o OLA roda;
+COBOL ERRO1 mostra "ERROR IN LINE 9: UNDEFINED NAME (NADA)".
+Nao testado: as outras mensagens uma a uma, programas com arquivo, TK2000 real.
+
 V1.2 (14/12/2026):
 - cb1.asm: colunas 1 a 6 aceitam digitos ou espacos; * ou / na coluna 7 e comentario;
   em formato fixo ignora o que passa da coluna 72 (fonte trazido da internet compila).

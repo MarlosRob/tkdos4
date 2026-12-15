@@ -1,5 +1,7 @@
 # TK-DOS 4
 
+*English* | [Português](README.pt-BR.md)
+
 **A new disk operating system for the TK2000, written from scratch in 6502 assembly.**
 
 TK-DOS 4 brings an MS-DOS style command line to the Brazilian TK2000 (Microdigital, 6502 CPU) with the standard
@@ -35,13 +37,17 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.2**, 14 Dec 2026,
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.6**, 15 Dec 2026,
 built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
-sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING` and screen handling. Fixed-format
-sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted.
+sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, intrinsic functions and
+screen handling. Fixed-format and free-format sources from the internet are accepted.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
-Binaries and the Portuguese guide are in `cobol80/bin/`, sources in `cobol80/cobol/`, notes in `cobol80/LEIAME.txt`.
-Tested in the simulator; real-TK2000 testing is in progress.
+
+- Portuguese edition: binaries and guide in `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notes in `cobol80/LEIAME.txt` and `cobol80/LEIA-ME_3DISCOS.txt`.
+- English edition: compiler and runtime messages in English in `cobol80/bin/EN/`, guide `cobol80/bin/COBOL80_TKDOS4_guide_EN.pdf`, notes in `cobol80/README_EN.txt` and `cobol80/README_3DISKS_EN.txt`. Build it with `LANG_CB=EN` (table `cobol80/cobol/lang_en_cb.py`, output in `cobol80/cobol/en/`). Programs compiled by one edition need that edition's `COBRT.LIB`. The example programs show their texts in Portuguese in both editions.
+- Sources in `cobol80/cobol/`, guide generators in `cobol80/ferramentas/` (`guia_pdf.py`, `guia_pdf_en.py`).
+
+Tested in the simulator only; real-TK2000 testing is in progress.
 
 ## TK4DISCO: TK4FS disk images on Windows
 
@@ -51,6 +57,8 @@ and its folders, copies files out to the PC, puts PC files on the disk (for exam
 internet), deletes files and creates folders. Text files (`.CBL`, `.TXT`, `.BAT`, ...) are converted between PC line
 endings and the TK2000 format; lowercase becomes uppercase because the TK2000 ROM has no lowercase characters.
 Before the first change it saves a dated backup copy of the `.dsk`. `tk4cli` is the same engine on the command line.
+An English edition (`TK4DISCO_EN.exe`, `tk4cli_en.exe`, built from the table in `tk4disco/lang_en.py`) is in
+`tk4disco/bin/`; notes in `tk4disco/README_EN.txt` (English) and `tk4disco/LEIA-ME.txt` (Portuguese).
 Tested only under Wine on Linux, not on a real Windows PC yet.
 
 ## Repository layout
@@ -70,6 +78,7 @@ Tested only under Wine on Linux, not on a real Windows PC yet.
 | `tk4disco/` | TK4DISCO (Windows program for TK4FS `.dsk` images) and `tk4cli`, in C; `build.sh` builds them with `zig cc` |
 | `CHANGELOG.txt` | release notes for every version (English) |
 | `LEIA-ME.txt` | release notes for every version (Portuguese) |
+| `README.md`, `README.pt-BR.md` | this page in English and in Portuguese |
 
 ## Building
 
@@ -105,8 +114,8 @@ included. Some scripts in `testes/` still use the author's working folders and m
 
 ## Status
 
-Current version: **l** (14 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only, not on a real TK2000.
-Testing on real TK2000 hardware is in progress.
+Current version: **n** (15 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only.
+On a real TK2000, only `FORMAT B:` on a mechanical drive (version k) and formatting with a single SDisk drive were reported working; the rest is still being tested.
 
 ## Author
 
