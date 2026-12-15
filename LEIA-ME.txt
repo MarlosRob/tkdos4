@@ -1,3 +1,25 @@
+TK-DOS 4 - VERSAO m (15/12/2026): COMANDOS DE DISCO NO BASIC
+Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
+  1. Antes, o EXIT levava ao BASIC da ROM e o BASIC nao tinha como usar o disco. Agora o disco traz BASICDOS.SYS
+     (7.268 bytes) na raiz: o EXIT o carrega em $8000-$9C63, poe HIMEM em $8000 (cerca de 30 KB para o programa) e
+     o BASIC passa a usar o disco com PRINT CHR$(4)"comando", como no DOS 3.3. Os buffers do disco ficam na RAM sob
+     a ROM ($C200-$FFFF), por isso o TK de 64K. Sem o BASICDOS.SYS o EXIT age como antes.
+  2. Comandos: CATALOG [A:|B:][pasta], SAVE, LOAD, RUN, BSAVE nome,A end,L tam, BLOAD nome[,A end], BRUN, DELETE,
+     RENAME velho,novo, OPEN, WRITE, READ, APPEND, CLOSE e FORMAT [A:|B:]. Nomes aceitam A:, B: e PASTA/NOME.
+     Tipos no CATALOG: B = programa BASIC, M = linguagem de maquina, T = texto/dados.
+  3. FORMAT pelo BASIC roda o mesmo FORMAT.COM do DOS e volta ao BASIC com o programa intacto. O FORMAT agora mantem
+     tambem o BASICDOS.SYS no disco formatado.
+  4. Erros vao para o ONERR GOTO, com o codigo em PEEK(222): 5 fim dos dados, 6 nao encontrado, 8 erro de disco,
+     9 disco cheio, 11 comando invalido, 12 nome ja existe, 13 tipo errado, 14 memoria insuficiente, 15 arquivo nao
+     aberto, 16 outro arquivo aberto, 17 arquivo maior que 8 KB. Sem ONERR, aparece a mensagem.
+  5. Testes no simulador: SAVE/LOAD/RUN/LIST; RENAME, DELETE e erros; arquivo de 3 linhas gravado, lido, aumentado com
+     APPEND e lido ate o fim (erro 5 no ONERR); BSAVE/BRUN/BLOAD de uma rotina; FORMAT B: e FORMAT A: pelo BASIC
+     (395 e 394 setores livres, sistema mantido, programa intacto); CATALOG DOS; SAVE e RUN de DOS/PB. Regressao
+     R1-R7 do DOS contra a versao l: mesmos textos e arquivos, so mudam TKDOS4.SYS (3.211 para 3.324 bytes) e
+     FORMAT.COM (4.084 para 4.082); o FORMAT leva 1,4% mais ciclos. Versao em ingles: CATALOG, leitura e mensagens
+     conferidos.
+  6. Os discos do COBOL-80 ainda levam a versao l, sem o BASICDOS.SYS.
+
 TK4FS E TK4DISCO (14/12/2026): NOME DO SISTEMA DE ARQUIVOS E PROGRAMA PARA O WINDOWS
   1. O sistema de arquivos do TK-DOS 4 agora tem nome: TK4FS (escolha do Marlos). Nao e FAT nem DOS 3.3: assinatura TK4
      no setor 0 da trilha 17, mapa de livres no setor 1, diretorio de 64 entradas nos setores 2 a 9, arquivos contiguos.

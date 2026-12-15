@@ -1,3 +1,24 @@
+TK-DOS 4 - VERSION m (15/12/2026): DISK COMMANDS IN BASIC
+Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000.
+  1. Before, EXIT went to the ROM BASIC and BASIC had no way to use the disk. Now the disk carries BASICDOS.SYS
+     (7,268 bytes) in the root: EXIT loads it at $8000-$9C63, sets HIMEM to $8000 (about 30 KB for the program) and
+     BASIC uses the disk with PRINT CHR$(4)"command", as in DOS 3.3. The disk buffers sit in the RAM under the ROM
+     ($C200-$FFFF), hence the 64K TK. Without BASICDOS.SYS, EXIT works as before.
+  2. Commands: CATALOG [A:|B:][folder], SAVE, LOAD, RUN, BSAVE name,A addr,L len, BLOAD name[,A addr], BRUN, DELETE,
+     RENAME old,new, OPEN, WRITE, READ, APPEND, CLOSE and FORMAT [A:|B:]. Names accept A:, B: and FOLDER/NAME.
+     CATALOG types: B = BASIC program, M = machine code, T = text/data.
+  3. FORMAT from BASIC runs the same FORMAT.COM as the DOS and returns to BASIC with the program intact. FORMAT now
+     also keeps BASICDOS.SYS on the formatted disk.
+  4. Errors go to ONERR GOTO with the code in PEEK(222): 5 end of data, 6 not found, 8 disk error, 9 disk full,
+     11 invalid command, 12 name exists, 13 wrong type, 14 out of memory, 15 file not open, 16 another file open,
+     17 file over 8 KB. Without ONERR the message is shown.
+  5. Simulator tests: SAVE/LOAD/RUN/LIST; RENAME, DELETE and errors; a 3-line file written, read, extended with APPEND
+     and read to the end (error 5 in ONERR); BSAVE/BRUN/BLOAD of a routine; FORMAT B: and FORMAT A: from BASIC
+     (395 and 394 free sectors, system kept, program intact); CATALOG DOS; SAVE and RUN of DOS/PB. DOS regression
+     R1-R7 against version l: same texts and files, only TKDOS4.SYS (3,211 to 3,324 bytes) and FORMAT.COM (4,084 to
+     4,082) change; FORMAT takes 1.4% more cycles. English edition: CATALOG, reading and messages checked.
+  6. The COBOL-80 disks still carry version l, without BASICDOS.SYS.
+
 TK4FS AND TK4DISCO (14/12/2026): FILE SYSTEM NAME AND A WINDOWS PROGRAM
   1. The TK-DOS 4 file system now has a name: TK4FS (Marlos's choice). It is not FAT nor DOS 3.3: TK4 signature in
      track 17 sector 0, free-sector bitmap in sector 1, 64-entry directory in sectors 2 to 9, contiguous files.

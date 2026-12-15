@@ -65,6 +65,7 @@ def fmtsem():
 
 def lacos_na_pagina(src,nome):
     _,_,s=A.image(PRE+src,0x9000)
+    if 'nbds' in s: assert s['nwil']>>8==s['nbds']>>8,'FORMAT: nomes mantidos fora de uma pagina so'
     for a in ([] if 'fa1' not in s else ('fa1','fa2','fd1','fd2','fe1')):
         assert s[a]>>8==s[a+'e']>>8,'%s: laco %s cruza pagina (%04X..%04X)'%(nome,a,s[a],s[a+'e'])
 fmt=prog(rd("/tmp/w1/tkdos4/format.asm")+rd("/tmp/w1/tkdos4/blk.inc")+fmtsem()+ptab())

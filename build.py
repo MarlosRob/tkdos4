@@ -48,6 +48,8 @@ if BOOT:
         for L in range(16): dsk[(t*16+L)*256:(t*16+L+1)*256]=bytes(256)
     print('shell bytes',len(sysimg)); assert len(sysimg)<=0xD00,'shell invade o buffer de lote'
     files=[('TKDOS4.SYS',sysimg,0x8000)]
+    if os.path.exists('bdos.asm') and os.environ.get('NOBDOS')!='1':
+        import bdgen; bdimg=bdgen.image()[0]; files.append(('BASICDOS.SYS',bdimg,0xA000,1)); print('BASICDOS.SYS',len(bdimg),'B')
     if os.path.exists('extras.py'):
         ns={'PRE':pre}; exec(open('extras.py').read(),ns); files+=ns['EXTRAS']
     if os.environ.get('DEFTEST'):

@@ -18,6 +18,7 @@ a complete set of disk utilities, while keeping the original hardware untouched.
   `CHKDSK [/F]`, `SCANDISK` (with defragmentation), `LABEL`, `FREE`, `MEM`, `EDIT` (text editor), `DATE` and `TIME`.
 - **Fast disk access**: a new RWTS that reads a whole track at once and decodes it afterwards.
 - **Return to BASIC and back**: `EXIT` goes to the TK2000 ROM BASIC; `CALL 976` or `&` returns to the DOS.
+- **Disk commands in BASIC** (version m, 64K TK, simulator only): with `BASICDOS.SYS` on the disk, `EXIT` loads a resident DOS at `$8000` and BASIC gets `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, sequential files (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) and `FORMAT` via `PRINT CHR$(4)"..."`.
 
 ## Disk format
 
@@ -34,18 +35,10 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.6**, 15 Dec 2026,
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.2**, 14 Dec 2026,
 built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
 sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING` and screen handling. Fixed-format
-sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted. Modern syntax (V1.5): `>>` directives skipped, optional IDENTIFICATION DIVISION, `LOCAL-STORAGE`, `GOBACK`. V1.6: `END PROGRAM`, `PERFORM WITH TEST`, `REMAINDER`, `EVALUATE ... ALSO`, group `VALUE`, `BINARY`, `UPPER-CASE`/`LOWER-CASE`/`TRIM`, `END-ADD` and other scope terminators, `DAY-OF-WEEK`.
-Version 1.3 adds `SELECT ... ASSIGN TO 'NAME.DAT'`, `EVALUATE`, `END-IF`, `END-READ`, `CONTINUE`, `>=`/`<=` and inline
-`PERFORM`; the file, date and `ACCEPT` modules now run at $6800-$6FFF, so programs up to 6,592 bytes of code and data fit.
-Programs compiled with 1.2 must be recompiled (the runtime library `COBRT.LIB` changed).
-Version 1.4 adds `NOT AT END`/`NOT INVALID KEY`, `*>` comments, continuation lines, `COPY`, `INITIALIZE`,
-`DECIMAL-POINT IS COMMA`, reference modification, arithmetic inside conditions and subscripts, `INSPECT ... LEADING`,
-`FUNCTION` (LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE, RANDOM), `SEARCH`/`SEARCH ALL`, `SET condition TO TRUE`,
-`EXIT PERFORM` and `EXIT PARAGRAPH`; 47 of the 83 programs in the Coboldicas sample repository compile (14 with 1.3,
-simulator, compile only). Programs compiled with 1.3 must be recompiled.
+sources from the internet (sequence numbers or blanks in columns 1-6, `*` or `/` comments in column 7) are accepted.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
 Binaries and the Portuguese guide are in `cobol80/bin/`, sources in `cobol80/cobol/`, notes in `cobol80/LEIAME.txt`.
 Tested in the simulator; real-TK2000 testing is in progress.

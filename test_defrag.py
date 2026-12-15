@@ -28,9 +28,9 @@ def run(path,script,crash_wcount=None,hold=6,gap=20,maxcyc=900_000_000,tmax=3000
         if watch is not None and pc in watch: watch[pc]+=1; (watch.setdefault('log',[]).append((pc,m.processorCycles,mem[0x813])) if len(watch.get('log',[]))<2000 else None)
         if hooks is not None and pc in hooks: hooks[pc](m,mem,disk)
         if pc==0x8000: started=True
-        if pc==0xFDED: txt.append(chr(m.a&0x7F) if m.a!=0x8D else '\n')
+        if pc==0xFDED and not mem.st.get('ram'): txt.append(chr(m.a&0x7F) if m.a!=0x8D else '\n')
         if crash_wcount is not None and disk.wcount>=crash_wcount: crashed=True; break
-        if pc==0xF043 and started:
+        if pc==0xF043 and started and not mem.st.get('ram'):
             if snaps is not None:
                 s=''.join(txt)
                 for key,pat in snaps.items():

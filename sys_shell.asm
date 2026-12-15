@@ -49,6 +49,29 @@ jwb: lda #0
  lda #$8D
  sta LBUF
  sta PBUF
+; FORMAT pedido pelo BASIC (BASICDOS.SYS deixa "TKBF" e a linha em $C200 da RAM de 16K)
+ lda $C05B
+ ldx #3
+fs1: lda $C200,x
+ cmp fsig,x
+ bne nfb
+ dex
+ bpl fs1
+ lda #$D2
+ sta $C203
+ ldx #19
+fb1: lda $C204,x
+ sta LBUF,x
+ lda $C218,x
+ sta S_FNAME,x
+ dex
+ bpl fb1
+ lda $C05A
+ lda #1
+ jsr S_fchdir
+ jsr dispatch
+ jmp cexit
+nfb: lda $C05A
  lda #<aut
  sta S_D2L
  lda #>aut
@@ -860,7 +883,21 @@ cr8: lda #0
  lda #<mcr
  ldx #>mcr
  jmp pm
-cexit: ldx #7
+cexit: lda #0
+ jsr S_drvsel
+ jsr S_fsmount
+ bne cxo
+ lda #<bdn
+ sta S_D2L
+ lda #>bdn
+ sta S_D2H
+ jsr S_cpname
+ lda #$A0
+ sta S_DPG
+ jsr S_fload
+ bne cxo
+ jmp $A000
+cxo: ldx #7
 cx1: lda stub,x
  sta $03D0,x
  dex
@@ -872,6 +909,8 @@ cx1: lda stub,x
  lda #3
  sta $03F7
  jmp ($03F2)
+bdn: .asc "BASICDOS.SYS        "
+fsig: .byte $D4,$CB,$C2,$C6
 stub: lda #0
  sta $03F4
  jmp $FA62

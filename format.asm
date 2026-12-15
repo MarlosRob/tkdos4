@@ -14,10 +14,11 @@ PCV = $03DA
 TGT = $03DB
 CUR = $03DC
 KT = $0800
-NMB = $08C0
-P1 = $08D4
-P2 = $08D5
-NS = $08D6
+NMB = $08E0
+P1 = $08F4
+P2 = $08F5
+NS = $08F6
+KI = $08F7
 LBUF = $0200
 ARG = $0364
 .org $9000
@@ -110,30 +111,24 @@ fvc: lda $7500,x
  sta $AE00,x
  inx
  bne fvc
- lda #<nwil
+ ldx #0
+kl0: stx KI
+ lda ktl,x
+ pha
  ldx #>nwil
- ldy #0
+ lda KI
+ asl a
+ asl a
+ asl a
+ asl a
+ asl a
+ tay
+ pla
  jsr keep1
- lda #<nxcp
- ldx #>nxcp
- ldy #32
- jsr keep1
- lda #<nchk
- ldx #>nchk
- ldy #64
- jsr keep1
- lda #<nscd
- ldx #>nscd
- ldy #96
- jsr keep1
- lda #<ndcp
- ldx #>ndcp
- ldy #128
- jsr keep1
- lda #<nfmt
- ldx #>nfmt
- ldy #160
- jsr keep1
+ ldx KI
+ inx
+ cpx #7
+ bne kl0
  jsr HOME
  ldx #12
  ldy #1
@@ -514,12 +509,12 @@ tocur: lda TGT
 tc1: ldx #0
  ldy #12
  jmp at
-; X = X+32 (proxima entrada da tabela KT), Z=1 no fim (192)
+; X = X+32 (proxima entrada da tabela KT), Z=1 no fim (224)
 nx32: txa
  clc
  adc #32
  tax
- cpx #192
+ cpx #224
  rts
 ferr2: pla
 ; qualquer erro: volta ao drive do sistema (como no fim normal), para o B: com disco ruim nao prender o shell
@@ -642,6 +637,9 @@ ndcp: .asc "DISKCOPY.COM"
  .byte 0
 nfmt: .asc "FORMAT.COM"
  .byte 0
+nbds: .asc "BASICDOS.SYS"
+ .byte 0
+ktl: .byte <nwil,<nxcp,<nchk,<nscd,<ndcp,<nfmt,<nbds
 ndos: .asc "DOS"
  .byte 0
 ; ---- arquivos mantidos alem do sistema: WILD.COM e XCOPY.COM (sem eles DIR, CD, MD, DEL e COPY com
