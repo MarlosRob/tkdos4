@@ -16,11 +16,67 @@ RTOT = $0EF0
 RLEN = $0EF4
 RCNT = $0EF6
 DCLV = $08FE
+NP = $08FF
 IXBASE = $0E00
 ; ================= compilacao
 ; V1.5: IDENTIFICATION DIVISION opcional (pode comecar em PROGRAM-ID)
 compile: lda #0
  sta GBF
+ sta DBGM
+ sta MODX
+ sta CURCH
+ ; V1.7 CALL: cada fonte (programa principal e subprogramas) comeca com COPY liberado e ponto decimal
+ sta INPH2
+ lda #$2E
+ sta DPCH
+ ; primeira unidade (OP no inicio): zera a tabela dos subprogramas e os contadores que seguem entre unidades
+ lda OP
+ cmp #<R_END
+ bne cpn9
+ lda OP+1
+ cmp #>R_END
+ bne cpn9
+ lda #0
+ sta CTN
+ sta CTM
+ sta CTU
+ sta CIX
+ sta CTP
+ sta CSL
+ sta CTL
+ sta CTL+1
+ lda #8
+ sta CSL+1
+cpn9: lda CTU
+ beq cpn8
+ ; subprograma: o salto do carregador volta a apontar o inicio do programa principal
+ lda CTG
+ sta LGOP
+ lda CTG+1
+ sta LGOP+1
+cpn8:
+ ; V1.7: o MOVE do VALUE roda em tempo de compilacao; SIGN e COMP-3 usam as copias de mod_sgn/mod_pk3 da fase 1
+ lda #<CM_r_sgnu
+ sta R_r_sgnu+1
+ lda #>CM_r_sgnu
+ sta R_r_sgnu+2
+ lda #<CM_r_sgnp
+ sta R_r_sgnp+1
+ lda #>CM_r_sgnp
+ sta R_r_sgnp+2
+ lda #<CM_r_sgnd
+ sta R_r_sgnd+1
+ lda #>CM_r_sgnd
+ sta R_r_sgnd+2
+ lda #<CM_r_upk
+ sta R_r_upk+1
+ lda #>CM_r_upk
+ sta R_r_upk+2
+ lda #<CM_r_ppk
+ sta R_r_ppk+1
+ lda #>CM_r_ppk
+ sta R_r_ppk+2
+ lda #0
  jsr next
  lda #<sid
  ldx #>sid
@@ -152,7 +208,28 @@ dv1a: lda #K_DECIMAL_POINT
  lda #$2C
  sta DPCH
  jmp dv1
-dv1b: lda #K_DATA
+dv1b: lda #K_DEBUGGING
+ jsr iskw
+ bne dv1c
+ lda #1
+ sta DBGM
+ jmp dv1
+dv1c: lda #K_CURRENCY
+ jsr iskw
+ bne dv1d
+ jsr next
+ lda #K_SIGN
+ jsr iskw
+ beq dv1e
+ jsr unget
+dv1e: jsr optis
+ jsr next
+ jsr litval
+ bcs dv1f
+ lda EVBUF
+ sta CURCH
+dv1f: jmp dv1
+dv1d: lda #K_DATA
  jsr iskw
  beq dv2
  lda #K_PROCEDURE
@@ -164,6 +241,7 @@ dv2: jmp ddata
 ; ================= DATA DIVISION
 ddata: lda #0
  sta RDSP
+ lda CIX
  sta NIDX
  lda #K_DIVISION
  jsr expkw
@@ -202,7 +280,7 @@ dd2: lda TT
  jsr fsec
  jmp dd1
 dd2f: cmp #K_LINKAGE
- beq dnsup
+ beq dws
 dd3: lda #<msec
  ldx #>msec
  jmp cerr
@@ -252,6 +330,7 @@ de1a: jsr dclose
  sta EVTY
  sta EJUST
  sta EBLANK
+ sta ESIGN
  jsr next
  lda TT
  cmp #T_ID
@@ -383,7 +462,31 @@ dc7b: cmp #K_REDEFINES
  jmp dred
 dc7c: cmp #K_SIGN
  bne dc7d
- jmp nsup
+ jsr optis
+ jsr next
+ lda #K_LEADING
+ jsr iskw
+ bne dsg1
+ lda #$08
+ sta ESIGN
+ bne dsg2
+dsg1: lda #K_TRAILING
+ jsr iskw
+ beq dsg2
+ jmp dcerr
+dsg2: jsr next
+ lda #K_SEPARATE
+ jsr iskw
+ bne dsg4
+ lda ESIGN
+ ora #$10
+ sta ESIGN
+ jsr next
+ lda #K_CHARACTER
+ jsr iskw
+ beq dsg5
+dsg4: jsr unget
+dsg5: jmp dc0
 dc7d: jmp dcerr
 ; VALUE literal/figurativa
 valcl: jsr litval
@@ -581,6 +684,9 @@ dn3c: lda N9
  lda EUSG
  bmi dn3bin
  ; COMP-3: n/2+1 bytes
+ lda #64
+ ora MODX
+ sta MODX
  lda N9
  lsr a
  clc
@@ -609,6 +715,12 @@ dn3m: ; mascara depois do nome: [flutuante][codigos]
  ldx #0
 dn3m1: stx X5
  lda MASKB,x
+ cmp #$24
+ bne dn3m2
+ lda CURCH
+ bne dn3m2
+ lda #$24
+dn3m2:
  jsr sxb
  ldx X5
  inx
@@ -620,7 +732,31 @@ dn3m1: stx X5
  sta SP_
  lda ESYMH
  sta SP_+1
-dn3t: jsr fdbin
+dn3t: lda PCLS
+ cmp #C_NUM
+ bne dn3s9
+ lda EUSG
+ bne dn3s9
+ ; V1.7: numerico DISPLAY: bits $08 (LEADING) e $10 (SEPARATE) do SIGN; separado ocupa 1 byte
+ lda PSGN
+ beq dn3s8
+ lda ESIGN
+ and #$10
+ beq dn3s7
+ inc PLENL
+ bne dn3s7
+ inc PLENH
+dn3s7: lda ESIGN
+ beq dn3s8
+ pha
+ lda #32
+ ora MODX
+ sta MODX
+ pla
+dn3s8: sta EBLANK
+ lda #0
+ sta EJUST
+dn3s9: jsr fdbin
  ldy #2
  lda PCLS
  ora PSGN
@@ -881,7 +1017,18 @@ vpc8: lda #0
  sta VPSH
 vpc9: rts
 ; ================= PICTURE em TB/TL -> PCLS, PLENL/H, PSCL, PSGN
-pic: lda DPCH
+pic: lda CURCH
+ beq picc9
+ ldx TL
+picc1: dex
+ bmi picc9
+ lda TB,x
+ cmp CURCH
+ bne picc1
+ lda #$24
+ sta TB,x
+ bne picc1
+picc9: lda DPCH
  cmp #$2C
  bne pic0
  ldx TL
@@ -910,6 +1057,7 @@ pic0: lda #0
  sta NA
  sta NED
  sta AFTV
+ sta NP
  ldx #0
 pc1: cpx TL
  bne pc2
@@ -1012,7 +1160,20 @@ pc8: cmp #$56
  lda #$56
  jsr mput
  jmp pc1
-pc9: ldy #10
+pc9: cmp #$50
+ bne pc9e
+ ; V1.7: P = posicao decimal suposta (escala), nao ocupa espaco
+ lda N9
+ bne pcp1
+ lda #$80
+ ora NP
+ sta NP
+pcp1: lda NP
+ clc
+ adc REPL
+ sta NP
+ jmp pc1
+pc9e: ldy #10
 pc9a: cmp edtab,y
  beq pced
  dey
@@ -1068,7 +1229,10 @@ pma3: lda PLENL
 edtab: .byte $5A,$2A,$2C,$2E,$2B,$2D,$42,$30,$2F,$24,$50
 pcend: lda NED
  beq pce1
- jmp pced0
+ lda NP
+ beq pcen1
+ jmp nsup
+pcen1: jmp pced0
 pce1: lda NXA
  bne pcx
  lda NA
@@ -1081,7 +1245,21 @@ pce2: lda N9
  beq pcerr
  cmp #19
  bcs pcbig
- lda #C_NUM
+ lda NP
+ beq pce3
+ and #$7F
+ clc
+ adc N9
+ cmp #19
+ bcs pcbig
+ ldx NP
+ bmi pcpl
+ lda NP
+ eor #$FF
+ clc
+ adc #1
+pcpl: sta PSCL
+pce3: lda #C_NUM
  sta PCLS
  rts
 pcbig: lda #<mdig
@@ -1574,6 +1752,7 @@ mki3: lda IDXB+1,x
  lda #4
  sta (SP_),y
  inc NIDX
+ inc CIX
  lda #0
  jsr sxb
  lda #0

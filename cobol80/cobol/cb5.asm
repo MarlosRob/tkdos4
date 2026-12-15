@@ -379,9 +379,11 @@ modld: lda #0
  sta MHI
  sta MBS
  lda MODU
+ ora MODX
+ sta MODU
  bne mo0
  rts
-mo0: ldx #31
+mo0: ldx #255
 mh1: stx MMK
  txa
  and MODU

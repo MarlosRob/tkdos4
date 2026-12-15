@@ -1,11 +1,11 @@
-COBOL-80 PARA TK-DOS 4 V1.6 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.7 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
                      TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
 cobol/mkcrt.py       gera crt.asm (rotinas de execucao) a partir das partes crt_*.asm
                      crt.asm vira o COBRT.LIB (carregado de $AB00 a $BFFF)
 cobol/ldr.asm        carregador do COBRT.LIB: vai no inicio de todo .COM e do COBOL.COM
-cobol/cb1..cb7.asm   compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de dados,
+cobol/cb1..cb10.asm  compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de dados,
                      cb3 comum, cb4/cb5 procedimentos, cb6 arquivos, cb7 comandos novos da V1.4
                      na fase 2b), cbmsg.asm mensagens
 cobol/bank.asm       V1.6: troca de pedacos (bancos) da fase 2b: cb6+cb8 (arquivos, INITIALIZE)
@@ -127,3 +127,35 @@ V1.6 (15/12/2026):
 - mod_dat.asm: ACCEPT FROM DAY-OF-WEEK. crt_parts.py: o sinal embutido so e desfeito em campo numerico
   com sinal (antes, p a z minusculas e { | } ~ viravam numeros ou sinais no DISPLAY e no MOVE).
 - Programas da V1.5 precisam ser compilados de novo (COBRT.LIB mudou). Testado so no simulador.
+
+V1.7 (15/12/2026): o que faltava do Microsoft COBOL-80
+Comparado com o manual do Microsoft COBOL-80 de 1978, lido so ate a pagina 67.
+- cb10.asm (banco 3 novo) e mod_dcl.asm: CALL "NOME" USING [BY REFERENCE | BY CONTENT],
+  LINKAGE SECTION, PROCEDURE DIVISION USING, EXIT PROGRAM e GOBACK no subprograma.
+  "COBOL PRINCIPAL" compila PRINCIPAL.CBL e depois cada NOME.CBL chamado (mesmo disco),
+  tudo num so PRINCIPAL.COM (o compilador faz o papel do L80). Ate 8 subprogramas.
+  Os parametros sao copiados na entrada e, em BY REFERENCE, copiados de volta (o menor dos
+  dois tamanhos). O WORKING-STORAGE do subprograma guarda os valores entre chamadas.
+  ON EXCEPTION nunca acontece; NOT ON EXCEPTION sempre roda. Nao tem: CALL com nome num
+  campo, CANCEL, RETURN-CODE, varios programas no mesmo .CBL. Subprograma compilado sozinho
+  da erro no USING. Exemplo: cobol/exemplos_v17/CHAMADA.CBL e SOMAR.CBL.
+- DECLARATIVES com USE AFTER ERROR (mod_dcl.asm), SIGN LEADING/TRAILING SEPARATE (mod_sgn.asm),
+  COMP-3 em modulo (mod_pk3.asm): so o programa que usa leva o modulo.
+- PICTURE P, ALTER, SEARCH ... VARYING, SPECIAL-NAMES CURRENCY SIGN, linha D (so com
+  WITH DEBUGGING MODE), paragrafo com nome numerico, STOP "texto", CODE-SET (aceito, sem efeito).
+- cobfil.asm: corrigido READ depois de OPEN OUTPUT e CLOSE no mesmo programa (dava fim de arquivo).
+- bank.asm e cb10.asm: o leitor guarda a trilha ja lida e a decodificacao estraga essa copia;
+  o banco 3 fica na mesma trilha do banco 2 e a volta ao banco 2 dava ERRO DE LEITURA DO DISCO.
+  Agora todo banco novo le a trilha de novo.
+- Programas da V1.6 precisam ser compilados de novo (COBRT.LIB mudou).
+- Edicao em ingles: mensagem nova SUBPROGRAMAS DEMAIS = TOO MANY SUBPROGRAMS (74 pares).
+- Limites: PICTURE P em campo editado nao e aceita. EXHIBIT, READY/RESET TRACE e SORT continuam fora.
+- Tres discos: DISCO1 28.416, DISCO2 24.832, DISCO3_V17 (NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,
+  NOVOS17, CHAMADA, SOMAR) 23.808 bytes livres (mapa de setores livres).
+- Regressao: 576 fontes da internet: 133 compilam (iguais a V1.7 sem CALL;
+  V1.6 129); Coboldicas: 48 de 80 testados (V1.6 47); 69 testes do Microsoft COBOL-80 com a
+  mesma saida; CALLT com SUBA e SUBB com a saida prevista; M43 com M18 da 02; PROG033A com
+  PROG034A e PROG035A compila (360 linhas, 5.003 bytes); exemplos e PROG023A com o mesmo texto
+  de tela. Cada programa compilado fica 24 bytes maior que na V1.6 (o carregador no inicio do
+  .COM passou de 320 para 344 bytes). Mede so o simulador.
+- Testado so no simulador.

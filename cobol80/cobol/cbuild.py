@@ -38,7 +38,8 @@ def dupchk(src,what):
         if m: seen[m.group(1)]+=1
     d=[k for k,v in seen.items() if v>1]
     assert not d,'%s: nomes repetidos %s'%(what,d)
-MODS=[('mod_txt.asm',1,['r_insp','r_str','r_unst']),('mod_acp.asm',2,['r_acp']),('mod_dat.asm',4,['r_date']),('mod_fst.asm',8,['r_fio','r_fend']),('mod_fn.asm',16,['r_fn'])]
+CMODF=('mod_sgn.asm','mod_pk3.asm')
+MODS=[('mod_txt.asm',1,['r_insp','r_str','r_unst']),('mod_acp.asm',2,['r_acp']),('mod_dat.asm',4,['r_date']),('mod_fst.asm',8,['r_fio','r_fend']),('mod_fn.asm',16,['r_fn']),('mod_sgn.asm',32,['r_sgnu','r_sgnp','r_sgnd']),('mod_pk3.asm',64,['r_upk','r_ppk']),('mod_dcl.asm',128,['r_fuse','r_call','r_ret'])]
 def build(verbose=True):
     pre=open(os.path.join(DOS,'pre.txt')).read()
     kinc,ktab,_=kwgen.gen()
@@ -53,6 +54,7 @@ def build(verbose=True):
     req=''.join('R_%s = $%04X\n'%(k,cs[k]) for k in exp)
     # modulos opcionais: montados a parte em $A000 e $A100; a diferenca da a tabela de relocacao (bytes altos)
     crt=bytearray(crt); mods=[]; mtab=[]; secs=0; vecs=[]
+    cmi=[]  # V1.7: copias de mod_sgn/mod_pk3 na fase 1 (o MOVE do VALUE roda em tempo de compilacao)
     ceq=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(cs.items()) if not k.startswith('_LB'))
     sdefs=''.join(l+'\n' for l in pre.split('\n') if re.match(r'S_[A-Za-z0-9_]+\s*=',l))
     for fn,bit,ents in MODS:
@@ -78,6 +80,7 @@ def build(verbose=True):
             crt[va-libbase-4+1]=t&255; crt[va-libbase-4+2]=t>>8
             vecs.append(va-vbase); req+='R_%s = $%04X\n'%(e,va)
         mtab.append((bit,secs,ns,len(ia),v0,len(ents),fn,len(pos)))
+        if fn in CMODF: cmi.append((fn,msrc,len(ia),sorted((sa[e]-0xA000,e) for e in ents)))
         secs+=ns
     crt=bytes(crt)
     # carregador LDR em $9003 (igual no COBOL.COM e em todo programa): assinatura = soma da biblioteca sem os vetores
@@ -101,8 +104,9 @@ def build(verbose=True):
     teq=''.join('%s = $%04X\n'%(k,v) for k,v in ts.items() if k.startswith('T_'))
     PH2=['cb3.asm','cb4.asm','cb5.asm']
     PH3=['cb7.asm','bank.asm']
-    BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit')]),
-           ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')])]
+    BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit'),('DECLARATIVES','sdecl'),('USE','suse')]),
+           ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')]),
+           ('cb10.asm',[('CALL','scall'),('USING','dpsub'),('PROGRAM','dnxu')])]
     def pooled(t,base):
         lines=t.split('\n'); st=set(m for l in lines for m in re.findall(r'\bst[axy]\s+(\w+)',re.sub(r';.*','',l))); out=[]; n=base
         for l in lines:
@@ -121,9 +125,16 @@ def build(verbose=True):
     head=pre+req+teq+kinc
     n1,n2,n3=1,1,1
     l3=sorted(labs(''.join(rd(f) for f in PH3))|{'BKPOOL','bktok','bkno','bkoff','bkns'}); v3={k:libbase for k in l3}
+    cmres='\n'
+    for fn,msrc,ln,ent in cmi:
+        k=fn[4:7]; cmres+='CMS_%s:\n'%k; o=0
+        for off,en in ent:
+            if off>o: cmres+=' .fill %d,0\n'%(off-o); o=off
+            cmres+='CM_%s:\n'%en
+        if ln>o: cmres+=' .fill %d,0\n'%(ln-o)
     for it in range(8):
         cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3+sum(bkn),libpg)
-        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')
+        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')+cmres
         dupchk(src,'compilador fase 1')
         (body,blo,bs),nlb=longbr(src,0xC200); assert blo==0xC200
         ph=bs['PHBEG']; ob=bs['OVLBEG']
@@ -155,6 +166,12 @@ def build(verbose=True):
         if (m1,m2,m3)==(n1,n2,n3) and nv3==v3 and nwinb==winb and nbkn==bkn: break
         n1,n2,n3=m1,m2,m3; v3=nv3; winb=nwinb; bkn=nbkn
     else: raise RuntimeError('tamanhos das fases nao estabilizam')
+    body=bytearray(body)
+    for fn,msrc,ln,ent in cmi:
+        org=bs['CMS_'+fn[4:7]]; (im,lo2,sm),_=longbr(msrc,org); assert lo2==org and len(im)==ln,(fn,len(im),ln)
+        for off,en in ent: assert sm[en]==bs['CM_'+en]
+        body[org-0xC200:org-0xC200+ln]=im
+    body=bytes(body); ovl1=body[ob-0xC200:]
     end1=0xC200+len(body); end2=ph+len(p2)
     assert max(end1,end2)<=0xFFFA,'compilador grande demais: fase 1 ate $%04X, fase 2 ate $%04X'%(end1,end2)
     assert libbase+len(p3)<=0xC000,'fase 2b grande demais: ate $%04X'%(libbase+len(p3))

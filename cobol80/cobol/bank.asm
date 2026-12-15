@@ -72,6 +72,9 @@ bkld: tax
  sta X4
  lda #>WINB
  sta X5
+ ; V1.7: a decodificacao estraga a trilha guardada; banco novo sempre le a trilha de novo
+ lda #$FF
+ sta CURTRK
  jsr ovrd
  lda BKML
  sta MYSL

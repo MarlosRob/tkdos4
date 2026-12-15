@@ -17,7 +17,7 @@ def tab(rows,w):
     return t
 def wrap(rows): return [[Paragraph(c,ParagraphStyle('t',fontSize=9,leading=11)) for c in r] for r in rows]
 s=[]
-s.append(Paragraph('COBOL-80 for TK-DOS 4 (TK2000): guide V1.6',ss['Title']))
+s.append(Paragraph('COBOL-80 for TK-DOS 4 (TK2000): guide V1.7',ss['Title']))
 s.append(P('Native 6502 compiler for the language of Microsoft COBOL-80 V3.0, written from scratch for the TK2000 with TK-DOS 4. '
  'It reads the source program (.CBL) from disk and writes a .COM program that runs directly under TK-DOS. It is 100% native: there is no translation '
  'of Z80 code and no hidden emulation. Everything in this guide was tested only in the TK-DOS 4 simulator, not on a real TK2000. '
@@ -25,12 +25,13 @@ s.append(P('Native 6502 compiler for the language of Microsoft COBOL-80 V3.0, wr
  'New in V1.1: the runtime routines live in a single file, COBRT.LIB, and no longer inside each program; that made each .COM about 5 KB smaller. '
  'New in V1.2: the disk comes with TK-DOS 4 version l; source code taken from the internet with columns 1 to 6 blank compiles; and if writing the .COM fails, the message shows the disk error code in parentheses. '
  'New in V1.3: EVALUATE, inline PERFORM with END-PERFORM, END-IF, END-READ, CONTINUE, &gt;= and &lt;=; SELECT ... ASSIGN TO \'name\'; LABEL RECORD may be missing in the FD; PERFORM up to 63 levels nested; larger programs fit, because the file, date and ACCEPT modules now run at $6800; the .COM of a program that uses those modules is a little larger on disk (example TELA: from 1,592 to 1,854 bytes). Programs compiled with V1.2 must be compiled again (COBRT.LIB changed). '
+ 'New in V1.7: what was missing from Microsoft COBOL-80 (compared with the 1978 manual, read up to page 67): CALL "NAME" USING (BY REFERENCE and BY CONTENT, ON EXCEPTION and NOT ON EXCEPTION), LINKAGE SECTION, PROCEDURE DIVISION USING, EXIT PROGRAM and GOBACK in the subprogram (section 8); DECLARATIVES with USE AFTER ERROR PROCEDURE; PICTURE with P (scaling); SIGN LEADING/TRAILING SEPARATE; ALTER ... TO PROCEED TO; SEARCH ... VARYING; CURRENCY SIGN IS; debugging line with D in column 7 (only with WITH DEBUGGING MODE, otherwise a comment); paragraph names made only of digits; STOP "text" (shows it and waits for a key); CODE-SET in the FD (accepted). Fix: reading a file the program had just written (OPEN OUTPUT, WRITE, CLOSE, OPEN INPUT, READ) gave end of file on the first READ. SIGN SEPARATE, COMP-3, DECLARATIVES and CALL live in modules that only go into the programs that use them. Programs compiled with V1.6 must be compiled again (COBRT.LIB changed). '
  'New in V1.4: NOT AT END and NOT INVALID KEY; *> comments and accented letters in the source; IF ... THEN; END-WRITE; continuation line (-); COPY of a file from disk; INITIALIZE; DECIMAL-POINT IS COMMA; reference modification NAME(start:length); arithmetic inside IF and inside a subscript (N(I + 1)); INSPECT with LEADING and over several lines; FUNCTION LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE and RANDOM; LENGTH OF; SEARCH and SEARCH ALL; SET condition TO TRUE; EXIT PERFORM and EXIT PARAGRAPH; ACCEPT FROM DATE YYYYMMDD; OCCURS at level 01. Programs compiled with V1.3 must be compiled again (COBRT.LIB changed). '
  'New in V1.5: syntax of the modern examples from the internet: &gt;&gt; lines (such as &gt;&gt;SOURCE FORMAT FREE) are ignored; the program may start directly at PROGRAM-ID; the period after the program name may be missing; AUTHOR and the other IDENTIFICATION paragraphs accept any text; LOCAL-STORAGE SECTION counts as WORKING-STORAGE; GOBACK counts as STOP RUN. Fix: in free format, a line with the level number in columns 5 and 6 (e.g. "    10 COD") no longer loses the number. Programs compiled with V1.4 do not need to be compiled again. '
  'New in V1.6: END PROGRAM; ID DIVISION and REMARKS; PERFORM WITH TEST BEFORE/AFTER; DIVIDE with REMAINDER; EVALUATE with ALSO and ANY (up to 3 subjects); VALUE "text" without PICTURE, also on a group with fields inside; USAGE BINARY, COMP-4 and COMP-5 (same as COMP); FUNCTION UPPER-CASE, LOWER-CASE and TRIM (with LEADING or TRAILING); END-ADD, END-SUBTRACT, END-MULTIPLY, END-DIVIDE, END-COMPUTE, END-DISPLAY, END-ACCEPT, END-STRING, END-UNSTRING, END-CALL, END-DELETE, END-REWRITE and END-START; ACCEPT FROM DAY-OF-WEEK (1 Monday to 7 Sunday); the same paragraph name in different sections. Fix: lowercase letters p to z and the signs { | } ~ in text no longer turn into numbers or other signs in DISPLAY and MOVE. The compiler now swaps pieces of its own code from disk while compiling (in the simulator, 5 programs with files took together 1.4 million more cycles to compile, about 1.4 seconds). Programs compiled with V1.5 must be compiled again (COBRT.LIB changed). A program that uses ACCEPT FROM DATE, DAY or TIME is 84 bytes larger.'))
 s.append(Paragraph('1. Files',H2))
 s.append(tab(wrap([['File','What it is for'],
- ['COBOL.COM','The compiler. Usage: COBOL NAME (reads NAME.CBL, writes NAME.COM).'],
+ ['COBOL.COM','The compiler. Usage: COBOL NAME (reads NAME.CBL, writes NAME.COM). If NAME.CBL calls subprograms with CALL, they are read from the same disk and go into the same NAME.COM.'],
  ['COBOL.OVL','Parts of the compiler read from disk while compiling. Must be on the disk.'],
  ['COBRT.LIB','Runtime routines used by every compiled program. Must be on the disk for the program to run.'],
  ['COBFIL.LIB','Disk file routines. The compiled program reads it only if it uses a disk file.'],
@@ -46,7 +47,7 @@ s.append(P('<b>Compiling:</b> TK2000 with 64K (the compiler uses the RAM under t
  'If COBFIL.LIB is not on the disk, the program shows "ERROR: COBFIL.LIB FILE MISSING".'))
 s.append(P('The compiled program takes $9000 to $AAFF (up to 6,592 bytes of code and data, by the assembler\'s count). The file, date and ACCEPT modules the program uses (up to 8 pages together) run from $6800 to $6FFF: the loader copies them there when the program opens. The text module (INSPECT, STRING, UNSTRING) stays with the program. $6000 to $67FF holds the buffers of open files. COBRT.LIB is loaded from $AB00 to $BFFF when the program opens, which takes 0.5 to 1 second more (measured in the simulator).'))
 s.append(Paragraph('Disk space',H2))
-s.append(P('V1.6 comes on 3 disks, each with the full TK-DOS 4 version n (with BASICDOS.SYS, the disk commands in BASIC) and COBOL: DISCO1_BASICO (OLA, CALC, TABUADA, TELA, starts with 32,768 free bytes), DISCO2_ARQUIVOS (AGENDA, ESTOQUE, CLIENTES, RELAT, 29,184 free bytes) and DISCO3_V16 (NOTAS, DATAS, TEXTO, MODERNO, NOVOS16, 31,488 free bytes), measured from each disk\'s free-sector map. These figures are for the Portuguese disks. '
+s.append(P('V1.7 comes on 3 disks, each with the full TK-DOS 4 version n (with BASICDOS.SYS, the disk commands in BASIC) and COBOL: DISCO1_BASICO (OLA, CALC, TABUADA, TELA, starts with 28,416 free bytes), DISCO2_ARQUIVOS (AGENDA, ESTOQUE, CLIENTES, RELAT, 24,832 free bytes) and DISCO3_V17 (NOTAS, DATAS, TEXTO, MODERNO, NOVOS16, NOVOS17, CHAMADA and SOMAR, 23,808 free bytes), measured from each disk\'s free-sector map. These figures are for the Portuguese disks. '
  'Each compiled example takes 0.5 to 3.2 KB. Delete with DEL the .COM files you will not use; if you do not use the disk commands in BASIC, BASICDOS.SYS (7,780 bytes) can go too. '
  'If space runs out, the compiler says "DISK FULL: THE PROGRAM DOES NOT FIT".'))
 s.append(Paragraph('3. How to use',H2))
@@ -56,9 +57,9 @@ s.append(P('Source in free format (as in the examples) or in fixed format: a lin
  'so the examples use at most 38.'))
 s.append(Paragraph('4. What the language has',H2))
 s.append(tab(wrap([['Part','What exists in this version'],
- ['Data','Levels 01-49 and 77, PICTURE (9 X A S V, editing Z * , . / - + CR DB B 0 $), VALUE (also on a group), USAGE DISPLAY and COMP (up to 9 digits; BINARY, COMP-4 and COMP-5 count as COMP), up to 18 digits, OCCURS up to 3 levels, REDEFINES, INDEXED BY, FILLER, level 88 (condition), figurative constants (ZERO, SPACE, HIGH-VALUES, LOW-VALUES, QUOTE, ALL).'],
+ ['Data','Levels 01-49 and 77, PICTURE (9 X A S V, editing Z * , . / - + CR DB B 0 $), VALUE (also on a group), USAGE DISPLAY, COMP (up to 9 digits; BINARY, COMP-4 and COMP-5 count as COMP) and COMP-3, SIGN LEADING/TRAILING SEPARATE, PICTURE with P (scaling) and with the CURRENCY SIGN character, up to 18 digits, OCCURS up to 3 levels, REDEFINES, INDEXED BY, FILLER, level 88 (condition), figurative constants (ZERO, SPACE, HIGH-VALUES, LOW-VALUES, QUOTE, ALL).'],
  ['Arithmetic','ADD, SUBTRACT, MULTIPLY, DIVIDE (INTO, BY, GIVING, ROUNDED, ON SIZE ERROR, REMAINDER), COMPUTE with + - * / ** and parentheses; FUNCTION LENGTH, MOD, ORD, REVERSE, INTEGER, INTEGER-OF-DATE and RANDOM; FUNCTION UPPER-CASE, LOWER-CASE and TRIM.'],
- ['Control','IF/ELSE with AND, OR, NOT, classes NUMERIC/ALPHABETIC, sign POSITIVE/NEGATIVE; comparison with &gt;= and &lt;=; END-IF; EVALUATE (with subject or TRUE, ALSO, ANY, WHEN OTHER, END-EVALUATE); GO TO and GO TO DEPENDING ON; PERFORM (simple, THRU, TIMES, UNTIL, VARYING with AFTER, WITH TEST BEFORE/AFTER) and inline PERFORM (UNTIL, VARYING, TIMES) with END-PERFORM; SECTION; EXIT, EXIT PERFORM and EXIT PARAGRAPH; CONTINUE; SEARCH and SEARCH ALL (AT END, WHEN, END-SEARCH); arithmetic inside the condition (IF A + B &gt; C, N(I) &gt; N(I + 1)); NEXT SENTENCE; STOP RUN.'],
+ ['Control','IF/ELSE with AND, OR, NOT, classes NUMERIC/ALPHABETIC, sign POSITIVE/NEGATIVE; comparison with &gt;= and &lt;=; END-IF; EVALUATE (with subject or TRUE, ALSO, ANY, WHEN OTHER, END-EVALUATE); GO TO and GO TO DEPENDING ON; PERFORM (simple, THRU, TIMES, UNTIL, VARYING with AFTER, WITH TEST BEFORE/AFTER) and inline PERFORM (UNTIL, VARYING, TIMES) with END-PERFORM; SECTION; paragraph names made only of digits; ALTER; EXIT, EXIT PERFORM and EXIT PARAGRAPH; CONTINUE; SEARCH (with VARYING) and SEARCH ALL (AT END, WHEN, END-SEARCH); CALL with LINKAGE SECTION (section 8); DECLARATIVES with USE AFTER ERROR PROCEDURE; D debugging lines; arithmetic inside the condition (IF A + B &gt; C, N(I) &gt; N(I + 1)); NEXT SENTENCE; STOP RUN and STOP "text".'],
  ['Text','MOVE, INITIALIZE, INSPECT (TALLYING, REPLACING, ALL, LEADING), STRING, UNSTRING, SET (TO, UP BY, DOWN BY, condition TO TRUE), reference modification NAME(start:length), qualification OF/IN, COPY of a file from disk, continuation line (-), DECIMAL-POINT IS COMMA.'],
  ['Screen','DISPLAY and ACCEPT, with position (line, column), ERASE, NO ADVANCING, PROMPT, AUTO-SKIP, UPDATE, LENGTH-CHECK; ACCEPT FROM DATE, DAY, TIME and DAY-OF-WEEK.'],
  ['Files','SEQUENTIAL, LINE SEQUENTIAL, RELATIVE and INDEXED; file name in the SELECT (ASSIGN TO \'ESTOQUE.DAT\') or in the FD (VALUE OF FILE-ID); ACCESS SEQUENTIAL, RANDOM and DYNAMIC; FILE STATUS; OPEN INPUT, OUTPUT, I-O and EXTEND; CLOSE; READ (NEXT, AT END, NOT AT END, INVALID KEY, NOT INVALID KEY, END-READ); WRITE (FROM, BEFORE/AFTER ADVANCING, INVALID KEY, END-WRITE); REWRITE; DELETE; START (=, &gt;, NOT &lt;); printer (ASSIGN TO PRINTER).']]),[2.4*cm,13.8*cm]))
@@ -69,12 +70,13 @@ for t in ['The printer goes to the screen. AFTER ADVANCING PAGE clears the scree
  'KEY IS in READ and START is ignored: the key of the SELECT is used.',
  'OPEN ... NO REWIND is not accepted.',
  'A condition that starts with arithmetic in parentheses (for example IF (A + B) * 2 = 26) gives INVALID CONDITION: write IF 2 * (A + B) = 26.',
- 'SEARCH ALL searches in sequence from the 1st item (same result when keys do not repeat). SEARCH uses the table\'s first INDEXED BY and does not accept VARYING.',
+ 'SEARCH ALL searches in sequence from the 1st item (same result when keys do not repeat). SEARCH uses the table\'s first INDEXED BY.',
  'SET condition TO TRUE does not accept a subscript on the condition.',
  'Numeric FUNCTIONs (MOD, INTEGER, ORD, INTEGER-OF-DATE, RANDOM) work only inside arithmetic (COMPUTE, IF). FUNCTION REVERSE, UPPER-CASE, LOWER-CASE and TRIM only on a field without OCCURS of up to 255 bytes (TRIM inside DISPLAY or MOVE). EVALUATE with a condition as subject (EVALUATE N &gt; 5) is not accepted: use EVALUATE TRUE. FUNCTION RANDOM starts from the TK-DOS clock.',
- 'Not in this version: CALL, ALTER, EXHIBIT, READY/RESET TRACE, USE, DECLARATIVES, SORT, SCREEN SECTION, CORRESPONDING, DISPLAY AT (the compiler says "NOT SUPPORTED YET"), nor LINAGE in the FD.',
+ 'Not in this version: EXHIBIT, READY/RESET TRACE, SORT, SCREEN SECTION, CORRESPONDING, DISPLAY AT (the compiler says "NOT SUPPORTED YET"), nor LINAGE in the FD.',
  'Opening for input a file that does not exist gives status 91. Without FILE STATUS, the program stops with "ERROR IN FILE name: STATUS 91".',
- 'PICTURE with P (scaling) is not accepted.',
+ 'An edited PICTURE (with Z, *, comma and the like) together with P is not accepted; P works on a plain numeric field.',
+ 'CODE-SET is accepted and changes nothing: the TK2000 always writes in its own code.',
  'EVALUATE does not accept THRU, nor two WHEN in a row with no statement between them (ALSO is accepted since V1.6).',
  'PERFORM accepts up to 63 levels nested (at the 64th the program stops with "ERROR: PERFORM NESTED TOO DEEP").',
  'The TK2000 does not draw | (it shows as &lt;), { } ~ nor lowercase letters.',
@@ -101,7 +103,18 @@ s.append(tab(wrap([['Example','What it shows','How to test'],
  ['ESTOQUE','RELATIVE file with DYNAMIC access, START, READ NEXT','Items by number; the file ESTOQUE.DAT stays between runs.'],
  ['CLIENTES','INDEXED file: add, look up, post, delete, list in order','Writes CLIENTES.DAT.'],
  ['RELAT','Report on the printer (screen) with header and total','Run it after CLIENTES.'],
- ['NOVOS16','What is new in V1.6: TRIM, UPPER-CASE, WITH TEST AFTER, REMAINDER, EVALUATE ALSO, VALUE on a group, DAY-OF-WEEK','Disk 3. Shows the day of the week from the TK-DOS date.']]),[2.2*cm,7.4*cm,6.6*cm]))
+ ['NOVOS16','What is new in V1.6: TRIM, UPPER-CASE, WITH TEST AFTER, REMAINDER, EVALUATE ALSO, VALUE on a group, DAY-OF-WEEK','Disk 3. Shows the day of the week from the TK-DOS date.'],
+ ['NOVOS17','What is new in V1.7: CURRENCY SIGN, SIGN SEPARATE, PICTURE P, SEARCH VARYING, D line, ALTER, DECLARATIVES, STOP "text"','Disk 3. Ends waiting for a key.'],
+ ['CHAMADA and SOMAR','CALL: CHAMADA calls the subprogram SOMAR twice','Disk 3. Compile only CHAMADA (COBOL CHAMADA) and type two numbers.']]),[2.2*cm,7.4*cm,6.6*cm]))
+s.append(Paragraph('8. Subprograms (CALL)',H2))
+s.append(P('As in Microsoft COBOL-80 with L80: each subprogram is in its own file, named after the CALL (CALL "SOMAR" looks for SOMAR.CBL on the same disk). Compile only the main program: COBOL CHAMADA compiles CHAMADA.CBL and then each subprogram it calls, and writes everything into a single CHAMADA.COM. The subprogram uses LINKAGE SECTION, PROCEDURE DIVISION USING and returns with EXIT PROGRAM, GOBACK or at the end of its text; STOP RUN inside it ends the whole program.'))
+s.append(Preformatted('A>COBOL CHAMADA\nCOMPILING CHAMADA.CBL\nCOMPILING SOMAR.CBL\nSAVED: CHAMADA.COM\nA>CHAMADA',C))
+for t in ['Only CALL with the name in quotes (not with a name kept in a field). Up to 8 subprograms per program. A subprogram can call another one.',
+ 'Parameters are copied: all of them on the way in; on the way back, only BY REFERENCE ones (the default). The smaller of the two sizes is copied. The result is the same as passing by reference, except when the same field is passed twice in the same CALL.',
+ 'The WORKING-STORAGE fields of a subprogram keep their values from one call to the next.',
+ 'ON EXCEPTION never happens (the subprogram is already inside the .COM); NOT ON EXCEPTION always runs.',
+ 'Compiling a subprogram on its own gives an error at USING: it only goes in through the main program. There is no CANCEL, no CALL with a name in a field, no RETURN-CODE, and no several programs in the same .CBL file.']:
+    s.append(P('• '+t))
 for im in imgs:
     s.append(Spacer(1,8)); i=Image(im); w=16*cm; i.drawHeight=i.drawHeight*w/i.drawWidth; i.drawWidth=w; s.append(i)
 SimpleDocTemplate(out,pagesize=A4,leftMargin=2*cm,rightMargin=2*cm,topMargin=1.8*cm,bottomMargin=1.8*cm,title='COBOL-80 for TK-DOS 4').build(s)

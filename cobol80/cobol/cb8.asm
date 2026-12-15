@@ -409,3 +409,134 @@ ipdsc: lda IML
  jsr emit
  lda #0
  jmp emit
+; ---- V1.7: DECLARATIVES / USE AFTER ERROR PROCEDURE
+; DECLARATIVES: JMP (fim das declarativas, resolvido em END DECLARATIVES)
+; USE ... ON alvos: JMP C / .word bloco anterior / .word S / (.byte 1 .word FCB | .byte 2 .word modo)... .byte 0
+;   S: JSR r_perf / .word saida da secao / .word secao / RTS   C:
+sdecl: lda #$4C
+ jsr emit
+ lda OP
+ sta DCLJ
+ lda OP+1
+ sta DCLJ+1
+ lda #0
+ sta LUSE
+ sta LUSE+1
+ tax
+ jmp emitw
+fuskp: .byte K_AFTER,K_STANDARD,K_ERROR,K_EXCEPTION,K_PROCEDURE,K_ON,0
+suse: lda CURSL
+ ora CURSH
+ bne qus0
+qus9: jmp slerr
+qus0: lda #128
+ jsr usem
+ jsr next
+ lda #K_FOR
+ jsr iskw
+ bne qus1
+ jmp nsup
+qus1: jsr unget
+ lda #<fuskp
+ ldx #>fuskp
+ jsr fskip
+ ; JMP C (C desconhecido)
+ lda #$4C
+ jsr emit
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda #0
+ tax
+ jsr emitw
+ ; elo com o bloco anterior
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda LUSE
+ ldx LUSE+1
+ jsr emitw
+ pla
+ sta LUSE+1
+ pla
+ sta LUSE
+ ; endereco de S (desconhecido)
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda #0
+ tax
+ jsr emitw
+ lda #0
+ sta FT1
+qus2: jsr next
+ lda TT
+ cmp #T_ID
+ bne qus4
+ jsr symfind
+ bcs qus8
+ ldy #1
+ lda (SP_),y
+ cmp #$FC
+ bne qus8
+ lda #1
+ jsr emit
+ ldy #4
+ lda (SP_),y
+ pha
+ iny
+ lda (SP_),y
+ tax
+ pla
+ jsr emitw
+ inc FT1
+ jmp qus2
+qus4: cmp #T_KW
+ bne qus7
+ ldx #3
+qus5: lda TK
+ cmp fmodk,x
+ beq qus6
+ dex
+ bpl qus5
+ bmi qus7
+qus6: inx
+ txa
+ pha
+ lda #2
+ jsr emit
+ pla
+ ldx #0
+ jsr emitw
+ inc FT1
+ jmp qus2
+qus8: lda #<mfnom
+ ldx #>mfnom
+ jmp cerr
+qus7: jsr unget
+ lda FT1
+ beq qus8
+ lda #0
+ jsr emit
+ ; S
+ pla
+ tax
+ pla
+ jsr patch
+ lda CURSL
+ sta PTGT
+ sta PTHRU
+ lda CURSH
+ sta PTGT+1
+ sta PTHRU+1
+ jsr emperf
+ lda #$60
+ jsr emit
+ ; C
+ pla
+ tax
+ pla
+ jmp patch

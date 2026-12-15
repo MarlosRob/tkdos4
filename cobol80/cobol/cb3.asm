@@ -375,7 +375,9 @@ openblk: lda BLKO
  jsr emit
 ob1: rts
 ; ================= grava NOME.COM
-finish: jsr modld
+finish: lda #K_PROGRAM
+ jsr bkcall
+ jsr modld
  jsr cpnome
  jsr T_fdel
  jsr cpnome
@@ -969,3 +971,4 @@ ldent: lda SUBE
  lda SUBE+1
  sta W2+1
  rts
+

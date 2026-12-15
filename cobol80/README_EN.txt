@@ -1,4 +1,4 @@
-COBOL-80 FOR TK-DOS 4 V1.6 - SOURCES
+COBOL-80 FOR TK-DOS 4 V1.7 - SOURCES
 (English version of LEIAME.txt)
 
 cobol/cbuild.py      builds COBOL.COM, COBOL.OVL, COBRT.LIB and COBFIL.LIB:
@@ -6,7 +6,7 @@ cobol/cbuild.py      builds COBOL.COM, COBOL.OVL, COBRT.LIB and COBFIL.LIB:
 cobol/mkcrt.py       generates crt.asm (run-time routines) from the crt_*.asm parts
                      crt.asm becomes COBRT.LIB (loaded from $AB00 to $BFFF)
 cobol/ldr.asm        COBRT.LIB loader: placed at the start of every .COM and of COBOL.COM
-cobol/cb1..cb7.asm   compiler (cb1 loading and overlay, cb2/cb2c/cb2f data division,
+cobol/cb1..cb10.asm  compiler (cb1 loading and overlay, cb2/cb2c/cb2f data division,
                      cb3 common, cb4/cb5 procedure division, cb6 files, cb7 V1.4 new statements
                      in phase 2b), cbmsg.asm messages
 cobol/bank.asm       V1.6: bank switching for phase 2b: cb6+cb8 (files, INITIALIZE)
@@ -128,3 +128,35 @@ V1.6 (15/12/2026):
 - mod_dat.asm: ACCEPT FROM DAY-OF-WEEK. crt_parts.py: the embedded sign is only undone in a signed
   numeric field (before, lowercase p to z and { | } ~ became digits or signs in DISPLAY and MOVE).
 - V1.5 programs must be compiled again (COBRT.LIB changed). Tested only in the simulator.
+
+V1.7 (15/12/2026): what was missing from Microsoft COBOL-80
+Compared with the 1978 Microsoft COBOL-80 manual, read only up to page 67.
+- cb10.asm (new bank 3) and mod_dcl.asm: CALL "NAME" USING [BY REFERENCE | BY CONTENT],
+  LINKAGE SECTION, PROCEDURE DIVISION USING, EXIT PROGRAM and GOBACK in the subprogram.
+  "COBOL MAIN" compiles MAIN.CBL and then each called NAME.CBL (same disk) into a single
+  MAIN.COM (the compiler does the job of L80). Up to 8 subprograms.
+  Parameters are copied in and, for BY REFERENCE, copied back (the smaller of the two
+  lengths). The subprogram's WORKING-STORAGE keeps its values between calls.
+  ON EXCEPTION never happens; NOT ON EXCEPTION always runs. Not supported: CALL with the
+  name in a field, CANCEL, RETURN-CODE, several programs in one .CBL. A subprogram compiled
+  alone gives an error at USING. Example: cobol/exemplos_v17/CHAMADA.CBL and SOMAR.CBL.
+- DECLARATIVES with USE AFTER ERROR (mod_dcl.asm), SIGN LEADING/TRAILING SEPARATE (mod_sgn.asm),
+  COMP-3 as a module (mod_pk3.asm): only a program that uses one carries the module.
+- PICTURE P, ALTER, SEARCH ... VARYING, SPECIAL-NAMES CURRENCY SIGN, D lines (only with
+  WITH DEBUGGING MODE), numeric paragraph names, STOP "text", CODE-SET (accepted, no effect).
+- cobfil.asm: fixed READ after OPEN OUTPUT and CLOSE in the same program (it gave end of file).
+- bank.asm and cb10.asm: the reader keeps the last track it read and decoding spoils that copy;
+  bank 3 is on the same track as bank 2, and going back to bank 2 gave DISK READ ERROR.
+  Now every new bank reads the track again.
+- Programs from V1.6 must be compiled again (COBRT.LIB changed).
+- Limits: PICTURE P in an edited field is not accepted. EXHIBIT, READY/RESET TRACE and SORT are still out.
+- English edition: new message TOO MANY SUBPROGRAMS (74 pairs in lang_en_cb.py).
+- Three disks: DISCO1 28,416, DISCO2 24,832, DISCO3_V17 (NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,
+  NOVOS17, CHAMADA, SOMAR) 23,808 free bytes (free-sector map).
+- Regression: 576 internet sources: 133 compile (same as V1.7 without CALL;
+  V1.6 129); Coboldicas: 48 of 80 tested (V1.6 47); 69 Microsoft COBOL-80 tests with the same
+  output; CALLT with SUBA and SUBB gives the expected output; M43 with M18 gives 02; PROG033A with
+  PROG034A and PROG035A compiles (360 lines, 5,003 bytes); examples and PROG023A show the same
+  screen text. Each compiled program is 24 bytes larger than in V1.6 (the loader at the start of
+  the .COM went from 320 to 344 bytes). Simulator only.
+- Tested only in the simulator.

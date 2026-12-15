@@ -53,7 +53,15 @@ xset: lda OP
  rts
 ; ---- EXIT [PERFORM]
 sexit: jsr next
- lda #K_PERFORM
+ ; V1.7: EXIT PROGRAM: volta do subprograma; no programa principal nao faz nada
+ lda #K_PROGRAM
+ jsr iskw
+ bne sxq
+ lda CTU
+ beq sxq9
+ jmp eret
+sxq9: rts
+sxq: lda #K_PERFORM
  jsr iskw
  beq sxp1
  lda TT
@@ -1075,3 +1083,4 @@ settr: jsr next
  ldx #0
  jmp opw
 st8: jmp unget
+

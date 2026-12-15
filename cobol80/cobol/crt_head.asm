@@ -71,6 +71,7 @@ DSP = $0FC2
 EP = $0FC3
 ENIN = $0FC4
 DCF = $0FC5
+PSF = $0FC6
 TD3 = $0FC8
 TXB = $0FE0
 ; ---------------------------------------------------------------
@@ -96,6 +97,7 @@ ri2: sta SLOTS,x
  sta SZF
  sta DCF
  sta $1000
+ sta $1019
  rts
 r_stop: lda $1000
  beq rsc9

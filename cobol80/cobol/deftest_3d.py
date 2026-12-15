@@ -1,6 +1,6 @@
 # discos de entrega V1.4 em 3 partes: TK-DOS 4 + COBOL-80 em cada disco, exemplos divididos (env EXS = caminhos separados por virgula)
 import sys,os
-sys.path.insert(0,'/mnt/project-files/cobol80/trabalho/cobol')
+sys.path.insert(0,os.environ['COBDIR'])   # COBDIR = pasta destas fontes (cobol/)
 import cbuild
 _com,_inf=cbuild.build(False)
 def _txt(p):

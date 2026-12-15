@@ -6,12 +6,18 @@ SRIL: .byte 0
 SRIH: .byte 0
 SRQL: .byte 0
 SRQH: .byte 0
+SRVF: .byte 0
+SRVL: .byte 0
+SRVH: .byte 0
+SRJL: .byte 0
+SRJH: .byte 0
 msrc: .asc "SEARCH PEDE TABELA COM OCCURS E INDEXED BY"
  .byte 0
 zqer: lda #<msrc
  ldx #>msrc
  jmp cerr
 ssrch: lda #0
+ sta SRVF
  sta SRAL
  jsr next
  lda #K_ALL
@@ -128,7 +134,54 @@ zq2: lda SRIL
  lda #K_VARYING
  jsr iskw
  bne zq3
+ ; V1.7: VARYING item: sub-rotina "item = item + 1" chamada a cada passo do indice
+ ; operando 0 = literal 1 (antes do item, que espia o simbolo seguinte), operando 1 = item
+ jsr resetops
+ lda #T_NUM
+ sta TT
+ lda #$31
+ sta TB
+ lda #1
+ sta TL
+ jsr operand
+ jsr next
+ jsr operand
+ bcc zqv1
  jmp opinv
+zqv1:
+ lda #0
+ tax
+ jsr ejch
+ sta SRJL
+ stx SRJH
+ lda OP
+ sta SRVL
+ lda OP+1
+ sta SRVH
+ lda #1
+ sta SRVF
+ sta NSRC
+ lda #0
+ sta SEFL
+ sta TFLG
+ sta TFLG+1
+ jsr bcbeg
+ ldx #1
+ jsr bcpush
+ ldx #0
+ jsr bcpush
+ lda #2
+ jsr emit
+ ldx #1
+ jsr bcst
+ lda #0
+ jsr emit
+ lda #$60
+ jsr emit
+ lda SRJL
+ ldx SRJH
+ jsr patch
+ jsr next
 zq3: lda #K_AT
  jsr iskw
  bne zq4
@@ -184,6 +237,14 @@ zqw: jsr next
  jsr patch
  jmp zqw
 zqend: jsr unget
+ lda SRVF
+ beq zqe1
+ lda #$20
+ jsr emit
+ lda SRVL
+ ldx SRVH
+ jsr emitw
+zqe1:
  ; nenhum WHEN: INC indice / JMP L
  tsx
  lda $0105,x

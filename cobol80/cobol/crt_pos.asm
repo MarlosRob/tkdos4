@@ -134,5 +134,13 @@ v_r_date: jmp $A000
 v_r_fio: jmp $A000
 v_r_fend: jmp $A000
 v_r_fn: jmp $A000
+v_r_sgnu: jmp $A000
+v_r_sgnp: jmp $A000
+v_r_sgnd: jmp $A000
+v_r_upk: jmp $A000
+v_r_ppk: jmp $A000
+v_r_fuse: jmp $A000
+v_r_call: jmp $A000
+v_r_ret: jmp $A000
 valint: jsr unpack
  jmp accint

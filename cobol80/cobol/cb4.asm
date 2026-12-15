@@ -29,7 +29,13 @@ dproc: lda #<endcls
  sta WHOOK+1
  lda #K_DIVISION
  jsr expkw
- jsr expper
+ ; V1.7: subprograma (fonte chamado por CALL): cabecalho de entrada no lugar do inicio do programa
+ lda CTU
+ beq dpm
+ lda #K_USING
+ jsr bkcall
+ jmp dpc
+dpm: jsr expper
  lda OP
  sta LGOP
  lda OP+1
@@ -44,18 +50,22 @@ dproc: lda #<endcls
  ldx #>R_r_init
  jsr emitw
  jsr dcinit
- lda #0
+dpc: lda #0
  sta CURPL
  sta CURPH
  sta CURSL
  sta CURSH
  sta NSCL
  sta NSCH
- sta NTMP
  sta SUBJT
- lda #$00
+ sta DCLJ
+ sta DCLJ+1
+ ; V1.7: vagas de saida dos paragrafos e contadores do TIMES continuam entre o principal e os subprogramas
+ lda CTP
+ sta NTMP
+ lda CSL
  sta NSLOTL
- lda #$08
+ lda CSL+1
  sta NSLOTH
 pl: jsr next
  lda TT
@@ -65,7 +75,9 @@ pl1: cmp #T_PER
  bne pl1b
  jsr nsfix
  jmp pl
-pl1b: cmp #T_ID
+pl1b: jsr numid
+ lda TT
+ cmp #T_ID
  bne pl2
  jsr para
  jmp pl
@@ -73,7 +85,11 @@ pl2: lda #K_END
  jsr iskw
  bne pl2e
  jsr next
- lda #K_PROGRAM
+ lda #K_DECLARATIVES
+ jsr iskw
+ bne pl2q
+ jmp pldecl
+pl2q: lda #K_PROGRAM
  jsr iskw
  beq pl2p
  jmp slerr
@@ -90,6 +106,45 @@ pl2e: jsr unget
  jmp cerr
 pl3: jsr unget
  jmp pl
+; V1.7: END DECLARATIVES: fecha a secao, liga o JMP do inicio aqui e registra a lista dos USE ($1018)
+DCLJ = $08AE
+LUSE = $08B0
+pldecl: jsr psend
+ lda DCLJ
+ ora DCLJ+1
+ bne pld1
+ jmp slerr
+pld1: lda DCLJ
+ ldx DCLJ+1
+ jsr patch
+ lda #$18
+ jsr plds
+ lda LUSE+1
+ jsr plds2
+ lda #0
+ sta DCLJ
+ sta DCLJ+1
+ jsr expper
+ jmp pl
+plds: pha
+ lda #$A9
+ jsr emit
+ lda LUSE
+ jsr emit
+ pla
+plds1: tax
+ lda #$8D
+ jsr emit
+ txa
+ ldx #$10
+ jmp emitw
+plds2: pha
+ lda #$A9
+ jsr emit
+ pla
+ jsr emit
+ lda #$19
+ bne plds1
 ; fim de sentenca: resolve NEXT SENTENCE
 nsfix: lda NSCL
  ldx NSCH
@@ -107,6 +162,14 @@ pend: lda #<wdi3
  jsr psend
  jsr secfix
  jsr chkfwd
+; V1.7: fim do texto, GOBACK e EXIT PROGRAM: no subprograma voltam para o CALL
+eret: lda CTU
+ beq estop
+ lda #$4C
+ jsr emit
+ lda #<R_r_ret
+ ldx #>R_r_ret
+ jmp emitw
 estop: lda #$4C
  jsr emit
  lda #<R_r_stop
@@ -266,7 +329,8 @@ np1: lda NSLOTH
  jmp cerrn
 np2: rts
 ; nome de paragrafo no simbolo atual -> SP_
-parref: lda TT
+parref: jsr numid
+ lda TT
  cmp #T_ID
  beq pr1
 pr0: lda #<mpar
@@ -689,19 +753,149 @@ sttab: .byte K_DISPLAY
  .word sexit
  .byte K_EVALUATE
  .word seval
+ .byte K_ALTER
+ .word salter
  .byte 0
-vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_ALTER,K_EXHIBIT,K_READY,K_RESET,K_COPY,K_USE,K_DECLARATIVES
+vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_EXHIBIT,K_READY,K_RESET,K_COPY
 vbe:
 vbn = vbe-vbtab
+; ---- V1.7: ALTER par1 TO [PROCEED TO] par2 ...: par1 tem um GO TO so; troca o destino do JMP
+; codigo: JMP C / .word par2 / .word par1 / C: LDA W2 STA s1+1 LDA W2+1 STA s1+2 LDX #1 L: LDA W1-1,X s1: STA $0000,X INX CPX #3 BNE L
+salter: jsr next
+ jsr parref
+ lda SP_
+ pha
+ lda SP_+1
+ pha
+ lda #K_TO
+ jsr expkw
+ jsr next
+ lda #K_PROCEED
+ jsr iskw
+ bne sal2
+ lda #K_TO
+ jsr expkw
+ jsr next
+sal2: jsr parref
+ lda #$4C
+ jsr emit
+ lda OP
+ clc
+ adc #6
+ pha
+ lda OP+1
+ adc #0
+ tax
+ pla
+ jsr emitw
+ jsr emtgt
+ pla
+ sta SP_+1
+ pla
+ sta SP_
+ jsr emtgt
+ lda OP
+ sta X6
+ lda OP+1
+ sta X7
+ ldx #0
+sal3: lda saltt,x
+ inx
+ cmp #$FF
+ bne sal5
+ lda saltt,x
+ inx
+ stx X5
+ tay
+ clc
+ adc X6
+ pha
+ tya
+ and #$80
+ beq sal4
+ lda #$FF
+sal4: adc X7
+ tax
+ pla
+ jsr emitw
+ jmp sal6
+sal5: stx X5
+ jsr emit
+sal6: ldx X5
+ cpx #saltn
+ bne sal3
+ jsr next
+ lda TT
+ cmp #T_ID
+ beq salter0
+ cmp #T_NUM
+ beq salter0
+ jmp unget
+salter0: jsr unget
+ jmp salter
+saltt: .byte $AD,$FF,$FE,$8D,$FF,18,$AD,$FF,$FF,$8D,$FF,19,$A2,1,$BD,$FF,$FB,$9D,0,0,$E8,$E0,3,$D0,$F5
+salte:
+saltn = salte-saltt
 ; ---- STOP RUN / EXIT / NEXT SENTENCE
 sstop: lda GBF
  beq sst1
  lda #0
  sta GBF
+ jmp eret
+sst1: jsr next
+ lda #K_RUN
+ jsr iskw
+ bne sst2
  jmp estop
-sst1: lda #K_RUN
- jsr expkw
- jmp estop
+ ; V1.7: STOP literal: mostra o literal e espera uma tecla (depois segue)
+sst2: jsr unget
+ jsr sdisp
+ ldx #0
+sst3: lda sstw,x
+ jsr emit
+ inx
+ cpx #8
+ bne sst3
+ rts
+sstw: .byte $20,$1B,$F0,$20,$43,$F0,$90,$FB
+; V1.7: numero inteiro onde se espera nome de paragrafo vira nome (paragrafo 100.)
+numid: lda TT
+ cmp #T_NUM
+ bne ni9
+ ldx TL
+ni1: lda TB-1,x
+ cmp #$30
+ bcc ni9
+ cmp #$3A
+ bcs ni9
+ dex
+ bne ni1
+ lda #T_ID
+ sta TT
+ni9: rts
+; C=0 se a palavra seguinte na linha e TIMES (PERFORM 3 TIMES)
+nxtim: ldx LPOS
+ntm1: cpx LLEN
+ bcs ptno
+ lda LB,x
+ inx
+ cmp #$20
+ beq ntm1
+ dex
+ ldy #0
+pt3: lda LB,x
+ and #$DF
+ cmp mtimes,y
+ bne ptno
+ inx
+ iny
+ cpy #5
+ bne pt3
+ clc
+ rts
+ptno: sec
+ rts
+mtimes: .byte $54,$49,$4D,$45,$53
 snext: lda #K_SENTENCE
  jsr expkw
 ejns: lda NSCL
@@ -2038,8 +2232,13 @@ pinchk: lda #K_VARYING
  beq pic0
  lda TT
  cmp #T_NUM
- beq pic0
- cmp #T_ID
+ bne pic2
+ jsr nxtim
+ bcc pic0
+ jsr numid
+ sec
+ rts
+pic2: cmp #T_ID
  bne pic1
  jsr symfind
  bcs pic1
@@ -2404,6 +2603,7 @@ sgo: jsr next
 go1: lda #0
  sta GON
 go2: jsr next
+ jsr numid
  lda TT
  cmp #T_ID
  bne go3
@@ -2537,3 +2737,8 @@ sse6: stx OPI
  cpx NSRC
  bne sse6
  rts
+
+; V1.7: rotina de banco chamada pela palavra A (PROCEDURE DIVISION USING de subprograma, fim de unidade)
+bkcall: sta TK
+ jsr bkfind
+ jmp bkst

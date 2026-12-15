@@ -391,7 +391,11 @@ fs2: lda FFL
  lda #1
  sta FEX
  bne fsok
-fs3: lda P1
+fs3: lda $1019
+ beq fs3n
+ ; V1.7: USE AFTER ERROR (DECLARATIVES) no modulo mod_dcl; so volta se nao achou o USE
+ jsr v_r_fuse
+fs3n: lda P1
  ora P1+1
  bne fsok
  jmp ferr

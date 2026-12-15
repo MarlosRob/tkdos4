@@ -57,6 +57,9 @@ CURTRK = $088F
 MYSL = $0890
 MYSH = $0891
 NEWLN = $0892
+DBGM = $0893
+CURCH = $08BE
+ESIGN = $08BF
 NOPS = $0894
 BLKO = $0895
 BLKL = $0896
@@ -111,6 +114,8 @@ ZMSAVE = $0940
 VLEV = $0917
 VINIT = $0918
 VDONE = $091A
+; V1.7: modulos pedidos pela fase 1 (32 SIGN LEADING/SEPARATE, 64 COMP-3); a fase 2 junta ao MODU
+MODX = $09F8
 PTGT = $091C
 PTHRU = $091E
 EUSG = $09E0
@@ -161,6 +166,22 @@ LSTASH = $0C00
 LVST = $0E00
 SRCBUF = $1000
 SYMT = $6000
+; V1.7 CALL: tabela dos subprogramas em $6F40-$6FCF (acima das entradas de simbolo, que comecam abaixo de $6F00)
+CTN = $6F40
+CTM = $6F41
+CTU = $6F42
+CTG = $6F43
+CSL = $6F45
+CIX = $6F47
+CTP = $6F48
+CTE = $6F49
+STB1 = $6F4B
+STB2 = $6F51
+CTEL = 14
+CTO = $6F66
+CTL = $6F68
+CT0 = $6F70
+CTMAX = 8
 SYMTE = $6FF0
 .org $C200
 ; ================= inicio
@@ -185,12 +206,12 @@ cs1: lda $C0,x
  lda #<mban
  ldx #>mban
  jsr pstr
- jsr getarg
- jsr srcopen
  lda #<R_END
  sta OP
  lda #>R_END
  sta OP+1
+ jsr getarg
+cunit: jsr srcopen
  lda #0
  sta SYMT
  sta LVSP
@@ -241,7 +262,7 @@ ov3: sta S_FNAME,y
  lda (S_ENTL),y
  cmp #OVLNP
  bne overr
- lda #OVLN1
+ovph1: lda #OVLN1
  sta X4
  lda #>OVLBEG
  sta X5
@@ -688,7 +709,18 @@ nl1n: inx
  ; colunas 1-6 em branco (formato fixo da internet): so e fixo se a coluna 7 tambem for espaco
  cpy #3
  beq nlfree
+ ; V1.7: linha D (coluna 7): so vale com WITH DEBUGGING MODE
+ cmp #$44
+ bne nlnd
  cpy #2
+ beq nld
+ ldx LB+7
+ cpx #$20
+ bne nlfree
+nld: ldx DBGM
+ beq nlin
+ bne nlfix
+nlnd: cpy #2
  beq nlfix
  cmp #$2D
  beq nlfix

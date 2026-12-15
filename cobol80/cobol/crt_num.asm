@@ -27,11 +27,17 @@ up1b: ldy #5
  bmi upbin
  and #$20
  beq up1c
- jmp uppk
+ jmp v_r_upk
 up1c: lda T1
  ; sinal: ultimo byte com bit 6 ($70-$79)
  and #$40
  beq up2
+ ; V1.7: SIGN LEADING/SEPARATE ficam no modulo mod_sgn (so quem usa paga)
+ lda T1
+ and #$18
+ beq up1t
+ jmp v_r_sgnu
+up1t:
  lda P1
  clc
  adc LN
@@ -48,7 +54,7 @@ up3: dec P2
  and #$F0
  cmp #$70
  bne up2
- lda #$FF
+upneg: lda #$FF
  sta ASGN
  jmp up2
 ; COMP: 2 ou 4 bytes binarios (little-endian)
@@ -90,51 +96,21 @@ upb4: lda DGT,y
  dey
  bpl upb4
 upb5: rts
-; COMP-3: digitos em meio-byte, ultimo meio-byte = sinal (D = negativo)
-uppk: ldy LN
- dey
- lda (P1),y
- and #$0F
- cmp #$0D
- bne upk0
- lda #$FF
- sta ASGN
-upk0: lda #17
- clc
- adc T0
- tax
- lda (P1),y
- lsr a
- lsr a
- lsr a
- lsr a
- sta ACC,x
- dex
- bmi upk9
-upk1: dey
- bmi upk9
- lda (P1),y
- and #$0F
- sta ACC,x
- dex
- bmi upk9
- lda (P1),y
- lsr a
- lsr a
- lsr a
- lsr a
- sta ACC,x
- dex
- bpl upk1
-upk9: rts
+; COMP-3 (uppk) fica no modulo mod_pk3
 ; inteiros = LN - escala ; se > 18, pula os excedentes (perde a parte alta)
-up2: lda LN
+up2: ldx #0
+ lda T0
+ bpl u2a
+ dex
+u2a: stx T3
+ lda LN
  sec
  sbc T0
  sta T2
  lda LN+1
- sbc #0
+ sbc T3
  sta T3
+ bmi up4
  bne upsk
  lda T2
  cmp #19
@@ -269,9 +245,15 @@ pk0: lda T1
  bmi pkbin
  and #$20
  beq pkd
- jmp pkpk
+ jmp v_r_ppk
 pkd: jsr ld2
- ldy #5
+ ; V1.7: SIGN LEADING/SEPARATE (numerico com sinal) no modulo mod_sgn
+ lda T1
+ and #$58
+ cmp #$41
+ bcc pkd1
+ jmp v_r_sgnp
+pkd1: ldy #5
  lda (D2),y
  sta T0
  lda T2
@@ -355,67 +337,4 @@ pb3: lda BIN,y
  dey
  bpl pb3
  rts
-pkpk: jsr ld2
- ; sinal
- lda #$0F
- sta U6
- lda T1
- and #$40
- beq pp00
- lda #$0C
- sta U6
- lda ASGN
- beq pp00
- jsr acczr
- beq pp00
- lda #$0D
- sta U6
-pp00: jsr pkfirst
- stx U5
- ; ultimo indice = 17 + escala
- ldy #5
- lda (D2),y
- clc
- adc #17
- tax
-pp0: ldy T2
- dey
- jsr ppdig
- asl a
- asl a
- asl a
- asl a
- ora U6
- sta (P2),y
-pp1: dey
- bmi pp9
- jsr ppdig
- sta U6
- jsr ppdig
- asl a
- asl a
- asl a
- asl a
- ora U6
- sta (P2),y
- jmp pp1
-pp9: rts
-; digito ACC[X] (0 se X < primeiro), X--
-ppdig: cpx #36
- bcs pz
- cpx U5
- bcc pz
- lda ACC,x
- dex
- rts
-pz: lda #0
- dex
- rts
-; Z=1 se ACC todo zero
-acczr: ldx #35
- lda #0
-az1: ora ACC,x
- dex
- bpl az1
- tax
- rts
+; COMP-3 (pkpk) fica no modulo mod_pk3

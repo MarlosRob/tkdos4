@@ -37,9 +37,9 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.6**, 15 Dec 2026,
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.7**, 15 Dec 2026,
 built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
-sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, intrinsic functions and
+sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, `CALL` subprograms, `DECLARATIVES`, intrinsic functions and
 screen handling. Fixed-format and free-format sources from the internet are accepted.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
 

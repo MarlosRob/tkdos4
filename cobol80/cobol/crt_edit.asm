@@ -240,10 +240,10 @@ sigon: lda ESIG
  beq so9
  dey
  lda EFLT
- cmp #$24
- beq so2
+ cmp #$2D
+ beq so1
  cmp #$2B
- bne so1
+ bne so2
  lda ENEG
  beq so2b
  lda #$2D

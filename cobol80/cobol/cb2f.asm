@@ -445,7 +445,13 @@ fdc3d: tya
  bcc fdc3f
  inc OP+1
 fdc3f: rts
-fdc4: ldx #fdokn-1
+fdc4: cmp #K_CODE_SET
+ bne fdc4b
+ ; V1.7: CODE-SET IS nome: aceito e ignorado (o TK so usa ASCII)
+ jsr optis
+ jsr next
+ jmp fdc1
+fdc4b: ldx #fdokn-1
 fdc4a: cmp fdok,x
  beq fdc1
  dex

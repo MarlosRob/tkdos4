@@ -129,7 +129,9 @@ gorg: ldy #F_ORG
  cmp #1
  bne go1
  lda #0
-go1: rts
+; Z tem que refletir A: sem isto o sequencial (0) saia com Z=0 e caia no caminho do relativo
+go1: and #3
+ rts
 ; ---- setor A do arquivo -> TRKW/SECT
 lsec: ldy #F_SS
  clc
