@@ -56,13 +56,26 @@ dspx: lda D1+1
  jmp dsp1
 dx1: lsr scf
  lda D1
- bne rpos
+ cmp #4
+ bcc dx2
+ jmp $FF3A
+dx2: cmp #1
+ beq rpos
+ tax
  lda $24
  pha
  lda $25
  pha
+ txa
+ bne dx3
  jsr $FC42
- pla
+ jmp dx5
+dx3: ldy $24
+ cmp #3
+ bne dx4
+ ldy #0
+dx4: jsr $FC9B
+dx5: pla
  sta $25
  pla
  sta $24

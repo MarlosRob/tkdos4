@@ -97,8 +97,8 @@ EVSCL = $08B5
 EVNEG = $08B6
 OPI = $08B7
 NDST = $08B8
-OVSL = $08B9
-OVSH = $08BA
+OVK = $08B9
+OVX = $08BA
 SVML = $08BB
 SVMH = $08BC
 RDPG = $08BD
@@ -235,7 +235,13 @@ brkh: lda #<mint
  jmp cerrn
 ; ================= carrega COBOL.OVL (resto do compilador) na RAM sob a ROM
 ; procura como o interpretador de comandos procura programas: pasta atual, raiz, PATH
-ovload: lda #0
+ovload: ldx #0
+ovf: stx OVK
+ txa
+ clc
+ adc #$B1
+ sta novl+8
+ lda #0
  sta S_PIX
 ov1: jsr T_fpent
  bmi overr
@@ -250,26 +256,53 @@ ov3: sta S_FNAME,y
  bpl ov2
  jsr T_ffind
  bcs ov1
+ ldx OVK
  ldy #22
  lda (S_ENTL),y
- sta MYSL
- sta OVSL
+ sta ovtl,x
  iny
  lda (S_ENTL),y
- sta MYSH
- sta OVSH
+ sta ovth,x
  ldy #24
  lda (S_ENTL),y
- cmp #OVLNP
+ cmp ovn,x
  bne overr
-ovph1: lda #OVLN1
+ jsr restdir
+ ldx OVK
+ inx
+ cpx #4
+ bcc ovf
+ovph1: lda #0
+ jsr ovsec
+ lda #OVLN1
  sta X4
  lda #>OVLBEG
  sta X5
  lda #$FF
  sta CURTRK
- jsr ovrd
- jmp restdir
+ jmp ovrd
+; V1.8: o resto do compilador fica em 4 arquivos (COBOL.OV1 a OV4), para cada um caber em qualquer buraco do disco
+; entra A = setor contado do inicio da parte 1 (como era no COBOL.OVL unico); sai MYSL/H no arquivo certo; guarda X
+ovsec: stx OVX
+ ldx #3
+os1: cmp ovb,x
+ bcs os2
+ dex
+ bne os1
+os2: sec
+ sbc ovb,x
+ clc
+ adc ovtl,x
+ sta MYSL
+ lda ovth,x
+ adc #0
+ sta MYSH
+ ldx OVX
+ rts
+ovb: .byte 0,OVLN1,OVLN1+OVLN2,OVLN1+OVLN2+MODNS
+ovn: .byte OVLN1,OVLN2,MODNS,OVLNP-OVLN1-OVLN2-MODNS
+ovtl: .byte 0,0,0,0
+ovth: .byte 0,0,0,0
 ; le X4 setores do arquivo (a partir de MYSL/H) para as paginas a partir de X5 (RAM sob a ROM)
 ovrd: lda #$0F
  sta RDPG
@@ -294,25 +327,15 @@ gproc: lda #1
  sta SVML
  lda MYSH
  sta SVMH
- lda OVSL
- clc
- adc #OVLN1
- sta MYSL
- lda OVSH
- adc #0
- sta MYSH
+ lda #OVLN1
+ jsr ovsec
  lda #OVLN2
  sta X4
  lda #>PHBEG
  sta X5
  jsr ovrd
- lda OVSL
- clc
- adc #OVLN1+OVLN2+MODNS
- sta MYSL
- lda OVSH
- adc #0
- sta MYSH
+ lda #OVLN1+OVLN2+MODNS
+ jsr ovsec
  lda #OVLN3
  sta X4
  lda #P3PG
@@ -672,6 +695,7 @@ mcopy: .byte $43,$4F,$50,$59,$20
 CPYLV: .byte 0
 DPCH: .byte $2E
 INPH2: .byte 0
+FREEM: .byte 0
 nlin: jsr rdline
  bcc nl0
  rts
@@ -681,6 +705,9 @@ nl0: lda #0
  beq nlok
  cmp #7
  bcc nlfree
+ ; V1.8: letra nas colunas 1-6 numa linha anterior = fonte em formato livre
+ lda FREEM
+ bne nlfree
  ldx #0
  ldy #0
 nl1: lda LB,x
@@ -693,13 +720,27 @@ nl1: lda LB,x
 nl1d: cmp #$30
  bcc nlfree
  cmp #$3A
- bcs nlfree
+ bcs nl1l
+ ; V1.8: digito depois de espaco = formato livre (nivel 01 recuado)
+ tya
+ and #1
+ bne nlfree
  tya
  ora #2
  tay
 nl1n: inx
  cpx #6
  bne nl1
+ ; V1.8: 3 ou mais digitos e depois espacos (00100  ) = numero de sequencia curto
+ cpy #3
+ bne nl1q
+ lda LB+2
+ cmp #$30
+ bcc nl1q
+ cmp #$3A
+ bcs nl1q
+ ldy #2
+nl1q:
  lda LB+6
  cmp #$2A
  beq nlin
@@ -735,6 +776,13 @@ nlfix: lda #7
  sta LLEN
 nlok: clc
  rts
+nl1l: and #$DF
+ cmp #$41
+ bcc nlfree
+ cmp #$5B
+ bcs nlfree
+ lda #1
+ sta FREEM
 nlfree: lda LB
  cmp #$2A
  beq nlin

@@ -3,7 +3,7 @@
 # sem LANG_CB os fontes sao usados como estao (edicao em portugues igual byte a byte).
 # usados() diz quais entradas nao foram achadas: a montagem para se faltar alguma.
 T = [
- ('COBOL-80 PARA TK-DOS 4  V1.7', 'COBOL-80 FOR TK-DOS 4  V1.7'),
+ ('COBOL-80 PARA TK-DOS 4  V1.8', 'COBOL-80 FOR TK-DOS 4  V1.8'),
  ('COMPILANDO ', 'COMPILING '),
  ('USO: COBOL NOME   (LE NOME.CBL)', 'USE: COBOL NAME   (READS NAME.CBL)'),
  ('FONTE NAO ACHADO', 'SOURCE NOT FOUND'),
@@ -51,7 +51,7 @@ T = [
  ('" LINHAS"', '" LINES"'),
  ('"ERRO NA LINHA "', '"ERROR IN LINE "'),
  ('merr0: .asc "ERRO"', 'merr0: .asc "ERROR"'),
- ('FALTA O ARQUIVO COBOL.OVL', 'COBOL.OVL FILE MISSING'),
+ ('FALTA O ARQUIVO COBOL.OV1 A OV4', 'COBOL.OV1-OV4 FILE MISSING'),
  ('SELECT INVALIDO', 'INVALID SELECT'),
  ('ARQUIVO SEM SELECT', 'FILE WITHOUT SELECT'),
  ('RECORD KEY FORA DO REGISTRO', 'RECORD KEY OUTSIDE THE RECORD'),

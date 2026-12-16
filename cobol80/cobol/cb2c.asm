@@ -303,9 +303,5 @@ n16z: clc
 n16e: sec
  rts
 ; V1.7: depois do CALL o proximo fonte: o carregador ja repos a biblioteca; volta a fase 1 e compila
-gu2: lda OVSL
- sta MYSL
- lda OVSH
- sta MYSH
- jsr ovph1
+gu2: jsr ovph1
  jmp cunit

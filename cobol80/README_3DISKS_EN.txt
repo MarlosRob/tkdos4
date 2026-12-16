@@ -1,32 +1,33 @@
-COBOL-80 V1.7 FOR TK-DOS 4 - THREE DISKS (with TK-DOS 4 version n, 2026-12-15)
-(English version of LEIA-ME_3DISCOS.txt)
+COBOL-80 V1.8 FOR TK-DOS 4 - THREE DISKS (with TK-DOS 4 version n, 15 Dec 2026)
 
-Each disk has the complete TK-DOS 4, the compiler (COBOL.COM, COBOL.OVL,
-COBFIL.LIB, COBRT.LIB) and part of the examples. All of them boot by themselves.
+Each disk has the full TK-DOS 4, the compiler (COBOL.COM, COBOL.OV1 to
+COBOL.OV4, COBFIL.LIB, COBRT.LIB) and some of the examples. All of them boot by themselves.
 
-DISCO1_BASICO   : OLA, CALC, TABUADA, TELA                28,416 bytes free
-DISCO2_ARQUIVOS : AGENDA, ESTOQUE, CLIENTES, RELAT        24,832 bytes free
-DISCO3_V17      : NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,  23,808 bytes free
-                  NOVOS17, CHAMADA and SOMAR
+DISCO1_BASICO   : OLA, CALC, TABUADA, TELA                25,856 free bytes
+DISCO2_ARQUIVOS : AGENDA, ESTOQUE, CLIENTES, RELAT        22,272 free bytes
+DISCO3_V18      : NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,  20,224 free bytes
+                  NOVOS17, CHAMADA, SOMAR and NOVOS18
 
-Free space on a new disk, before compiling (disk free-sector map).
-The V1.7 COBOL.OVL is 35,328 bytes (V1.6: 31,232; the new items and the CALL bank), so there is less
-free space than on the V1.6 disks.
-TK-DOS 4 version n: the disks carry TKDOS4.SYS, FORMAT.COM and BASICDOS.SYS
-from version n (disk commands in BASIC, 7,780 bytes).
-FORMAT writes the disk with the same routine as version k (the one that
-formatted B: on the real TK), with the motor switching off at the end
-(version l), and also copies BASICDOS.SYS.
+Free space on a new disk, before compiling (from the disk's free-sector map).
+The rest of the compiler, a single file on V1.7 (COBOL.OVL, 35,328 bytes), is
+4 files on V1.8: COBOL.OV1 to COBOL.OV4, 37,632 bytes in all, the largest
+10,240 bytes (40 sectors). TK-DOS 4 writes each file in one piece and the
+catalog track splits the disk in two; with 4 smaller files the compiler fits
+whatever order the files are copied in. To take the compiler to another disk,
+copy all 4 files.
+TK-DOS 4 version n, the same as on the V1.7 disks (same TKDOS4.SYS, FORMAT.COM
+and BASICDOS.SYS). The disks and their examples are in Portuguese.
 
-New in V1.7 (what was missing from the 1978 Microsoft COBOL-80; manual read up to p. 67):
-CALL "NAME" USING with LINKAGE SECTION, PROCEDURE DIVISION USING, EXIT PROGRAM
-and GOBACK. "COBOL CHAMADA" compiles CHAMADA.CBL and then SOMAR.CBL (the called
-subprogram, on the same disk) and saves it all as one CHAMADA.COM. Up to 8 subprograms.
-DECLARATIVES (USE AFTER ERROR), SIGN LEADING/TRAILING SEPARATE, PICTURE with P,
-ALTER, SEARCH ... VARYING, CURRENCY SIGN, D lines (WITH DEBUGGING MODE),
-paragraph names made only of digits, STOP "text", CODE-SET (accepted, no effect).
-Fix: READ after OPEN OUTPUT and CLOSE in the same program gave end of file.
-Not supported: CALL with the name in a field, CANCEL, RETURN-CODE, several programs
-in one .CBL, PICTURE P in an edited field, EXHIBIT, READY/RESET TRACE, SORT.
-V1.6 programs must be compiled again (COBRT.LIB changed).
+New in V1.8 (what made programs from other places fail on V1.7):
+AUTHOR before PROGRAM-ID; CONSTANT; free-format lines with a TAB or a letter in
+columns 1 to 6; GREATER/LESS THAN OR EQUAL TO; WHEN a THRU b in an EVALUATE with
+a subject; FUNCTION TRIM of a quoted text; FUNCTION CURRENT-DATE;
+DISPLAY and ACCEPT with AT (AT 1010 = line 10, column 10), LINE and COLUMN,
+BELL, BLANK LINE, ERASE EOL and ERASE EOS; ACCEPT ... SECURE (shows *); colors,
+HIGHLIGHT, REVERSE-VIDEO, UNDERLINE and BLINK accepted with no effect (black and
+white screen); CLASS in SPECIAL-NAMES; ALPHABETIC-UPPER and ALPHABETIC-LOWER.
+Difference: a CONSTANT with decimals (3.14) shows without the point (314).
+Not there: EVALUATE TRUE with WHEN a THRU b, COMP-2, SORT, SCREEN SECTION.
+New example: NOVOS18 (type a letter and a password).
+Programs compiled with V1.7 must be compiled again (COBRT.LIB changed).
 Tested only in the simulator.

@@ -281,7 +281,14 @@ rcp1: lda (P1),y
 rcp2: cmp #10
  bcc rcno
  jmp rcy
-rca: ; ALPHABETIC: letras e espaco
+rca: ; ALPHABETIC (1), -UPPER (2): A-Z e espaco; -LOWER (3): a-z e espaco; 4 = classe: .word tabela [n][de,ate]...
+ cmp #4
+ beq rcu
+ ldx #$41
+ cmp #3
+ bne rca0
+ ldx #$61
+rca0: stx Q1
  ldy #0
 rca1: cpy LN
  beq rcy
@@ -289,10 +296,35 @@ rca1: cpy LN
  iny
  cmp #$20
  beq rca1
- cmp #$41
- bcc rcno
- cmp #$5B
+ sec
+ sbc Q1
+ cmp #26
  bcc rca1
+ bcs rcno
+rcu: jsr nxw
+ sta Q2
+ stx Q2+1
+ ldy #0
+ sty Q1
+rcu1: ldy Q1
+ cpy LN
+ beq rcy
+ inc Q1
+ lda (P1),y
+ sta T2
+ ldy #0
+ lda (Q2),y
+ tax
+rcu2: iny
+ lda T2
+ cmp (Q2),y
+ iny
+ bcc rcu3
+ lda (Q2),y
+ cmp T2
+ bcs rcu1
+rcu3: dex
+ bne rcu2
 rcno: lda #0
  jmp rcx
 rcy: lda #1

@@ -41,7 +41,7 @@ operand: lda TT
  bne op2
  jsr symfind
  bcc op1
- jmp opfn
+ jmp opcd
 op1: ldy #1
  lda (SP_),y
  cmp #88
@@ -91,6 +91,141 @@ op4: jsr mklrec
  ldx W
  ldy W+1
  jmp addop
+; V1.8: FUNCTION CURRENT-DATE [(inicio:tamanho)]: campo de 21 bytes AAAAMMDDHHMMSSCC00000,
+; preenchido antes do comando por JSR r_date (codigo 3 nos 8 primeiros, 2 nos 8 seguintes)
+CDS: .byte 0
+CDN: .byte 0
+CDL: .byte 0
+pcd: .byte 12,$43,$55,$52,$52,$45,$4E,$54,$0D,$44,$41,$54,$45
+opcd: jsr isfn
+ bcs ocd9
+ lda #<pcd
+ ldx #>pcd
+ jsr peekw
+ bcc ocd0
+ocd9: jmp opfn
+ocde: jmp opinv
+ocd0: jsr next
+ lda #4
+ jsr usem
+ lda #1
+ sta CDS
+ lda #21
+ sta CDN
+ jsr next
+ lda TT
+ cmp #T_LP
+ bne ocdu
+ jsr cdnum
+ sta CDS
+ jsr next
+ lda TT
+ cmp #T_OTH
+ bne ocde
+ jsr cdnum
+ sta CDN
+ jsr next
+ lda TT
+ cmp #T_RP
+ bne ocde
+ lda CDS
+ beq ocde
+ clc
+ adc CDN
+ cmp #23
+ bcs ocde
+ bcc ocd1
+ocdu: jsr unget
+ocd1: lda #0
+ sta BLKO
+ jsr openblk
+ lda OP
+ sta FNBL
+ lda OP+1
+ sta FNBH
+ ldx #21
+ocd2: lda #$30
+ jsr emit
+ dex
+ bne ocd2
+ lda OP
+ sta FNDL
+ lda OP+1
+ sta FNDH
+ ldx CDS
+ dex
+ txa
+ ldy CDN
+ jsr cdesc
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda #0
+ ldy #8
+ jsr cdesc
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda #8
+ ldy #8
+ jsr cdesc
+ jsr rfclo
+ lda #2
+ sta CDN
+ocd3: pla
+ sta X1
+ pla
+ sta X0
+ lda #$20
+ jsr emit
+ lda #<R_r_date
+ ldx #>R_r_date
+ jsr emitw
+ lda X0
+ ldx X1
+ jsr emitw
+ lda CDN
+ jsr emit
+ inc CDN
+ lda CDN
+ cmp #4
+ bne ocd3
+ lda #2
+ ldx FNDL
+ ldy FNDH
+ jmp addop
+; descritor alfanumerico: FNB + A, tamanho Y
+cdesc: sty CDL
+ clc
+ adc FNBL
+ pha
+ lda FNBH
+ adc #0
+ tax
+ pla
+ jsr emitw
+ lda CDL
+ ldx #0
+ jsr emitw
+ lda #C_ALN
+ jsr emit
+ lda #0
+ jsr emit
+ lda #0
+ tax
+ jmp emitw
+cdnum: jsr next
+ lda TT
+ cmp #T_NUM
+ bne ocde
+ jsr numv16
+ bcs ocde
+ lda X1
+ bne ocde
+ lda X0
+ rts
 ; registro do literal atual em LSTASH -> W
 mklrec: lda LSTL
  sta W

@@ -125,33 +125,6 @@ pxfix: lda PXCL
  sta PXCL
  sta PXCH
  rts
-;---- ACCEPT ... FROM DATE YYYYMMDD (ADK 3) / DAY YYYYDDD (ADK 4): ano com 4 digitos
-adyy: lda ADK
- cmp #2
- bcs ay9
- jsr next
- lda TT
- cmp #T_ID
- bne ay8
- lda #<tyymd
- ldx #>tyymd
- ldy ADK
- beq ay2
- lda #<tyydd
- ldx #>tyydd
-ay2: jsr tcmp
- bne ay8
- lda ADK
- clc
- adc #3
- sta ADK
- rts
-ay8: jmp unget
-ay9: rts
-tyymd: .byte 8
- .byte 89,89,89,89,77,77,68,68
-tyydd: .byte 7
- .byte 89,89,89,89,68,68,68
 ; tcmp: Z=1 se o simbolo atual (TB, TL letras) e o texto A/X (1o byte = tamanho)
 tcmp: sta W
  stx W+1
@@ -806,7 +779,45 @@ fnrev: sta FNC
  jsr fnlp
  jsr next
  lda TT
- cmp #T_ID
+ cmp #T_STR
+ bne frid
+ ; V1.8: TRIM("literal" [LEADING|TRAILING]) feito na compilacao
+ lda FNC
+ cmp #10
+ bne fnerr2
+ jsr litval
+ jsr fnmd
+ jsr fnrq
+ lda FNMD
+ cmp #1
+ beq ftl0
+ftt: ldx EVLEN
+ cpx #2
+ bcc ftl0
+ lda EVBUF-1,x
+ cmp #$20
+ bne ftl0
+ dec EVLEN
+ bne ftt
+ftl0: lda FNMD
+ cmp #2
+ beq ftl9
+fls: lda EVLEN
+ cmp #2
+ bcc ftl9
+ lda EVBUF
+ cmp #$20
+ bne ftl9
+ ldx #0
+fls1: lda EVBUF+1,x
+ sta EVBUF,x
+ inx
+ cpx EVLEN
+ bne fls1
+ dec EVLEN
+ bne fls
+ftl9: jmp op4
+frid: cmp #T_ID
  bne fnerr2
  jsr symfind
  bcs fnerr2
@@ -840,23 +851,7 @@ fnrev: sta FNC
  lda FNC
  cmp #10
  bne frq
- jsr next
- inc FNMD
- lda #K_LEADING
- jsr iskw
- beq frq0
- inc FNMD
- lda #K_TRAILING
- jsr iskw
- beq frq0
- lda #0
- sta FNMD
- jsr unget
-frq0: lda #$22
- ldx FNMD
- beq frq1
- lda #$18
-frq1: sta FNOF
+ jsr fnmd
 frq: jsr fnrq
  lda #0
  sta BLKO
@@ -930,6 +925,26 @@ frv9: lda #2
  ldx FNDL
  ldy FNDH
  jmp addop
+fnmd: lda #0
+ sta FNMD
+ jsr next
+ inc FNMD
+ lda #K_LEADING
+ jsr iskw
+ beq frq0
+ inc FNMD
+ lda #K_TRAILING
+ jsr iskw
+ beq frq0
+ lda #0
+ sta FNMD
+ jsr unget
+frq0: lda #$22
+ ldx FNMD
+ beq frq1
+ lda #$18
+frq1: sta FNOF
+ rts
 ; V1.6: UPPER-CASE, LOWER-CASE, TRIM [LEADING|TRAILING]: codigo em linha a partir de modelos
 ; ($FF k: 1 S-1, 2 B-1, 3 D+2, 4 n, 5 S, 6 B, 7 n-1, 8 desvio do TRIM; $FF 0 = fim)
 FNC: .byte 0

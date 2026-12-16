@@ -1,7 +1,7 @@
-COBOL-80 FOR TK-DOS 4 V1.7 - SOURCES
+COBOL-80 FOR TK-DOS 4 V1.8 - SOURCES
 (English version of LEIAME.txt)
 
-cobol/cbuild.py      builds COBOL.COM, COBOL.OVL, COBRT.LIB and COBFIL.LIB:
+cobol/cbuild.py      builds COBOL.COM, COBOL.OV1 to OV4, COBRT.LIB and COBFIL.LIB:
                      TKDOS=<folder with the TK-DOS 4 version l sources> python3 cbuild.py
 cobol/mkcrt.py       generates crt.asm (run-time routines) from the crt_*.asm parts
                      crt.asm becomes COBRT.LIB (loaded from $AB00 to $BFFF)
@@ -10,7 +10,7 @@ cobol/cb1..cb10.asm  compiler (cb1 loading and overlay, cb2/cb2c/cb2f data divis
                      cb3 common, cb4/cb5 procedure division, cb6 files, cb7 V1.4 new statements
                      in phase 2b), cbmsg.asm messages
 cobol/bank.asm       V1.6: bank switching for phase 2b: cb6+cb8 (files, INITIALIZE)
-                     and cb9 (SEARCH, INSPECT, STRING, UNSTRING) read from COBOL.OVL when used
+                     and cb9 (SEARCH, INSPECT, STRING, UNSTRING) read from COBOL.OV4 when used
 cobol/cobfil.asm     COBFIL.LIB (sequential, relative and indexed files)
 cobol/mod_*.asm      modules the compiler adds to a program only when it uses them
 cobol/deftest_entrega.py  file list of the release disk (used by the TK-DOS 4 build.py)
@@ -159,4 +159,34 @@ Compared with the 1978 Microsoft COBOL-80 manual, read only up to page 67.
   PROG034A and PROG035A compiles (360 lines, 5,003 bytes); examples and PROG023A show the same
   screen text. Each compiled program is 24 bytes larger than in V1.6 (the loader at the start of
   the .COM went from 320 to 344 bytes). Simulator only.
+- Tested only in the simulator.
+
+V1.8 (15 Dec 2026): programs from elsewhere and COBOL.OVL split
+- 41 outside programs never used before: 36 compile and run (V1.7: 21). What was missing:
+  AUTHOR before PROGRAM-ID; CONSTANT; free-format line with TAB or a letter in columns 1 to 6;
+  GREATER/LESS THAN OR EQUAL TO; WHEN a THRU b in EVALUATE with a subject; FUNCTION TRIM of a
+  quoted literal; FUNCTION CURRENT-DATE; DISPLAY and ACCEPT with AT, LINE and COLUMN, BELL,
+  BLANK LINE, ERASE EOL and ERASE EOS; ACCEPT ... SECURE (shows *); colors, HIGHLIGHT,
+  REVERSE-VIDEO, UNDERLINE and BLINK accepted with no effect; CLASS in SPECIAL-NAMES;
+  ALPHABETIC-UPPER and ALPHABETIC-LOWER.
+  New example: cobol/exemplos_v18/NOVOS18.CBL. New compiler part: cb11.asm.
+- Differences: a CONSTANT with decimals (3.14) shows without the point (314). The date in the
+  simulator is 01/01/1980 (the simulator has no clock). Not there: EVALUATE TRUE with WHEN a
+  THRU b, COMP-2, SORT, SCREEN SECTION.
+- COBOL.OVL (147 sectors) became 4 files: COBOL.OV1 (phase 1, 9,984 B), COBOL.OV2 (phase 2,
+  9,984 B), COBOL.OV3 (modules, 7,424 B) and COBOL.OV4 (phase 3 and banks, 10,240 B, 40 sectors).
+  Reason: TK-DOS 4 writes each file in one piece, and track 17 (catalog) splits the disk into
+  156 + 272 sectors. A 147-sector file only fit if it was copied first. With 4 files of at most
+  40 sectors they fit in any copy order. cb1.asm reads the 4 (routine ovsec finds the file and
+  sector); the deftest_*.py and cbuild.py write the 4.
+- Compiled programs: only those using positioned ACCEPT are 20 bytes larger (ACCEPT SECURE code
+  in module mod_acp; e.g. TELA 1,854 -> 1,874). OLA, CALC and TABUADA keep their size.
+- V1.7 programs must be compiled again (COBRT.LIB changed: 5,361 B).
+- Three disks: DISK1 25,856, DISK2 22,272, DISK3_V18 20,224 bytes free.
+- Regression (measures: how many compile with no error; does not measure: whether every result
+  is right; where: simulator, test disk with at most 16,000 bytes of sources per batch):
+  REGRESSION_EN
+  69 Microsoft COBOL-80 tests plus 1 new (70) with the same output as V1.7; examples, PROG023A
+  and TESTE5 with the same screen text; the 3 disks with the files copied in reverse order
+  compile and run the same.
 - Tested only in the simulator.

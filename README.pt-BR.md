@@ -37,7 +37,7 @@ O TK-DOS 4 usa um sistema de arquivos próprio, chamado **TK4FS**, no formato pa
 
 ## COBOL-80 para TK-DOS 4
 
-A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **1.7**, 15/12/2026,
+A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **1.8**, 15/12/2026,
 montado com o TK-DOS 4 versão l; precisa de TK2000 com 64K). Ele compila fontes `.CBL` no próprio TK e gera programas `.COM`,
 com arquivos sequenciais, relativos e indexados, tabelas, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, subprogramas com `CALL`, `DECLARATIVES`, funções e
 controle de tela. Aceita fonte em formato fixo e em formato livre trazido da internet.

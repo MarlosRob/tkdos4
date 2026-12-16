@@ -34,7 +34,6 @@ MBS: .byte 0
 MMK: .byte 0
 MSM: .byte 0
 MPASS: .byte 0
-sdow: .byte 11,$44,$41,$59,$2D,$4F,$46,$2D,$57,$45,$45,$4B
 mlong: .asc "COMANDO GRANDE DEMAIS"
  .byte 0
 mpos: .asc "POSICAO INVALIDA"
@@ -285,91 +284,6 @@ sd5: sta TPV
  lda #<R_r_disp
  ldx #>R_r_disp
  jmp tpemit
-; ---- ACCEPT nome | ACCEPT nome FROM DATE/DAY/TIME | ACCEPT (lin, col) nome [WITH opcoes]
-sacc: jsr tpres
- jsr next
- lda TT
- cmp #T_LP
- bne ksa1
- jmp sac2
-ksa1: cmp #T_ID
- beq ksa5
- jmp opinv
-ksa5: jsr operand
- jsr next
- lda #K_FROM
- jsr iskw
- bne ksa6
- jsr next
- lda #0
- sta ADK
- lda #K_DATE
- jsr iskw
- beq ksa7
- inc ADK
- lda #K_DAY
- jsr iskw
- beq ksa7
- inc ADK
- lda #K_TIME
- jsr iskw
- beq ksa7
- lda #<sdow
- ldx #>sdow
- jsr tcmpi
- beq ksadw
- jmp opinv
-ksadw: lda #5
- sta ADK
-ksa7: jsr adyy
- lda #0
- jsr tpx
- lda ADK
- jsr tpb
- lda #4
- jsr usem
- lda #<R_r_date
- ldx #>R_r_date
- jmp tpemit
-ksa6: jsr unget
- lda #0
- jsr tpx
- lda #<R_r_acc
- ldx #>R_r_acc
- jmp tpemit
-sac2: jsr pospec
- jsr topnd
- lda #0
- sta AOP
- jsr next
- lda #K_WITH
- jsr iskw
- bne sac9
-sac4: jsr next
- lda #0
- sta AOI
-sac5: ldx AOI
- lda acok,x
- beq sac9
- jsr iskw
- beq sac6
- inc AOI
- jmp sac5
-sac6: ldx AOI
- lda acob,x
- ora AOP
- sta AOP
- jmp sac4
-sac9: jsr unget
- lda AOP
- jsr tpb
- lda #2
- jsr usem
- lda #<R_r_acp
- ldx #>R_r_acp
- jmp tpemit
-acok: .byte K_PROMPT,K_UPDATE,K_AUTO_SKIP,K_BEEP,K_LENGTH_CHECK,K_SPACE_FILL,K_ZERO_FILL,K_LEFT_JUSTIFY,K_RIGHT_JUSTIFY,K_TRAILING_SIGN,0
-acob: .byte 1,2,4,8,16,0,0,0,0,0
 ; ---- junta ao programa os modulos opcionais usados (lidos do COBOL.OVL), cada um numa pagina nova
 ; relocacao: lista de distancias (1-254) ate o proximo byte alto a corrigir; 255 = so andar 255; 0 = fim
 ; V1.3: os modulos que somam ate 8 paginas (a maior soma possivel) rodam em $6800-$6FFF, livre durante o programa
@@ -479,19 +393,10 @@ ml2a: cmp #LIBPG+1
 mlbig: lda #<mgrd
  ldx #>mgrd
  jmp cerrn
-ml3: lda OVSL
+ml3: lda md_sec,x
  clc
  adc #OVLN1+OVLN2
- sta MYSL
- lda OVSH
- adc #0
- sta MYSH
- lda MYSL
- clc
- adc md_sec,x
- sta MYSL
- bcc ml4
- inc MYSH
+ jsr ovsec
 ml4: lda md_ns,x
  sta X4
  jsr ovrd

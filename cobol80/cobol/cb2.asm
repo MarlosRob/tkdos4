@@ -22,6 +22,7 @@ IXBASE = $0E00
 ; V1.5: IDENTIFICATION DIVISION opcional (pode comecar em PROGRAM-ID)
 compile: lda #0
  sta GBF
+ sta FREEM
  sta DBGM
  sta MODX
  sta CURCH
@@ -92,7 +93,28 @@ cpid: lda #K_DIVISION
 cp0: lda #K_PROGRAM_ID
  jsr iskw
  beq cp00
- jsr unget
+; V1.8: AUTHOR/DATE-WRITTEN etc. antes do PROGRAM-ID
+ lda TT
+ cmp #T_KW
+ bne cp0x
+ jsr idpar
+ bcs cp0x
+cpa: jsr expper
+cpa1: jsr next
+ lda TT
+ bne cpa2
+ jmp ideof
+cpa2: cmp #T_KW
+ bne cpa1
+ lda TFIRST
+ beq cpa1
+ lda TK
+ cmp #K_PROGRAM_ID
+ beq cp00
+ jsr idpar
+ bcc cpa
+ jmp cpa1
+cp0x: jsr unget
  lda #K_PROGRAM_ID
  jsr expkw
 cp00: jsr expper
@@ -193,9 +215,79 @@ dv1: jsr next
  beq ideof
  lda #K_FILE_CONTROL
  jsr iskw
- bne dv1a
+ bne dv1x
  jsr fctl
  jmp dv1
+ ; V1.8: CLASS nome IS "x" [THRU "y"] ... -> simbolo nivel $FA com a tabela: [n][de,ate]...
+dv1x: lda #<scls
+ ldx #>scls
+ jsr tcmpid
+ bne dv1a
+ jsr next
+ jsr symadd
+ ldy #1
+ lda #$FA
+ sta (SP_),y
+ ldy X0
+ sty CLW0
+ iny
+ sty CLW
+ jsr optis
+cl1: jsr next
+ jsr litval
+ bcs cl9
+ ldx #0
+cl2: cpx EVLEN
+ beq cl4
+ lda EVBUF,x
+ ldy CLW
+ sta (SP_),y
+ iny
+ sta (SP_),y
+ iny
+ sty CLW
+ inx
+ bne cl2
+cl4: jsr next
+ lda #K_THRU
+ jsr iskw
+ beq cl3
+ lda #K_THROUGH
+ jsr iskw
+ bne cl8
+cl3: jsr next
+ jsr litval
+ bcs cl9
+ lda EVBUF
+ ldy CLW
+ dey
+ sta (SP_),y
+ jmp cl1
+cl8: jsr unget
+ jmp cl1
+cl9: jsr unget
+ lda CLW
+ sec
+ sbc CLW0
+ lsr a
+ ldy CLW0
+ sta (SP_),y
+ ldy #0
+ lda CLW
+ sta (SP_),y
+ clc
+ adc SP_
+ sta STENDL
+ lda SP_+1
+ adc #0
+ sta STENDH
+ lda #0
+ ldy CLW
+ sta (SP_),y
+ jmp dv1
+CLW: .byte 0
+CLW0: .byte 0
+scls: .byte 5,67,76,65,83,83
  ; V1.4: DECIMAL-POINT IS COMMA
 dv1a: lda #K_DECIMAL_POINT
  jsr iskw
@@ -364,6 +456,11 @@ dc1: cmp #T_KW
  beq dc2
  jsr usgid
  bcc dcuid
+ lda #<scon
+ ldx #>scon
+ jsr tcmpp
+ bne dcerr
+ jmp dccon
 dcerr: lda #<mclau
  ldx #>mclau
  jmp cerr
@@ -558,6 +655,97 @@ vp4: ora #$30
 ubin: .byte 6,$42,$49,$4E,$41,$52,$59
 uc4: .byte 6,$43,$4F,$4D,$50,$2D,$34
 uc5: .byte 6,$43,$4F,$4D,$50,$2D,$35
+; V1.8: nome CONSTANT [AS] literal: item com PIC tirada do literal e VALUE
+scon: .byte 8,$43,$4F,$4E,$53,$54,$41,$4E,$54
+sas: .byte 2,$41,$53
+DCZ: .byte 0
+dccon: jsr next
+ lda TT
+ cmp #T_ID
+ bne dcc1
+ lda #<sas
+ ldx #>sas
+ jsr tcmpp
+ bne dcc1
+ jsr next
+dcc1: jsr valcl
+ ldx #0
+ lda EVTY
+ cmp #1
+ bne dcc2
+ lda #$58
+ jsr dcpc
+ lda EVLEN
+ jsr dcpn
+ jmp dcc9
+dcc2: cmp #2
+ beq dcc2b
+ jmp dcerr
+dcc2b: lda EVNEG
+ beq dcc3
+ lda #$53
+ jsr dcpc
+dcc3: lda EVLEN
+ sec
+ sbc EVSCL
+ beq dcc4
+ pha
+ lda #$39
+ jsr dcpc
+ pla
+ jsr dcpn
+dcc4: lda EVSCL
+ beq dcc9
+ lda #$56
+ jsr dcpc
+ lda #$39
+ jsr dcpc
+ lda EVSCL
+ jsr dcpn
+dcc9: stx TL
+ jsr pic
+ lda #1
+ sta EPIC
+ jmp dc0
+dcpc: sta TB,x
+ inx
+ rts
+; ( n ) em decimal
+dcpn: pha
+ lda #$28
+ jsr dcpc
+ lda #0
+ sta DCZ
+ pla
+ ldy #$2F
+ sec
+dpn1: iny
+ sbc #100
+ bcs dpn1
+ adc #100
+ jsr dpnd
+ ldy #$2F
+ sec
+dpn2: iny
+ sbc #10
+ bcs dpn2
+ adc #10
+ jsr dpnd
+ ora #$30
+ jsr dcpc
+ lda #$29
+ jmp dcpc
+dpnd: pha
+ tya
+ cmp #$30
+ bne dpn3
+ lda DCZ
+ beq dpn4
+ tya
+dpn3: jsr dcpc
+ inc DCZ
+dpn4: pla
+ rts
 usgid: lda TT
  cmp #T_ID
  bne usg9

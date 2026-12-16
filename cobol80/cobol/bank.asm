@@ -61,13 +61,8 @@ bkld: tax
  sta BKML
  lda MYSH
  sta BKMH
- lda OVSL
- clc
- adc bkoff-1,x
- sta MYSL
- lda OVSH
- adc #0
- sta MYSH
+ lda bkoff-1,x
+ jsr ovsec
  lda bkns-1,x
  sta X4
  lda #>WINB

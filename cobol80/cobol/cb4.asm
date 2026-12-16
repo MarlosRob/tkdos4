@@ -719,11 +719,7 @@ resetops: lda #0
  lda #>LSTASH
  sta LSTH
  rts
-sttab: .byte K_DISPLAY
- .word sdisp
- .byte K_ACCEPT
- .word sacc
- .byte K_MOVE
+sttab: .byte K_MOVE
  .word smove
  .byte K_STOP
  .word sstop
@@ -751,92 +747,12 @@ sttab: .byte K_DISPLAY
  .word sset
  .byte K_CONTINUE
  .word sexit
- .byte K_EVALUATE
- .word seval
- .byte K_ALTER
- .word salter
  .byte 0
 vbtab: .byte K_INSPECT,K_STRING,K_UNSTRING,K_SEARCH,K_CALL,K_EXHIBIT,K_READY,K_RESET,K_COPY
 vbe:
 vbn = vbe-vbtab
 ; ---- V1.7: ALTER par1 TO [PROCEED TO] par2 ...: par1 tem um GO TO so; troca o destino do JMP
 ; codigo: JMP C / .word par2 / .word par1 / C: LDA W2 STA s1+1 LDA W2+1 STA s1+2 LDX #1 L: LDA W1-1,X s1: STA $0000,X INX CPX #3 BNE L
-salter: jsr next
- jsr parref
- lda SP_
- pha
- lda SP_+1
- pha
- lda #K_TO
- jsr expkw
- jsr next
- lda #K_PROCEED
- jsr iskw
- bne sal2
- lda #K_TO
- jsr expkw
- jsr next
-sal2: jsr parref
- lda #$4C
- jsr emit
- lda OP
- clc
- adc #6
- pha
- lda OP+1
- adc #0
- tax
- pla
- jsr emitw
- jsr emtgt
- pla
- sta SP_+1
- pla
- sta SP_
- jsr emtgt
- lda OP
- sta X6
- lda OP+1
- sta X7
- ldx #0
-sal3: lda saltt,x
- inx
- cmp #$FF
- bne sal5
- lda saltt,x
- inx
- stx X5
- tay
- clc
- adc X6
- pha
- tya
- and #$80
- beq sal4
- lda #$FF
-sal4: adc X7
- tax
- pla
- jsr emitw
- jmp sal6
-sal5: stx X5
- jsr emit
-sal6: ldx X5
- cpx #saltn
- bne sal3
- jsr next
- lda TT
- cmp #T_ID
- beq salter0
- cmp #T_NUM
- beq salter0
- jmp unget
-salter0: jsr unget
- jmp salter
-saltt: .byte $AD,$FF,$FE,$8D,$FF,18,$AD,$FF,$FF,$8D,$FF,19,$A2,1,$BD,$FF,$FB,$9D,0,0,$E8,$E0,3,$D0,$F5
-salte:
-saltn = salte-saltt
-; ---- STOP RUN / EXIT / NEXT SENTENCE
 sstop: lda GBF
  beq sst1
  lda #0
@@ -952,147 +868,6 @@ optend: pha
  beq oe1
  jmp unget
 oe1: rts
-; ================= EVALUATE sujeito|TRUE  WHEN valor|condicao|OTHER comandos ... [END-EVALUATE]
-; pilha: cadeia do fim (lo,hi), sujeito (lo,hi; 0 = TRUE)
-seval: lda #0
- pha
- pha
- sta EVNT
-; V1.6: ate 3 sujeitos separados por ALSO (TRUE = sem sujeito); objetos ALSO, ANY
-evs1: jsr next
- lda #K_TRUE
- jsr iskw
- beq evst
- jsr resetops
- jsr operand
- bcc evs2
- jmp cnderr
-evs2: jsr fixops
- ldx EVNT
- lda OPL+1
- sta EVTS,x
- lda OPL+2
- sta EVTS+1,x
- jmp evs3
-evst: ldx EVNT
- lda #0
- sta EVTS,x
- sta EVTS+1,x
-evs3: inx
- inx
- stx EVNT
- jsr isalso
- bne evs4
- lda EVNT
- cmp #6
- bcc evs1
- jmp cnderr
-evs4: ldx #5
-evs5: lda EVTS,x
- pha
- dex
- bpl evs5
- lda EVNT
- pha
-evw: jsr next
- lda #K_WHEN
- jsr iskw
- bne evend
- jsr next
- lda #K_OTHER
- jsr iskw
- beq evoth
- jsr unget
- lda #0
- sta CURFL
- sta CURFH
- sta EVI
-evo1: lda #0
- sta NEGF
- sta SUBJT
- tsx
- txa
- clc
- adc EVI
- tax
- lda $0103,x
- sta SUBJH
- ora $0102,x
- beq evc
- lda $0102,x
- sta SUBJL
- lda #1
- sta SUBJT
- lda #2
- sta RELM
-evc: jsr next
- lda #<sany
- ldx #>sany
- jsr tcmpi
- beq evo2
- jsr unget
- jsr cond
-evo2: inc EVI
- inc EVI
- tsx
- lda $0101,x
- cmp EVI
- beq evo3
- bcc evo3
- jsr isalso
- beq evo1
- jmp cnderr
-evo3: lda CURFL
- pha
- lda CURFH
- pha
- jsr stlist
- tsx
- ldy $010B,x
- lda $010A,x
- tax
- tya
- jsr ejch
- sta X6
- stx X7
- tsx
- lda X6
- sta $010B,x
- lda X7
- sta $010A,x
- pla
- tax
- pla
- jsr patch
- jmp evw
-evoth: jsr stlist
- jsr next
-evend: lda #K_END_EVALUATE
- jsr iskw
- beq eve1
- jsr unget
-eve1: ldx #7
-eve2: pla
- dex
- bne eve2
- pla
- tax
- pla
- jmp patch
-EVNT: .byte 0
-EVI: .byte 0
-EVTS: .byte 0,0,0,0,0,0
-salso: .byte 4,$41,$4C,$53,$4F
-sany: .byte 3,$41,$4E,$59
-; Z=1 se o proximo simbolo e ALSO (senao devolve o simbolo)
-isalso: jsr next
- lda #<salso
- ldx #>salso
- jsr tcmpi
- beq isa9
- jsr unget
- lda #1
-isa9: rts
 tcmpi: ldy TT
  cpy #T_ID
  bne tci9
@@ -1263,6 +1038,21 @@ ro1: stx RELM
  jsr next
  lda #K_THAN
  jsr iskw
+ bne ro1b
+ jsr next
+ ; V1.8: GREATER/LESS [THAN] OR EQUAL [TO]
+ro1b: lda #K_OR
+ jsr iskw
+ bne ro7
+ jsr peekeq
+ bcs ro7
+ jsr next
+ lda RELM
+ ora #2
+ sta RELM
+ jsr next
+ lda #K_TO
+ jsr iskw
  beq ro8
 ro7: jsr unget
 ro8: ldx RELM
@@ -1272,6 +1062,55 @@ ro9: txa
  eor #7
 ro10: sta RELM
  rts
+; V1.8: C=0 se a proxima palavra da linha (depois de OR) e EQUAL
+peekeq: lda #<pqw
+ ldx #>pqw
+; V1.8: C=0 se a proxima palavra da linha e o texto A/X (1o byte = tamanho; letras com AND $DF)
+peekw: sta X0
+ stx X1
+ ldy #0
+ lda (X0),y
+ sta PQL
+ inc PQL
+ ldx LPOS
+pq0: cpx LLEN
+ bcs pqn
+ lda LB,x
+ cmp #$20
+ bne pq1
+ inx
+ bne pq0
+pq1: ldy #1
+pq2: cpx LLEN
+ bcs pqn
+ lda LB,x
+ and #$DF
+ cmp (X0),y
+ bne pqn
+ inx
+ iny
+ cpy PQL
+ bne pq2
+ cpx LLEN
+ bcs pqy
+ lda LB,x
+ cmp #$2D
+ beq pqn
+ cmp #$30
+ bcc pqy
+ cmp #$3A
+ bcc pqn
+ and #$DF
+ cmp #$41
+ bcc pqy
+ cmp #$5B
+ bcc pqn
+pqy: clc
+ rts
+pqn: sec
+ rts
+pqw: .byte 5,$45,$51,$55,$41,$4C
+PQL: .byte 0
 ; > = ou < = (COBOL-85: >= e <=)
 roge: stx RELM
  jsr next
@@ -1336,7 +1175,57 @@ si5: jsr isrelop
  jmp cexp
 si6: jsr sxchk
  lda TT
- cmp #T_KW
+ cmp #T_ID
+ bne si6k
+ ; V1.8: ALPHABETIC-UPPER (2), ALPHABETIC-LOWER (3), classe do SPECIAL-NAMES (4 + tabela)
+ lda #<salu
+ ldx #>salu
+ jsr tcmp
+ bne si6a
+ ldx #2
+ jmp sicl
+si6a: lda #<sall
+ ldx #>sall
+ jsr tcmp
+ bne si6b
+ ldx #3
+ jmp sicl
+si6b: jsr symfind
+ bcs si8
+ ldy #1
+ lda (SP_),y
+ cmp #$FA
+ bne si8
+ jsr fixops
+ lda #0
+ sta BLKO
+ jsr openblk
+ lda OP
+ sta CLTL
+ lda OP+1
+ sta CLTH
+ ldy #12
+ lda (SP_),y
+ clc
+ adc #13
+ tay
+ lda (SP_),y
+ asl a
+ tax
+ inx
+si6c: lda (SP_),y
+ sty CLY
+ stx X6
+ jsr emit
+ ldy CLY
+ ldx X6
+ iny
+ dex
+ bne si6c
+ jsr rfclo
+ ldx #4
+ jmp sicl0
+si6k: cmp #T_KW
  bne si8
  lda TK
  ldx #0
@@ -1370,6 +1259,8 @@ si8: ; objeto de relacao abreviada: sujeito e operador da relacao anterior
 si8e: jmp cnderr
 sicl: stx X6
  jsr fixops
+ ldx X6
+sicl0: stx X6
  lda #$20
  jsr emit
  lda #<R_r_class
@@ -1379,12 +1270,23 @@ sicl: stx X6
  jsr opw
  lda X6
  jsr emit
- lda NEGF
+ lda X6
+ cmp #4
+ bne sicl1
+ lda CLTL
+ ldx CLTH
+ jsr emitw
+sicl1: lda NEGF
  beq sicl2
  lda #$F0
  jmp brf
 sicl2: lda #$D0
  jmp brf
+CLTL: .byte 0
+CLY: .byte 0
+CLTH: .byte 0
+salu: .byte 16,65,76,80,72,65,66,69,84,73,67,45,85,80,80,69,82
+sall: .byte 16,65,76,80,72,65,66,69,84,73,67,45,76,79,87,69,82
 sisg: txa
  ldy NEGF
  beq sisg2

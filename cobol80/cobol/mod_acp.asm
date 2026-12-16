@@ -1,6 +1,6 @@
 ; ---- modulo ACP: ACCEPT com linha e coluna
 ; ---- ACCEPT (lin, col) campo [WITH opcoes]: JSR r_acp / .word 1 / 2 x 3 bytes / .word campo / .byte opcoes
-; opcoes: 1 PROMPT, 2 UPDATE, 4 AUTO-SKIP, 8 BEEP, 16 LENGTH-CHECK
+; opcoes: 1 PROMPT, 2 UPDATE, 4 AUTO-SKIP, 8 BEEP, 16 LENGTH-CHECK, 32 SECURE (V1.8)
 r_acp: jsr getp
  jsr nxw
  jsr rpos
@@ -92,6 +92,7 @@ ap8: jsr $F043
  and #$7F
  sta IBUF,x
  pla
+ jsr apsc
  jsr scout
  inc T0
  lda AOPT
@@ -153,12 +154,23 @@ apd1: cpx AFW
  bcs apd2
  lda IBUF,x
  ora #$80
+ jsr apsc
 apd2: stx IX2
  jsr scout
  ldx IX2
  inx
  jmp apd1
 apd9: rts
+; V1.8: SECURE (opcao 32) mostra * no lugar das letras
+apsc: pha
+ lda AOPT
+ and #32
+ beq aps1
+ pla
+ lda #$AA
+ rts
+aps1: pla
+ rts
 ; UPDATE: valor atual do campo -> IBUF/T0
 apupd: ldy #4
  lda (D2),y
