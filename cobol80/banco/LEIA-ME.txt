@@ -1,0 +1,26 @@
+BANCO SIMPLES EM COBOL-80 PARA O TK-DOS 4
+
+Programas: MENU, CLIENTES, CONTAS, LANCA (com o subprograma SALDOK) e EXTRATO.
+BANCO.BAT roda o menu; CB.BAT compila um programa do disco B: (ex.: CB LANCA SALDOK).
+Uso e testes: ver BANCO.TXT e ../curso/LEIA-ME_CURSO_BANCO.txt.
+Imagem: v20_banco_extrato_simulador.png (extrato no simulador).
+
+LICENCA: GPL-3 (arquivo LICENSE), a mesma do kofbank.
+Inspirado no kofbank, projeto de melmonfre no GitHub (GPL-3). O codigo desta pasta
+foi escrito do zero, bem menor, para o nosso compilador e para a tela de 40 colunas.
+
+Testado so no simulador; NAO testado no TK real.
+
+-----------------------------------------------------------------------------
+SIMPLE BANK IN COBOL-80 FOR TK-DOS 4
+
+Programs: MENU, CLIENTES (clients), CONTAS (accounts), LANCA (entries, with the
+SALDOK subprogram) and EXTRATO (statement). BANCO.BAT runs the menu; CB.BAT
+compiles a program from drive B: (e.g. CB LANCA SALDOK).
+Usage and tests: see BANCO.TXT and ../curso/README_COURSE_BANK_EN.txt.
+
+LICENSE: GPL-3 (LICENSE file), the same as kofbank.
+Inspired by kofbank, a project by melmonfre on GitHub (GPL-3). The code in this
+folder was written from scratch, much smaller, for our compiler and the 40-column screen.
+
+Tested only in the simulator; NOT tested on a real TK.
