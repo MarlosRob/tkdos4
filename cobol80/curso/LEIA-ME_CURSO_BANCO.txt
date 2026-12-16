@@ -1,0 +1,67 @@
+COBOL-80 PARA TK-DOS 4 - CURSO (DISCO 5) E BANCO SIMPLES (DISCO 6) - 16/12/2026
+==========================================================================
+
+DISCO 5 - COBOL80_TKDOS4_DISCO5_CURSO.dsk
+  TK-DOS 4 completo (da partida, com BASICDOS.SYS e os arquivos de demonstracao) + COBOL-80 V2.0 + curso.
+  CURSO.TXT          indice. Leia com: TYPE CURSO.TXT
+  LICAO1..8.TXT      uma licao por tela (TYPE LICAO1.TXT)
+  EX1..8.CBL         exemplo de cada licao (COBOL EX1, depois EX1)
+  TARIFA.CBL         subprograma do EX8 (entra junto: COBOL EX8)
+  CB.BAT             compila um programa do disco do banco (ver abaixo)
+  Licoes: 1 estrutura e DISPLAY, 2 variaveis e PICTURE, 3 contas, 4 decisoes, 5 repeticao e tabelas,
+          6 arquivo sequencial, 7 arquivo indexado, 8 CALL. Cada licao diz qual pedaco do banco usa o assunto
+          e termina com um exercicio. Exercicio final (licao 8): cobrar tarifa de 1,50 por saque no banco.
+
+DISCO 6 - COBOL80_TKDOS4_DISCO6_BANCO.dsk
+  TK-DOS 4 completo (da partida) + o banco, sem o compilador (para sobrar espaco para os dados).
+  BANCO.BAT          rode BANCO: menu que chama os programas
+  MENU, CLIENTES, CONTAS, LANCA, EXTRATO (.CBL fonte comentada e .COM pronto), SALDOK.CBL (subprograma do LANCA)
+  CLIENTES.DAT CONTAS.DAT LANCAM.DAT CONTROLE.DAT   dados de exemplo (3 clientes, 3 contas, 7 lancamentos)
+  COBRT.LIB COBFIL.LIB   bibliotecas que os .COM usam para rodar
+  BANCO.TXT          resumo na tela (TYPE BANCO.TXT)
+
+COMO MUDAR UM PROGRAMA DO BANCO (2 drives)
+  Disco 5 (curso, com o compilador) no A:, disco 6 (banco) no B:. No A>:
+    B:   EDIT LANCA.CBL   A:    (edite com o B: como drive atual; ver ACHADO abaixo)
+    CB LANCA SALDOK             LANCA usa o subprograma SALDOK: de o nome dele depois
+    CB MENU / CB CLIENTES / CB CONTAS / CB EXTRATO
+  O CB copia o fonte do B: para o A:, compila no A: e poe o .COM no B: (apaga as copias do A: no fim).
+  O COPY do TK-DOS pede "COLOQUE O DISCO DE ORIGEM/DESTINO" e espera uma tecla em cada copia entre drives:
+  com 2 drives basta teclar (4 vezes; 6 com SALDOK). Se nao compilar, mostra o erro e "NAO COMPILOU" e o .COM
+  antigo do B: fica como estava.
+  Depois: B: e BANCO.
+
+POR QUE O CB.BAT
+  O COBOL-80 acha o fonte e o COBOL.OVL no drive atual, entao "COBOL B:NOME" nao funciona (limite da V2.0).
+  O CB faz a copia para voce.
+
+O QUE O BANCO FAZ
+  Clientes: incluir, consultar, alterar (ENTER mantem), listar.
+  Contas: abrir (corrente ou poupanca, para cliente cadastrado), consultar, listar, encerrar (so com saldo zero).
+  Lancamentos: deposito, saque (SALDOK recusa saque maior que o saldo), transferencia entre contas.
+  Extrato: lancamentos da conta com data e valor (- para saida), para 15 linhas por tela, e saldo atual.
+  Arquivos indexados (chave), contador de contas e lancamentos em CONTROLE.DAT, data pelo ACCEPT FROM DATE.
+  O menu volta pelo BANCO.BAT: o MENU grava OPn.TMP, o lote ve qual existe, apaga e roda o programa.
+
+CREDITO
+  Inspirado no kofbank (projeto de melmonfre no GitHub, licenca GPL-3). O codigo deste banco foi escrito do zero,
+  bem menor, para o nosso compilador e para a tela de 40 colunas.
+
+TESTADO (so no simulador; NAO testado no TK real)
+  1. Os 5 programas do banco compilam de primeira (MENU 2.699 B, CLIENTES 3.467, CONTAS 4.235,
+     LANCA+SALDOK 6.027, EXTRATO 3.979).
+  2. CB.BAT, curso no A: e banco no B:: CB MENU, CB CLIENTES, CB CONTAS, CB LANCA SALDOK e CB EXTRATO
+     compilaram e puseram os 5 .COM no B: ("PRONTO: B:...").
+  3. Banco rodando do B: (B: e BANCO): 3 clientes incluidos, consulta e lista; 3 contas abertas, conta para
+     cliente que nao existe recusada; depositos 500, 100 e 80,50; saque de 1000 recusado (SALDO INSUFICIENTE);
+     saque de 200; transferencias 1->2 (50) e 3->1 (30); deposito em conta que nao existe recusado; extratos
+     das contas 1, 2 e 3 com saldos 280,00 / 150,00 / 50,50. O lote volta ao menu depois de cada programa.
+  4. Disco 6 salvo em .dsk e dado partida de novo pelo arquivo: BANCO, extrato da conta 2 e SAIR certos.
+  5. Curso: os 8 exemplos compilam e rodam (EX8 com TARIFA: 50 -> 1,50; 150 -> 2,00); cada licao cabe numa tela.
+  6. Espaco livre: disco 5 = 11.008 bytes; disco 6 com os dados = 29.696 bytes.
+  NAO testado: TK real; banco com muitos registros (perto do limite de ~250-300 por arquivo); CB com 1 drive.
+
+ACHADO (TK-DOS 4, nao mexi): EDIT B:ARQUIVO abre o editor VAZIO, como arquivo novo chamado "B:ARQUIVO".
+  Causa (edit.asm, parsearg): o EDIT copia o argumento inteiro como nome, sem tratar a letra do drive, e procura
+  no drive atual. Conserto: tratar "B:" no parsearg (trocar de drive e tirar o prefixo) e voltar ao drive no fim.
+  Por isso o guia manda trocar para o B: antes do EDIT.
