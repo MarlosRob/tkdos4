@@ -1,3 +1,15 @@
+TK-DOS 4 - VERSION q (2026-12-16): EDIT OPENS A FILE ON THE OTHER DRIVE (EDIT B:FILE)
+Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000. Same disk format as version p.
+  1. Defect: EDIT B:LANCA.CBL opened an empty editor, as a new file named "B:LANCA.CBL". Cause (edit.asm, parsearg):
+     EDIT copied the whole argument as the name, with no drive handling.
+  2. Fix: when the name starts with A: or B:, EDIT switches to that drive before looking for the file; saving (CTRL-S)
+     writes on that drive; on exit the shell goes back to the previous drive, as it already did for other programs.
+     If the drive does not answer, EDIT goes back to the previous drive and shows the file-not-found message.
+  3. Only EDIT.COM changes (6,948 -> 7,015 bytes, same number of sectors on the Portuguese disk). The rest of the disk
+     is the same as version p, file by file.
+  4. Simulator tests: EDIT B:LANCA.CBL shows the source from disk 6; EDIT B:NOVO.TXT saves NOVO.TXT only on B: and the
+     prompt goes back to A>; EDIT T.TXT on the current drive saves as before; English edition: EDIT B:NOVO.TXT saves on B:.
+
 TK-DOS 4 - VERSION p (2026-12-16): FASTER WRITES WITH THE ALLOCATION TABLE
 Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000. Same disk format as version o.
   1. Cause of the slowness left in version o: the system keeps only 1 of the 4 table sectors in memory (a window of

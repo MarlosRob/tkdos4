@@ -1,0 +1,22 @@
+COBOL-80 V2.0 NO TK-DOS 4 - DISCOS 1 A 6 COM O TK-DOS 4 VERSAO q (16/12/2026)
+Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
+
+O QUE MUDOU
+  So o EDIT.COM (TK-DOS 4 versao q): EDIT B:ARQUIVO agora abre o arquivo do drive B: e o CTRL-S grava nele.
+  Ao sair do EDIT, o prompt volta ao drive de antes. Antes, EDIT B:ARQUIVO abria o editor vazio.
+  O resto de cada disco e igual ao da entrega anterior, arquivo por arquivo (entrega_m18 discos 1-4,
+  entrega_m19 discos 5-6). Espaco livre igual: 19.200 / 15.616 / 16.640 / 17.152 / 11.008 / 29.696 bytes.
+
+BANCO (disco 6 no B:)
+  Agora da para editar direto do A>:   EDIT B:LANCA.CBL
+  O jeito antigo (B:  EDIT LANCA.CBL  A:) continua funcionando.
+
+TESTES (simulador)
+  EDIT B:LANCA.CBL mostra o fonte do disco 6 (imagem edit_b_lanca_simulador_20261216q.png).
+  EDIT B:NOVO.TXT grava so no B: e o prompt volta a A>; EDIT T.TXT no A: grava como antes;
+  EDIT LEIA.TXT abre o arquivo do A:; EDIT sem nome abre SEM NOME; edicao em ingles grava no B:
+  (imagem edit_b_ingles_simulador_20261216q.png).
+
+FONTES
+  TK-DOS 4 versao q: /tkdos4/TKDOS4_2drives_FONTES_20261216q.zip (e _EN_FONTES_).
+  Este pacote: COBOL80_TKDOS4_EDITq_fontes.zip (edit.asm e o programa que trocou o EDIT.COM nos discos).

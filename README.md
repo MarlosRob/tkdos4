@@ -18,7 +18,7 @@ a complete set of disk utilities, while keeping the original hardware untouched.
   `CHKDSK [/F]`, `SCANDISK` (with defragmentation), `LABEL`, `FREE`, `MEM`, `EDIT` (text editor), `DATE` and `TIME`.
 - **Fast disk access**: a new RWTS that reads a whole track at once and decodes it afterwards.
 - **Return to BASIC and back**: `EXIT` goes to the TK2000 ROM BASIC; `CALL 976` or `&` returns to the DOS.
-- **Allocation table** (version o, simulator only): TK4FS keeps a 12-bit allocation table on track 17, so a file can be stored in pieces and `DISK FULL` only appears when the disk is really full. Old disks are converted on their first write. Version p starts the free-sector search in the table window where the last write ended (faster writes, simulator only).
+- **Allocation table** (version o, simulator only): TK4FS keeps a 12-bit allocation table on track 17, so a file can be stored in pieces and `DISK FULL` only appears when the disk is really full. Old disks are converted on their first write. Version p starts the free-sector search in the table window where the last write ended (faster writes, simulator only). Version q: `EDIT B:FILE` opens and saves the file on drive B: (simulator only).
 - **Disk commands in BASIC** (version m, 64K TK, simulator only): with `BASICDOS.SYS` on the disk, `EXIT` loads a resident DOS at `$7800-$9FFF` and BASIC gets `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, sequential files (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) and `FORMAT` via `PRINT CHR$(4)"..."`. Version n adds `LOCK`/`UNLOCK`, `VERIFY`, `EXEC` and random-access files (`OPEN name,L len`, `READ`/`WRITE name,R n`); HIMEM is now `$7800`.
 
 ## Disk format

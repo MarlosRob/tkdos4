@@ -2222,21 +2222,53 @@ pa1: lda LBUF,x
  jmp pa1
 pa2: lda LBUF,x
  cmp #$8D
- beq pax
+ beq parx
  cmp #$A0
  beq pa3
  inx
  cpx #60
  bcc pa2
- rts
+parx: rts
 pa3: lda LBUF,x
  cmp #$A0
  bne pa4
  inx
  jmp pa3
 pa4: cmp #$8D
- beq pax
- ldy #0
+ beq parx
+; "A:" ou "B:" antes do nome: troca para esse drive (o shell volta ao drive de antes quando o EDIT termina)
+ lda LBUF+1,x
+ cmp #$BA
+ bne pa4b
+ lda LBUF,x
+ sec
+ sbc #$C1
+ cmp #2
+ bcs pa4b
+ sta PDRV
+ txa
+ pha
+ lda S_DRV
+ sta PODRV
+ lda PDRV
+ jsr S_chdrv
+ beq pa4c
+ lda PODRV
+ jsr S_chdrv
+ pla
+ lda #<mnaoach
+ ldx #>mnaoach
+ jmp msg
+pa4c: pla
+ tax
+ inx
+ inx
+ lda LBUF,x
+ cmp #$A0
+ beq parx
+ cmp #$8D
+ beq parx
+pa4b: ldy #0
 pa5: lda LBUF,x
  cmp #$A0
  beq pa6
@@ -2265,6 +2297,8 @@ pa8: lda FNM,y
  bcs pax
  jsr loadfile
 pax: rts
+PDRV: .byte 0
+PODRV: .byte 0
 start: lda #0
  sta MSGF
  lda #1

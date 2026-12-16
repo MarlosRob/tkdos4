@@ -1,3 +1,15 @@
+TK-DOS 4 - VERSAO q (16/12/2026): EDIT ABRE ARQUIVO DE OUTRO DRIVE (EDIT B:ARQUIVO)
+Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K. Disco igual ao da versao p.
+  1. Defeito: EDIT B:LANCA.CBL abria o editor vazio, como arquivo novo chamado "B:LANCA.CBL". Causa (edit.asm,
+     parsearg): o EDIT copiava o argumento inteiro como nome, sem tratar a letra do drive.
+  2. Conserto: quando o nome comeca com A: ou B:, o EDIT troca para esse drive antes de procurar o arquivo; ao gravar
+     (CTRL-S) grava nesse drive; ao sair, o interpretador volta ao drive de antes, como ja fazia com os outros
+     programas. Se o drive nao responde, o EDIT volta ao drive de antes e mostra ARQUIVO NAO ACHADO.
+  3. So o EDIT.COM muda (6.948 -> 7.015 bytes, mesmo numero de setores no disco em portugues). O resto do disco e
+     igual ao da versao p, arquivo por arquivo.
+  4. Testes no simulador: EDIT B:LANCA.CBL mostra o fonte do disco 6; EDIT B:NOVO.TXT grava NOVO.TXT so no B: e o
+     prompt volta a A>; EDIT T.TXT no drive atual grava como antes; edicao em ingles: EDIT B:NOVO.TXT grava no B:.
+
 TK-DOS 4 - VERSAO p (16/12/2026): GRAVACAO MAIS RAPIDA COM A TABELA DE ALOCACAO
 Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K. Disco igual ao da versao o.
   1. Causa da lentidao que sobrou na versao o: o sistema guarda na memoria so 1 dos 4 setores da tabela (uma janela de
