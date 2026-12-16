@@ -187,9 +187,11 @@ p2: lda SWP
  jmp cancel
 p3: lda SD
  jsr S_chdrv
- beq x7
+ beq x7z
  lda SD
  jmp bad
+x7z: lda S_TFMT
+ sta TFS
 x7: lda CONF
  beq x7b
  jmp y1
@@ -337,8 +339,23 @@ y5: lda FNS
  jmp semesp
 y6: lda S_SLO
  sta DSL
+ sta DS0L
  lda S_SHI
  sta DSH
+ sta DS0H
+ lda #1
+ sta ALC
+ lda S_TFMT
+ sta TFD
+; mesmo disco (mesmo drive, sem troca): o falloc pode ter convertido a origem tambem
+ lda SD
+ cmp DD
+ bne y6b
+ lda SWP
+ bne y6b
+ lda TFD
+ sta TFS
+y6b:
  lda FNS
  sta REM
  sta TOT
@@ -382,15 +399,21 @@ c1s: lda SD
  jmp c1b
 c1a: lda SD
  jsr sel
-c1b: lda FSL
- sta ASL
+c1b: jsr sidS
+ lda FSL
+ sta XPL
  lda FSH
- sta ASH
- lda CK
- sta CNT
- lda #$A6
- sta DPG
- jsr rdr
+ sta XPH
+ jsr mkl
+ beq c1c
+ jmp errleit
+c1c: lda XPL
+ sta FSL
+ lda XPH
+ sta FSH
+ lda #0
+ sta XRW
+ jsr xrun
  lda ERRS
  ora ERRH
  beq c2
@@ -407,29 +430,22 @@ c2s: lda DD
  jmp c2b
 c2a: lda DD
  jsr sel
-c2b: lda DSL
- sta ASL
+c2b: jsr sidD
+ lda DSL
+ sta XPL
  lda DSH
- sta ASH
- lda CK
- sta CNT
- lda #$A6
- sta DPG
- jsr wrr
- beq c3
- jmp errgrav
-c3: lda FSL
- clc
- adc CK
- sta FSL
- bcc c4
- inc FSH
-c4: lda DSL
- clc
- adc CK
+ sta XPH
+ jsr mkl
+ bne c2e
+ lda XPL
  sta DSL
- bcc c5
- inc DSH
+ lda XPH
+ sta DSH
+ lda #1
+ sta XRW
+ jsr xrun
+ beq c5
+c2e: jmp errgrav
 c5: lda DONE
  clc
  adc CK
@@ -442,25 +458,16 @@ c5: lda DONE
  beq cl9
  jmp cl
 cl9:
-; --- metadados no destino (buffers do volume de destino continuam validos)
+; --- metadados no destino (buffers do volume de destino continuam validos; a cadeia ja foi reservada pelo falloc)
  lda DD
  jsr sel
- lda DSL
- sec
- sbc TOT
+ jsr sidD
+ lda DS0L
  sta S_SLO
- lda DSH
- sbc #0
- sta S_SHI
- lda S_SLO
  sta FSL
- lda S_SHI
+ lda DS0H
+ sta S_SHI
  sta FSH
- lda #0
- sta S_MODE
- lda TOT
- sta S_NSEC
- jsr S_bmrun
  jsr S_ffree
  bcc d1
  jmp cheio
@@ -508,6 +515,8 @@ d2: lda DNAME,y
  lda S_ENTH
  jsr S_flushpg
  bne egt
+ lda #0
+ sta ALC
  jsr mvdel
  lda WILD
  bne wnext
@@ -575,9 +584,11 @@ wnx2: inc WIDX
  jmp cancel
 wn9: lda SD
  jsr S_chdrv
- beq wn10
+ beq wn9z
  lda SD
  jmp bad
+wn9z: lda S_TFMT
+ sta TFS
 wn10: lda #<SFOL
  sta S_D2L
  lda #>SFOL
@@ -851,16 +862,19 @@ mnc: .asc " ARQUIVO(S) COPIADO(S)"
 mns: .asc " PULADO(S): JA EXISTEM NO DESTINO"
  .byte $8D,0
 ; ---- erros (sempre voltam ao drive de origem do comando)
-cancel: lda #<mcn
+cancel: jsr libr
+ lda #<mcn
  ldx #>mcn
  jmp efim
 prot: lda #<mpt
  ldx #>mpt
  jmp efim
-errleit: lda #<mel
+errleit: jsr libr
+ lda #<mel
  ldx #>mel
  jmp efim
-errgrav: lda #<meg
+errgrav: jsr libr
+ lda #<meg
  ldx #>meg
  jmp efim
 nofile: lda #<mnf
@@ -949,6 +963,123 @@ sysk: lda SWP
  ldx CUR
  jsr xins
 syk1: rts
+; ---- formato da tabela do lado em uso (origem/destino) e janela esquecida ao trocar de disco
+sidS: lda TFS
+ jmp sid
+sidD: lda TFD
+sid: sta S_TFMT
+ lda SD
+ cmp DD
+ bne sid1
+ lda SWP
+ beq sidx
+sid1: jmp S_tinv
+sidx: rts
+; ---- XLL/XLH = CK setores da cadeia que comeca em XPH:XPL; XPH:XPL = setor seguinte. A=0 ok, $7C cadeia quebrada
+mkl: ldx #0
+ml1: lda XPH
+ bne ml2
+ lda XPL
+ cmp #16
+ bcc mlb
+ bcs ml3
+ml2: cmp #2
+ bcc ml3
+ bne mlb
+ lda XPL
+ cmp #$30
+ bcs mlb
+ml3: lda XPL
+ sta XLL,x
+ sta S_TNL
+ lda XPH
+ sta XLH,x
+ sta S_TNH
+ stx XLX
+ jsr S_tget
+ bne mlx
+ lda S_TVL
+ sta XPL
+ lda S_TVH
+ sta XPH
+ ldx XLX
+ inx
+ cpx CK
+ bne ml1
+ lda #0
+mlx: rts
+mlb: lda #$7C
+ rts
+; ---- le (XRW=0) ou grava (XRW=1) os CK setores de XLL/XLH nas paginas $A6.., em trechos seguidos. A=0 ok
+xrun: ldx #0
+xr1: lda XLL,x
+ sta ASL
+ lda XLH,x
+ sta ASH
+ txa
+ clc
+ adc #$A6
+ sta DPG
+ ldy #1
+xr2: inx
+ cpx CK
+ beq xr3
+ lda XLL-1,x
+ clc
+ adc #1
+ sta XTM
+ lda XLH-1,x
+ adc #0
+ cmp XLH,x
+ bne xr3
+ lda XTM
+ cmp XLL,x
+ bne xr3
+ iny
+ bne xr2
+xr3: sty CNT
+ stx XLX
+ lda XRW
+ bne xr4
+ jsr rdr
+ jmp xr5
+xr4: jsr wrr
+ bne xrx
+xr5: ldx XLX
+ cpx CK
+ bne xr1
+ lda #0
+xrx: rts
+; ---- erro ou cancelamento depois do falloc: devolve a cadeia reservada (com troca de disco fica para o CHKDSK)
+libr: lda ALC
+ beq lbx
+ lda #0
+ sta ALC
+ lda SWP
+ bne lbx
+ lda DD
+ jsr sel
+ jsr sidD
+ lda DS0L
+ sta S_SLO
+ lda DS0H
+ sta S_SHI
+ lda TOT
+ sta S_NSEC
+ jmp S_ffreec
+lbx: rts
+XLL: .fill 26,0
+XLH: .fill 26,0
+XPL: .byte 0
+XPH: .byte 0
+TFS: .byte 0
+TFD: .byte 0
+DS0L: .byte 0
+DS0H: .byte 0
+ALC: .byte 0
+XRW: .byte 0
+XLX: .byte 0
+XTM: .byte 0
 ; troca de drive sem remontar (so se mudou)
 sel: cmp S_DRV
  beq selx

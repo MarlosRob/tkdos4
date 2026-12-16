@@ -56,6 +56,11 @@ def assemble(src,org0=0):
                 parts=l.split(None,1); op=parts[0]; opnd=parts[1] if len(parts)>1 else ''
                 if op=='.org': pc=num(opnd,sym); continue
                 if op=='.page': pc=(pc+255)&~255; continue
+                if op=='.pad':
+                    t=num(opnd,sym)
+                    if ps==2 and pc>t: raise ValueError('.pad: passou de $%04X em %d bytes'%(t,pc-t))
+                    while pc<t: out[pc]=0; pc+=1
+                    continue
                 if op=='.fit':
                     if (pc&255)+num(opnd,sym)>256: pc=(pc+255)&~255
                     continue

@@ -97,8 +97,8 @@ EVSCL = $08B5
 EVNEG = $08B6
 OPI = $08B7
 NDST = $08B8
-OVK = $08B9
-OVX = $08BA
+OVSL = $08B9
+OVSH = $08BA
 SVML = $08BB
 SVMH = $08BC
 RDPG = $08BD
@@ -235,13 +235,7 @@ brkh: lda #<mint
  jmp cerrn
 ; ================= carrega COBOL.OVL (resto do compilador) na RAM sob a ROM
 ; procura como o interpretador de comandos procura programas: pasta atual, raiz, PATH
-ovload: ldx #0
-ovf: stx OVK
- txa
- clc
- adc #$B1
- sta novl+8
- lda #0
+ovload: lda #0
  sta S_PIX
 ov1: jsr T_fpent
  bmi overr
@@ -256,55 +250,33 @@ ov3: sta S_FNAME,y
  bpl ov2
  jsr T_ffind
  bcs ov1
- ldx OVK
  ldy #22
  lda (S_ENTL),y
- sta ovtl,x
+ sta MYSL
+ sta OVSL
  iny
  lda (S_ENTL),y
- sta ovth,x
+ sta MYSH
+ sta OVSH
  ldy #24
  lda (S_ENTL),y
- cmp ovn,x
+ cmp #OVLNP
  bne overr
- jsr restdir
- ldx OVK
- inx
- cpx #4
- bcc ovf
-ovph1: lda #0
- jsr ovsec
- lda #OVLN1
+ovph1: lda #OVLN1
  sta X4
  lda #>OVLBEG
  sta X5
  lda #$FF
  sta CURTRK
- jmp ovrd
-; V1.8: o resto do compilador fica em 4 arquivos (COBOL.OV1 a OV4), para cada um caber em qualquer buraco do disco
-; entra A = setor contado do inicio da parte 1 (como era no COBOL.OVL unico); sai MYSL/H no arquivo certo; guarda X
-ovsec: stx OVX
- ldx #3
-os1: cmp ovb,x
- bcs os2
- dex
- bne os1
-os2: sec
- sbc ovb,x
- clc
- adc ovtl,x
- sta MYSL
- lda ovth,x
- adc #0
- sta MYSH
- ldx OVX
- rts
-ovb: .byte 0,OVLN1,OVLN1+OVLN2,OVLN1+OVLN2+MODNS
-ovn: .byte OVLN1,OVLN2,MODNS,OVLNP-OVLN1-OVLN2-MODNS
-ovtl: .byte 0,0,0,0
-ovth: .byte 0,0,0,0
+ jsr ovrd
+ jmp restdir
 ; le X4 setores do arquivo (a partir de MYSL/H) para as paginas a partir de X5 (RAM sob a ROM)
-ovrd: lda #$0F
+ovrd: lda NRUN
+ beq orv0
+ lda OVI
+ jsr ovat
+ inc OVI
+orv0: lda #$0F
  sta RDPG
  jsr rdsecp
  lda X5
@@ -328,14 +300,14 @@ gproc: lda #1
  lda MYSH
  sta SVMH
  lda #OVLN1
- jsr ovsec
+ jsr ovat
  lda #OVLN2
  sta X4
  lda #>PHBEG
  sta X5
  jsr ovrd
  lda #OVLN1+OVLN2+MODNS
- jsr ovsec
+ jsr ovat
  lda #OVLN3
  sta X4
  lda #P3PG
@@ -590,7 +562,12 @@ gc3: dec RLENL
 ; le o proximo setor do arquivo para SRCBUF (trilha inteira so quando muda)
 rdsec: lda #>SRCBUF
  sta RDPG
-rdsecp: lda MYSL
+rdsecp: lda MYSH
+ bpl rp0
+ and #$7F
+ sta MYSH
+ jsr nxsec
+rp0: lda MYSL
  lsr a
  lsr a
  lsr a
@@ -619,10 +596,94 @@ rs2: lda MYSL
  sta S_DSTH
  jsr T_decode
  bne rserr
- inc MYSL
- bne rs3
- inc MYSH
-rs3: rts
+; versao o: bit 7 de MYSH = avancar para o proximo setor da cadeia antes da proxima leitura
+ lda MYSH
+ ora #$80
+ sta MYSH
+ rts
+; MYS = proximo setor da cadeia (disco antigo: MYS+1)
+nxsec: lda MYSL
+ sta S_TNL
+ lda MYSH
+ sta S_TNH
+ lda S_TWW
+ sta TWSV
+ ldx #<S_tget
+ ldy #>S_tget
+ jsr dosgo
+ bne rserr
+ jsr twchk
+ lda S_TVL
+ sta MYSL
+ lda S_TVH
+ sta MYSH
+ rts
+; V1.9: lista de trechos seguidos do COBOL.OVL (ate NRMX), montada uma vez pela fase 1 (mkrun, em cb2).
+; Assim ovat nao anda a cadeia na tabela a cada banco: a trilha 17 nao e relida e a trilha guardada continua valendo.
+NRMX = 6
+NRUN: .byte 0
+OVI: .byte 0
+RSL: .byte 0,0,0,0,0,0
+RSH: .byte 0,0,0,0,0,0
+RN: .byte 0,0,0,0,0,0
+; MYS = setor A do COBOL.OVL: pela lista de trechos; sem lista, pela cadeia
+ovat: sta OVI
+ ldx NRUN
+ beq ovsl
+ ldx #0
+ova1: cmp RN,x
+ bcc ova2
+ sbc RN,x
+ inx
+ cpx NRUN
+ bcc ova1
+ lda OVI
+ jmp ovsl
+ova2: clc
+ adc RSL,x
+ sta MYSL
+ lda RSH,x
+ adc #0
+ sta MYSH
+ rts
+ovsl: tax
+ lda OVSL
+ sta S_CSLO
+ lda OVSH
+ sta S_CSHI
+ lda S_TWW
+ sta TWSV
+ stx X0
+ ldx #<S_fsec
+ ldy #>S_fsec
+ jsr dosgo1
+ bne rserr
+ ; S_fsec anda a cadeia do comeco e pode ler a tabela mais de uma vez (janela 0 -> 1 -> 0):
+ ; o numero da janela pode voltar ao mesmo e a trilha bruta guardada ja nao vale. Le a trilha de novo sempre.
+ lda #$FF
+ sta CURTRK
+ lda S_CSLO
+ sta MYSL
+ lda S_CSHI
+ sta MYSH
+ rts
+;se a janela da tabela mudou, a trilha bruta em $4000 foi trocada: le a trilha de novo
+twchk: lda S_TWW
+ cmp TWSV
+ beq twc9
+ lda #$FF
+ sta CURTRK
+twc9: rts
+TWSV: .byte 0
+; chama a rotina do DOS no endereco Y:X pelo trampolim geral (A passa direto)
+dosgo: stx T_gov
+ sty T_gov+1
+ jmp T_go
+; idem, com X = X0 na entrada da rotina
+dosgo1: stx T_gov
+ sty T_gov+1
+ ldx X0
+ jmp T_go
 rserr: lda #$FF
  sta CURTRK
  lda #<mdisk

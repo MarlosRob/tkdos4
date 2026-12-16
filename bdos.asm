@@ -1017,7 +1017,10 @@ Qct6: inc CIX
  sta NUMLO
  sta NUMHI
  ldx #69
-Qfr1: lda BMAP,x
+Qfr1: lda TFMT
+ cmp #$54
+ bne Qfr4
+Qfr5: lda BMAP,x
 Qfr2: lsr a
  bcc Qfr3
  inc NUMLO
@@ -1026,7 +1029,29 @@ Qfr2: lsr a
 Qfr3: tay
  bne Qfr2
  dex
- bpl Qfr1
+ bpl Qfr5
+ bmi Qfr9
+Qfr4: lda #0
+ sta TNL
+ sta TNH
+Qfr6: jsr tget
+ bne Qfr9
+ lda TVL
+ ora TVH
+ bne Qfr7
+ inc NUMLO
+ bne Qfr7
+ inc NUMHI
+Qfr7: inc TNL
+ bne Qfr8
+ inc TNH
+Qfr8: lda TNH
+ cmp #2
+ bcc Qfr6
+ lda TNL
+ cmp #$30
+ bcc Qfr6
+Qfr9:
  jsr Qcr
  jsr Qpd3
  lda #<Qmlv
@@ -1034,6 +1059,12 @@ Qfr3: tay
  jsr Qmsg
  jsr Qcr
  jmp Qdone
+; versao o: pagina do setor SECT (A) da trilha 17 na montagem: 0-9 -> $F6-$FF; 10-11 (diario do DEFRAG) -> $E2-$E3
+Qfmpg: clc
+ adc #$F6
+ bcc Qfmz
+ adc #$E1
+Qfmz: rts
 Qtyl: .asc "?TCLPBM?"
 Qmdk: .asc "DISCO "
  .byte 0

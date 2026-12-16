@@ -1,3 +1,12 @@
+VERSION o (2026-12-16): ALLOCATION TABLE
+  TK4DISCO and tk4cli now use the allocation table of TK-DOS 4 version o (track 17, sectors 12 to 15).
+  - A file can be written in pieces: "disk full" only when sectors really run out.
+  - An old disk (no table) is converted on its first write, like TK-DOS 4 does. If the DEFRAG journal is pending,
+    the write is refused until SCANDISK is run on the TK.
+  - Tested only on Linux (tk4cli): disk in pieces read identical (13 of 13), a 20,000-byte file in 29 pieces written
+    and read back identical, old disk converted (23 of 23 identical), the resulting disk read by TK-DOS 4 in the
+    simulator. The Windows .exe was NOT tested in this version.
+
 TK4DISCO - TK-DOS 4 TK4FS DISKS ON WINDOWS (14/12/2026; English edition 15/12/2026)
 (English version of LEIA-ME.txt)
 

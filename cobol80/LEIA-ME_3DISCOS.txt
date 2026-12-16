@@ -1,33 +1,55 @@
-COBOL-80 V1.8 PARA TK-DOS 4 - TRES DISCOS (com o TK-DOS 4 versao n, 15/12/2026)
+COBOL-80 V1.9 PARA TK-DOS 4 - TRES DISCOS (com o TK-DOS 4 versao o, 16/12/2026)
+Testado so no simulador, nao no TK2000 real. Precisa de TK2000 de 64K.
 
-Cada disco tem o TK-DOS 4 completo, o compilador (COBOL.COM, COBOL.OV1 a
-COBOL.OV4, COBFIL.LIB, COBRT.LIB) e parte dos exemplos. Todos dao partida sozinhos.
+Cada disco tem o TK-DOS 4 completo, o compilador (COBOL.COM, COBOL.OVL,
+COBFIL.LIB, COBRT.LIB) e parte dos exemplos. Todos dao partida sozinhos.
 
-DISCO1_BASICO   : OLA, CALC, TABUADA, TELA                25.856 bytes livres
-DISCO2_ARQUIVOS : AGENDA, ESTOQUE, CLIENTES, RELAT        22.272 bytes livres
-DISCO3_V18      : NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,  20.224 bytes livres
+DISCO1_BASICO   : OLA, CALC, TABUADA, TELA                23.552 bytes livres
+DISCO2_ARQUIVOS : AGENDA, ESTOQUE, CLIENTES, RELAT        19.968 bytes livres
+DISCO3_V19      : NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,  17.920 bytes livres
                   NOVOS17, CHAMADA, SOMAR e NOVOS18
 
-Espaco livre no disco novo, antes de compilar (mapa de setores livres do disco).
-O resto do compilador, que na V1.7 era um arquivo so (COBOL.OVL, 35.328
-bytes), na V1.8 sao 4 arquivos: COBOL.OV1 a COBOL.OV4, 37.632 bytes no total, o
-maior com 10.240 bytes (40 setores). O TK-DOS 4 grava cada arquivo num pedaco
-so, e a trilha do catalogo divide o disco em dois; com 4 arquivos menores o
-compilador cabe em qualquer ordem de copia. Para levar o compilador para outro
-disco, copie os 4 arquivos.
-TK-DOS 4 versao n, igual aos discos da V1.7 (mesmo TKDOS4.SYS, FORMAT.COM e
-BASICDOS.SYS).
+Espaco livre no disco novo, antes de compilar (tabela de alocacao do disco).
+Sao 2.048 bytes a menos que na V1.8: os programas do TK-DOS 4 versao o
+(BASICDOS.SYS, CHKDSK, FORMAT, FREE, SCANDISK, WILD) ficaram maiores.
 
-Novo na V1.8 (o que fazia falhar programas de outros lugares na V1.7):
-AUTHOR antes do PROGRAM-ID; CONSTANT; linha de formato livre com TAB ou letra
-nas colunas 1 a 6; GREATER/LESS THAN OR EQUAL TO; WHEN a THRU b no EVALUATE com
-assunto; FUNCTION TRIM de texto entre aspas; FUNCTION CURRENT-DATE;
-DISPLAY e ACCEPT com AT (AT 1010 = linha 10, coluna 10), LINE e COLUMN, BELL,
-BLANK LINE, ERASE EOL e ERASE EOS; ACCEPT ... SECURE (mostra *); cores,
-HIGHLIGHT, REVERSE-VIDEO, UNDERLINE e BLINK aceitos sem efeito (tela branco e
-preto); CLASS no SPECIAL-NAMES; ALPHABETIC-UPPER e ALPHABETIC-LOWER.
-Diferenca: CONSTANT com casas decimais (3.14) aparece sem o ponto (314).
-Nao tem: EVALUATE TRUE com WHEN a THRU b, COMP-2, SORT, SCREEN SECTION.
-Exemplo novo: NOVOS18 (digite uma letra e uma senha).
-Programas da V1.7 precisam ser compilados de novo (COBRT.LIB mudou).
-Testado so no simulador.
+Novo na V1.9:
+- O TK-DOS 4 versao o tem tabela de alocacao no TK4FS: um arquivo pode ficar
+  em varios pedacos e o DISCO CHEIO so aparece quando o disco esta cheio de
+  verdade. Disco antigo e convertido na primeira gravacao.
+- O compilador voltou a ser um arquivo so: COBOL.OVL (37.888 bytes). Nao
+  existem mais COBOL.OV1 a OV4. Para levar o compilador para outro disco,
+  copie COBOL.COM, COBOL.OVL, COBFIL.LIB e COBRT.LIB, em qualquer ordem.
+- O compilador e a COBFIL.LIB (arquivos de dados) leem e gravam pela tabela.
+- Programas .COM feitos na V1.8 ou antes precisam ser compilados de novo
+  (chamam o DOS em enderecos que mudaram).
+- Defeito achado e corrigido durante os testes: NOVOS17 no DISCO3 dava
+  "ERRO DE LEITURA DO DISCO" na linha 53. Causa: o compilador guardava a
+  ultima trilha lida e, ao procurar um pedaco do COBOL.OVL, a tabela era lida
+  duas vezes e essa trilha guardada ficava errada. Agora a trilha e lida de
+  novo nesses casos (cb1.asm e cobfil.asm).
+- Lentidao achada e corrigida: o compilador procurava cada pedaco do
+  COBOL.OVL andando a cadeia desde o inicio e lia a trilha 17 de novo a cada
+  pedaco. Agora ele monta uma vez a lista de trechos do COBOL.OVL (cb1.asm,
+  cb2.asm, cb2c.asm). Os programas .COM nao mudam por isso.
+
+Testes no simulador (mede: texto da tela e arquivos gravados; nao mede: o
+TK real):
+- Internet: 138 de 576 compilam, os mesmos 138 da V1.8.
+- Coboldicas: 48 compilam; em relacao a V1.8 muda so o PROG045A, que agora
+  compila (antes dava DISCO CHEIO).
+- Microsoft COBOL-80: 70 testes com a mesma saida da V1.8.
+- PROG045A no DISCO1: compila (8.331 bytes) e sobram 4.352 bytes livres.
+- Exemplos dos 3 discos: compilam e rodam com o mesmo texto de tela.
+- Disco antigo (sem tabela): convertido na primeira gravacao, CHKDSK sem erro.
+- Edicao em ingles: OLA, CALC e AGENDA compilam e rodam.
+- Tempo (mede: ciclos do processador para compilar e rodar 4 grupos de
+  programas; nao mede: o TK real nem o tempo que voce sente; onde: simulador):
+  grupo 1: V1.8 270 milhoes, V1.9 343 (+27%)
+  grupo 2: V1.8 228 milhoes, V1.9 273 (+20%; antes do conserto 386)
+  grupo 3: V1.8 146 milhoes, V1.9 163 (+12%)
+  grupo 4: V1.8 283 milhoes, V1.9 350 (+24%; antes do conserto 490)
+  A V1.9 ainda e mais lenta que a V1.8: o DOS le de novo a tabela na
+  trilha 17 ao gravar e ao carregar arquivos. Isso nao foi mexido nesta versao.
+
+Nao testado: TK2000 real, MiSTer.

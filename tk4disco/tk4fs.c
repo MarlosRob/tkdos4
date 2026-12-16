@@ -20,7 +20,8 @@ const char *tk4_errmsg(int e){
     switch(e){
     case TK4_OK: return "OK";
     case TK4_ERR_FMT: return "Nao e um disco TK4FS (do TK-DOS 4): tamanho ou assinatura TK4 errados.";
-    case TK4_ERR_FULL: return "Disco cheio: nao ha setores livres seguidos para o arquivo (rode o SCANDISK no TK para juntar o espaco).";
+    case TK4_ERR_FULL: return "Disco cheio: nao ha setores livres que bastem para o arquivo.";
+    case TK4_ERR_JOURNAL: return "O DEFRAG foi interrompido neste disco: rode o DEFRAG no TK antes de gravar nele.";
     case TK4_ERR_DIRFULL: return "Diretorio cheio (64 entradas).";
     case TK4_ERR_NAME: return "Nome invalido (ate 20 letras, sem espaco, sem \\ / : * ?).";
     case TK4_ERR_EXISTS: return "Ja existe um arquivo com esse nome.";
@@ -38,7 +39,7 @@ int tk4_open_mem(TK4 *d,const unsigned char *buf,size_t len){
     if(len!=TK4_IMG) return TK4_ERR_FMT;
     memcpy(d->img,buf,TK4_IMG); d->cur=-1;
     v=csec(d,VOLS);
-    if(v[0]!='T'||v[1]!='K'||v[2]!='4') return TK4_ERR_FMT;
+    if((v[0]!='T'&&v[0]!=0xD4)||v[1]!='K'||v[2]!='4') return TK4_ERR_FMT;
     return TK4_OK;
 }
 
@@ -64,18 +65,75 @@ void tk4_volname(const TK4 *d,char out[12]){
     out[n]=0;
 }
 
-static int isfree(const TK4 *d,int s){ return (csec(d,BMS)[s>>3]>>(s&7))&1; }
-static void setfree(TK4 *d,int s,int f){ unsigned char *b=sec(d,BMS); if(f) b[s>>3]|=(unsigned char)(1<<(s&7)); else b[s>>3]&=(unsigned char)~(1<<(s&7)); }
+/* ---- espaco livre e cadeias ----
+   Disco antigo ($54): mapa de bits no setor 273, arquivo em setores seguidos.
+   Disco novo ($D4, TK-DOS 4 versao o): tabela de 12 bits nos setores 284..287 (trilha 17, setores 12..15),
+   entrada K no byte K%170 + (K%170)/2 do setor 284+K/170; 0 livre, $FFE sistema, $FFF fim, senao proximo setor.
+   A primeira gravacao num disco antigo converte, como o tcvt do TK-DOS 4. */
+#define TBS 284
+static int isnew(const TK4 *d){ return csec(d,VOLS)[0]==0xD4; }
+static int tget(const TK4 *d,int k){
+    const unsigned char *s=csec(d,TBS+k/170); int j=k%170,o=j+j/2;
+    return (j&1)? ((s[o]>>4)|(s[o+1]<<4)) : (s[o]|((s[o+1]&15)<<8));
+}
+static void tset(TK4 *d,int k,int v){
+    unsigned char *s=sec(d,TBS+k/170); int j=k%170,o=j+j/2;
+    if(j&1){ s[o]=(unsigned char)((s[o]&0x0F)|((v&15)<<4)); s[o+1]=(unsigned char)(v>>4); }
+    else   { s[o]=(unsigned char)(v&255); s[o+1]=(unsigned char)((s[o+1]&0xF0)|((v>>8)&15)); }
+}
+static int sysec(int s){ return s<16||(s>=VOLS&&s<VOLS+16); }
+static int isfree(const TK4 *d,int s){
+    if(sysec(s)) return 0;
+    if(isnew(d)) return tget(d,s)==0;
+    return (csec(d,BMS)[s>>3]>>(s&7))&1;
+}
 
 int tk4_free_sectors(const TK4 *d){ int s,n=0; for(s=0;s<TK4_NSEC;s++) n+=isfree(d,s); return n; }
 
-/* diretorio atual: 8 setores a partir de dirstart */
-static int dirstart(const TK4 *d){
-    if(d->cur<0) return ROOTS;
-    { const unsigned char *e=csec(d,ROOTS+d->cur/8)+32*(d->cur%8); return e[22]|(e[23]<<8); }
+/* setores do arquivo, na ordem; devolve a quantidade (no maximo max) */
+static int chain(const TK4 *d,int st,int ns,int *out,int max){
+    int n=0,c=st;
+    if(ns<=0) return 0;
+    if(!isnew(d)){ for(n=0;n<ns&&n<max&&st+n<TK4_NSEC;n++) out[n]=st+n; return n; }
+    while(n<ns&&n<max){
+        if(c<16||c>=TK4_NSEC||sysec(c)) break;
+        out[n++]=c; c=tget(d,c);
+        if(c==0xFFF||c==0||c==0xFFE) break;
+    }
+    return n;
 }
-static unsigned char *ent(TK4 *d,int ds,int k){ return sec(d,ds+k/8)+32*(k%8); }
-static const unsigned char *cent(const TK4 *d,int ds,int k){ return csec(d,ds+k/8)+32*(k%8); }
+
+/* converte o disco antigo na tabela, pelos diretorios (raiz e pastas), como o tcvt */
+static void mark(TK4 *d,int st,int ns){ int s; for(s=0;s<ns;s++) if(st+s<TK4_NSEC) tset(d,st+s,s==ns-1?0xFFF:st+s+1); }
+static int convert(TK4 *d){
+    int s,k,j;
+    if(isnew(d)) return TK4_OK;
+    if(csec(d,VOLS+10)[0]==0x4A||csec(d,VOLS+11)[0]==0x4A) return TK4_ERR_JOURNAL;
+    for(s=0;s<4;s++) memset(sec(d,TBS+s),0,256);
+    for(s=0;s<16;s++){ tset(d,s,0xFFE); tset(d,VOLS+s,0xFFE); }
+    for(k=0;k<TK4_ENTS;k++){
+        const unsigned char *e=csec(d,ROOTS+k/8)+32*(k%8); int st=e[22]|(e[23]<<8),ns=e[24];
+        if(!e[0]||!ns||st<16) continue;
+        mark(d,st,ns);
+        if(e[20]==4) for(j=0;j<TK4_ENTS;j++){
+            const unsigned char *f=csec(d,st+j/8)+32*(j%8); int s2=f[22]|(f[23]<<8),n2=f[24];
+            if(f[0]&&n2&&s2>=16) mark(d,s2,n2);
+        }
+    }
+    sec(d,VOLS)[0]=0xD4;
+    return TK4_OK;
+}
+
+/* diretorio atual: 8 setores (raiz 274..281; pasta pela cadeia dela) */
+static void dirsecs(const TK4 *d,int ds[8]){
+    int i;
+    if(d->cur<0){ for(i=0;i<8;i++) ds[i]=ROOTS+i; return; }
+    { const unsigned char *e=csec(d,ROOTS+d->cur/8)+32*(d->cur%8);
+      int n=chain(d,e[22]|(e[23]<<8),e[24],ds,8); for(i=n;i<8;i++) ds[i]=ROOTS; }
+}
+static unsigned char *ent(TK4 *d,const int *ds,int k){ return sec(d,ds[k/8])+32*(k%8); }
+static const unsigned char *cent(const TK4 *d,const int *ds,int k){ return csec(d,ds[k/8])+32*(k%8); }
+static int ROOTD[8]={ROOTS,ROOTS+1,ROOTS+2,ROOTS+3,ROOTS+4,ROOTS+5,ROOTS+6,ROOTS+7};
 
 static void decode(const unsigned char *e,int k,TK4Ent *o){
     int i,n=0;
@@ -89,7 +147,7 @@ static void decode(const unsigned char *e,int k,TK4Ent *o){
 }
 
 int tk4_list(const TK4 *d,TK4Ent out[TK4_ENTS]){
-    int k,n=0,ds=dirstart(d);
+    int k,n=0,ds[8]; dirsecs(d,ds);
     for(k=0;k<TK4_ENTS;k++){ const unsigned char *e=cent(d,ds,k); if(e[0]==0) continue; decode(e,k,&out[n++]); }
     return n;
 }
@@ -109,14 +167,14 @@ int tk4_normname(const char *in,char out[TK4_NAMELEN+1]){
 
 static void encname(const char *nm,unsigned char *e){ int i,n=(int)strlen(nm); for(i=0;i<TK4_NAMELEN;i++) e[i]=(unsigned char)((i<n?nm[i]:' ')|0x80); }
 
-static int findslot(const TK4 *d,int ds,const char *nm){
+static int findslot(const TK4 *d,const int *ds,const char *nm){
     unsigned char key[TK4_NAMELEN]; int k; encname(nm,key);
     for(k=0;k<TK4_ENTS;k++){ const unsigned char *e=cent(d,ds,k); if(e[0]&&memcmp(e,key,TK4_NAMELEN)==0) return k; }
     return -1;
 }
 
 int tk4_find(const TK4 *d,const char *name,TK4Ent *o){
-    char nm[TK4_NAMELEN+1]; int k,ds=dirstart(d);
+    char nm[TK4_NAMELEN+1]; int k,ds[8]; dirsecs(d,ds);
     if(tk4_normname(name,nm)) return TK4_ERR_NAME;
     k=findslot(d,ds,nm); if(k<0) return TK4_ERR_NOTFOUND;
     decode(cent(d,ds,k),k,o); return TK4_OK;
@@ -126,93 +184,97 @@ int tk4_chdir(TK4 *d,const char *name){
     char nm[TK4_NAMELEN+1]; int k;
     if(!name||!*name){ d->cur=-1; return TK4_OK; }
     if(tk4_normname(name,nm)) return TK4_ERR_NAME;
-    k=findslot(d,ROOTS,nm); if(k<0) return TK4_ERR_NOTFOUND;
-    if(cent(d,ROOTS,k)[20]!=4) return TK4_ERR_NOTFOUND;
+    k=findslot(d,ROOTD,nm); if(k<0) return TK4_ERR_NOTFOUND;
+    if(cent(d,ROOTD,k)[20]!=4) return TK4_ERR_NOTFOUND;
     d->cur=k; return TK4_OK;
 }
 
 void tk4_curname(const TK4 *d,char out[TK4_NAMELEN+1]){
     TK4Ent e; if(d->cur<0){ out[0]=0; return; }
-    decode(cent(d,ROOTS,d->cur),d->cur,&e); strcpy(out,e.name);
+    decode(cent(d,ROOTD,d->cur),d->cur,&e); strcpy(out,e.name);
 }
 
-/* primeiro trecho livre de ns setores, como o falloc do TK-DOS 4 (setores 0..559) */
-static int falloc(const TK4 *d,int ns){
-    int s,run=0,st=0;
-    for(s=0;s<TK4_NSEC;s++){
-        if(isfree(d,s)){ if(!run) st=s; run++; if(run==ns) return st; }
-        else run=0;
-    }
-    return -1;
-}
+static int freeslot(const TK4 *d,const int *ds){ int k; for(k=0;k<TK4_ENTS;k++) if(cent(d,ds,k)[0]==0) return k; return -1; }
 
-static int freeslot(const TK4 *d,int ds){ int k; for(k=0;k<TK4_ENTS;k++) if(cent(d,ds,k)[0]==0) return k; return -1; }
-
-static void delete_slot(TK4 *d,int ds,int k){
-    unsigned char *e=ent(d,ds,k); int s,st=e[22]|(e[23]<<8),ns=e[24];
-    for(s=st;s<st+ns&&s<TK4_NSEC;s++) setfree(d,s,1);
+/* disco ja convertido: libera a cadeia */
+static void delete_slot(TK4 *d,const int *ds,int k){
+    unsigned char *e=ent(d,ds,k); int c[TK4_NSEC],n,i;
+    n=chain(d,e[22]|(e[23]<<8),e[24],c,TK4_NSEC);
+    for(i=0;i<n;i++) tset(d,c[i],0);
     e[0]=0;
 }
 
-static int put_raw(TK4 *d,const char *nm,const unsigned char *data,long len,int type,unsigned load){
-    int ds=dirstart(d),ns=(int)((len+255)/256),st,k,s; unsigned char *e;
+/* grava ns setores em quaisquer setores livres (do menor para o maior), encadeados, ultimo $FFF */
+static int put_raw(TK4 *d,const int *ds,const char *nm,const unsigned char *data,long len,int type,unsigned load){
+    int ns=(int)((len+255)/256),k,s,n=0,c[TK4_NSEC]; unsigned char *e;
     if(ns==0) ns=1;
     k=freeslot(d,ds); if(k<0) return TK4_ERR_DIRFULL;
-    st=falloc(d,ns); if(st<0) return TK4_ERR_FULL;
+    for(s=16;s<TK4_NSEC&&n<ns;s++) if(isfree(d,s)) c[n++]=s;
+    if(n<ns) return TK4_ERR_FULL;
     for(s=0;s<ns;s++){
-        unsigned char *p=sec(d,st+s); long o=(long)s*256,m=len-o;
+        unsigned char *p=sec(d,c[s]); long o=(long)s*256,m=len-o;
         memset(p,0,256); if(m>256) m=256; if(m>0) memcpy(p,data+o,(size_t)m);
-        setfree(d,st+s,0);
+        tset(d,c[s],s==ns-1?0xFFF:c[s+1]);
     }
     e=ent(d,ds,k); memset(e,0,32); encname(nm,e);
-    e[20]=(unsigned char)type; e[22]=(unsigned char)(st&255); e[23]=(unsigned char)(st>>8); e[24]=(unsigned char)ns;
+    e[20]=(unsigned char)type; e[22]=(unsigned char)(c[0]&255); e[23]=(unsigned char)(c[0]>>8); e[24]=(unsigned char)ns;
     e[26]=(unsigned char)(len&255); e[27]=(unsigned char)((len>>8)&255); e[28]=0;
     e[29]=(unsigned char)(load&255); e[30]=(unsigned char)(load>>8);
     return TK4_OK;
 }
 
 int tk4_put(TK4 *d,const char *name,const unsigned char *data,long len,int type,unsigned load,int replace){
-    static TK4 bak; char nm[TK4_NAMELEN+1]; int ds=dirstart(d),k,r;
+    static TK4 bak; char nm[TK4_NAMELEN+1]; int ds[8],k,r;
     if(tk4_normname(name,nm)) return TK4_ERR_NAME;
     if(len>TK4_MAXFILE) return TK4_ERR_BIG;
+    dirsecs(d,ds);
     k=findslot(d,ds,nm);
     if(k>=0){
         if(!replace) return TK4_ERR_EXISTS;
         if(cent(d,ds,k)[20]==4) return TK4_ERR_EXISTS;   /* nunca troca uma pasta por arquivo */
     }
     bak=*d;                       /* se nao couber, o disco volta exatamente como estava */
+    if((r=convert(d))){ *d=bak; return r; }
     if(k>=0) delete_slot(d,ds,k);
-    r=put_raw(d,nm,data,len,type,load);
+    r=put_raw(d,ds,nm,data,len,type,load);
     if(r){ *d=bak; return r; }
     return TK4_OK;
 }
 
 int tk4_get(const TK4 *d,const TK4Ent *e,unsigned char *out){
-    long n=e->size,o; int s;
+    long n=e->size,o; int s,c[256],m=0;
     if(e->type==4) return 0;
-    for(s=0,o=0;o<n;s++,o+=256){ long m=n-o; if(m>256) m=256; memcpy(out+o,csec(d,e->start+s),(size_t)m); }
+    m=chain(d,e->start,e->nsec,c,256);
+    for(s=0,o=0;o<n&&s<m;s++,o+=256){ long q=n-o; if(q>256) q=256; memcpy(out+o,csec(d,c[s]),(size_t)q); }
     return (int)n;
 }
 
 int tk4_del(TK4 *d,const char *name){
-    char nm[TK4_NAMELEN+1]; int ds=dirstart(d),k;
+    static TK4 bak; char nm[TK4_NAMELEN+1]; int ds[8],k,r;
     if(tk4_normname(name,nm)) return TK4_ERR_NAME;
+    dirsecs(d,ds);
     k=findslot(d,ds,nm); if(k<0) return TK4_ERR_NOTFOUND;
     if(cent(d,ds,k)[20]==4){
-        const unsigned char *e=cent(d,ds,k); int fs=e[22]|(e[23]<<8),j;
+        const unsigned char *e=cent(d,ds,k); int fs[8],j,n;
+        n=chain(d,e[22]|(e[23]<<8),e[24],fs,8); for(j=n;j<8;j++) fs[j]=fs[n?n-1:0];
         for(j=0;j<TK4_ENTS;j++) if(cent(d,fs,j)[0]) return TK4_ERR_NOTEMPTY;
     }
+    bak=*d;
+    if((r=convert(d))){ *d=bak; return r; }
     delete_slot(d,ds,k);
     return TK4_OK;
 }
 
 int tk4_mkdir(TK4 *d,const char *name){
-    char nm[TK4_NAMELEN+1]; static unsigned char z[2048]; int r;
+    static TK4 bak; char nm[TK4_NAMELEN+1]; static unsigned char z[2048]; int r;
     if(d->cur>=0) return TK4_ERR_NESTED;
     if(tk4_normname(name,nm)) return TK4_ERR_NAME;
-    if(findslot(d,ROOTS,nm)>=0) return TK4_ERR_EXISTS;
+    if(findslot(d,ROOTD,nm)>=0) return TK4_ERR_EXISTS;
     memset(z,0,sizeof z);
-    r=put_raw(d,nm,z,2048,4,0);  /* como o build.py: tipo 4, 8 setores, tamanho $0800, carga 0 */
+    bak=*d;
+    if((r=convert(d))){ *d=bak; return r; }
+    r=put_raw(d,ROOTD,nm,z,2048,4,0);  /* como o build.py: tipo 4, 8 setores, tamanho $0800, carga 0 */
+    if(r) *d=bak;
     return r;
 }
 

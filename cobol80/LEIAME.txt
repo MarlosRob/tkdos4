@@ -1,7 +1,7 @@
-COBOL-80 PARA TK-DOS 4 V1.8 - FONTES
+COBOL-80 PARA TK-DOS 4 V1.9 - FONTES
 
-cobol/cbuild.py      monta COBOL.COM, COBOL.OV1 a OV4, COBRT.LIB e COBFIL.LIB:
-                     TKDOS=<pasta das fontes do TK-DOS 4 versao l> python3 cbuild.py
+cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
+                     TKDOS=<pasta das fontes do TK-DOS 4 versao o> python3 cbuild.py
 cobol/mkcrt.py       gera crt.asm (rotinas de execucao) a partir das partes crt_*.asm
                      crt.asm vira o COBRT.LIB (carregado de $AB00 a $BFFF)
 cobol/ldr.asm        carregador do COBRT.LIB: vai no inicio de todo .COM e do COBOL.COM
@@ -9,7 +9,7 @@ cobol/cb1..cb10.asm  compilador (cb1 carga e overlay, cb2/cb2c/cb2f divisao de d
                      cb3 comum, cb4/cb5 procedimentos, cb6 arquivos, cb7 comandos novos da V1.4
                      na fase 2b), cbmsg.asm mensagens
 cobol/bank.asm       V1.6: troca de pedacos (bancos) da fase 2b: cb6+cb8 (arquivos, INITIALIZE)
-                     e cb9 (SEARCH, INSPECT, STRING, UNSTRING) lidos do COBOL.OV4 quando usados
+                     e cb9 (SEARCH, INSPECT, STRING, UNSTRING) lidos do COBOL.OVL quando usados
 cobol/cobfil.asm     COBFIL.LIB (arquivos sequencial, relativo, indexado)
 cobol/mod_*.asm      modulos que o compilador junta ao programa so quando usados
 cobol/deftest_entrega.py  lista de arquivos do disco de entrega (usada pelo build.py do TK-DOS 4)
@@ -183,8 +183,23 @@ V1.8 (15/12/2026): programas de outros lugares e COBOL.OVL dividido
 - Tres discos: DISCO1 25.856, DISCO2 22.272, DISCO3_V18 20.224 bytes livres.
 - Regressao (mede: quantos compilam sem erro; nao mede: se o resultado esta certo em todos;
   onde: simulador, disco de teste com no maximo 16.000 bytes de fontes por lote):
-  REGRESSAO_PT
+  internet: 138 de 576 compilam (V1.7: 133, nenhum perdido); Coboldicas: 46 de 72, igual a V1.7;
   69 testes do Microsoft COBOL-80 e 1 novo (70) com a mesma saida da V1.7; exemplos, PROG023A e
   TESTE5 com o mesmo texto de tela; os 3 discos com os arquivos copiados na ordem inversa
   compilam e rodam igual.
+- Testado so no simulador.
+
+V1.9 (16/12/2026): tabela de alocacao do TK-DOS 4 versao o
+- Usa a tabela de alocacao (trilha 17, setores 12-15): um arquivo pode ficar em varios
+  pedacos; DISCO CHEIO so quando o disco esta cheio de verdade. Disco antigo e convertido
+  na primeira gravacao.
+- Compilador volta a ser um arquivo so: COBOL.OVL (37.888 bytes). COBFIL.LIB le e grava
+  pela tabela. Programas da V1.8 ou antes precisam ser compilados de novo.
+- Lentidao corrigida: o compilador monta uma vez a lista de trechos do COBOL.OVL (cb1, cb2,
+  cb2c) em vez de andar a cadeia desde o inicio a cada pedaco.
+- Tres discos: DISCO1 23.552, DISCO2 19.968, DISCO3_V19 17.920 bytes livres.
+- Regressao (onde: simulador): internet 138 de 576 (iguais a V1.8); Coboldicas 48, muda so
+  o PROG045A, que agora compila; 70 testes do Microsoft COBOL-80 iguais a V1.8; PROG045A no
+  DISCO1 sobra 4.352 bytes. Tempo (ciclos, 4 grupos): +12% a +27% sobre a V1.8; o resto da
+  lentidao esta no DOS (releitura da trilha 17). Detalhes em LEIA-ME_3DISCOS.txt.
 - Testado so no simulador.

@@ -396,7 +396,8 @@ mlbig: lda #<mgrd
 ml3: lda md_sec,x
  clc
  adc #OVLN1+OVLN2
- jsr ovsec
+ jsr ovat
+ ldx MDI
 ml4: lda md_ns,x
  sta X4
  jsr ovrd

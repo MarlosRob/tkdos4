@@ -1,5 +1,6 @@
 ; CHKDSK.COM - confere o volume TKDOS4 (somente leitura; /F corrige o mapa de livres)
 CBM = $7F00
+FBM = $7F50
 LBUF = $0200
 ARGV = $0364
 COUT = $FDED
@@ -118,33 +119,33 @@ e1: cmp S_NSEC
  lda #<mtam
  ldx #>mtam
  jsr pm
-sizeok: clc
- lda S_SLO
- adc S_NSEC
- sta ELO
+sizeok: lda S_SLO
+ sta S_TNL
  lda S_SHI
- adc #0
- sta EHI
+ sta S_TNH
+ lda S_NSEC
+ bne sz1
+ jmp sumb
+sz1: sta REMC
+; marca cada setor do arquivo seguindo a cadeia (disco antigo: setores seguidos; novo: tabela de alocacao)
+mk: lda S_TNH
  cmp #2
- bcc inrange
+ bcc mk0
  bne outrange
- lda ELO
- cmp #$31
- bcc inrange
+ lda S_TNL
+ cmp #$30
+ bcc mk0
 outrange: inc CBAD
  jsr pname
  lda #<mfora
  ldx #>mfora
  jsr pm
  jmp sumb
-inrange: lda S_NSEC
- beq sumb
- sta REMC
-mk: jsr S_bmcalc
- lda S_bitm,y
+mk0: jsr bpos
+ sta MSK
  and CBM,x
  bne dup
- lda S_bitm,y
+ lda MSK
  ora CBM,x
  sta CBM,x
  jmp nxt
@@ -157,11 +158,29 @@ dup: lda DUPF
  lda #<mdup
  ldx #>mdup
  jsr pm
-nxt: inc S_SLO
- bne n1
- inc S_SHI
-n1: dec REMC
- bne mk
+nxt: dec REMC
+ beq mkf
+ jsr cnx
+ bcc mk
+brk: inc CBAD
+ jsr pname
+ lda #<mcad
+ ldx #>mcad
+ jsr pm
+ jmp sumb
+; disco novo: o ultimo setor tem de marcar fim de arquivo ($FFF)
+mkf: lda S_TFMT
+ cmp #$D4
+ bne mkx
+ jsr S_tget
+ bne brk
+ lda S_TVH
+ cmp #$0F
+ bne brk
+ lda S_TVL
+ cmp #$FF
+ bne brk
+mkx:
 sumb: clc
  lda NB0
  adc LL
@@ -229,13 +248,14 @@ nd3: lda #0
  lda #$A0
  sta EH
  jmp el
-cmpb: ldx #0
+cmpb: jsr mkfbm
+ ldx #0
 cb1: stx PI
- lda S_BMAP,x
+ lda FBM,x
  and CBM,x
  jsr pcf
  ldx PI
- lda S_BMAP,x
+ lda FBM,x
  ora CBM,x
  eor #$FF
  jsr pcl
@@ -324,14 +344,40 @@ r5: lda LOSTN
  lda #<mdica
  ldx #>mdica
  jmp pm
-fix: ldx #69
-fx1: lda CBM,x
- eor #$FF
- sta S_BMAP,x
- dex
- bpl fx1
- jsr S_flush1
- beq fx2
+; disco antigo: converte para a tabela (refeita pelos diretorios); so sem entrada invalida ou sobreposta
+fix: lda S_TFMT
+ cmp #$D4
+ beq fxn
+ lda OVLN
+ ora CBAD
+ beq fxa
+ lda #<mscd
+ ldx #>mscd
+ jmp pm
+fxa: jsr S_fsmount
+ bne fxe
+ jsr S_tcvt
+ jmp fxe
+; disco novo: setor em uso na tabela sem arquivo volta a ser livre
+fxn: lda #0
+ sta S_TNL
+ sta S_TNH
+fxl: jsr bpos
+ sta MSK
+ and CBM,x
+ bne fxk
+ lda MSK
+ and FBM,x
+ bne fxk
+ lda #0
+ sta S_TVL
+ sta S_TVH
+ jsr S_tset
+ bne fxe
+fxk: jsr tnnx
+ bcc fxl
+ jsr S_tflush
+fxe: beq fx2
  lda #<mde
  ldx #>mde
  jmp pm
@@ -374,6 +420,23 @@ pn2: cmp #$A0
 pn3: lda #$A0
  jmp COUT
 IDXP = $03A9
+MSK = $03AD
+; mkfbm: FBM = mapa de bits dos setores livres (bit 1 = livre), lido do mapa antigo ou da tabela
+mkfbm: ldx #69
+ lda #0
+mf0: sta FBM,x
+ dex
+ bpl mf0
+ sta S_TNL
+ sta S_TNH
+mf1: jsr isfr
+ bcc mf2
+ jsr bpos
+ ora FBM,x
+ sta FBM,x
+mf2: jsr tnnx
+ bcc mf1
+ rts
 pcf: ldy #8
 pf1: lsr a
  bcc pf2
@@ -428,6 +491,10 @@ movl: .asc " ARQUIVOS COM SETOR SOBREPOSTO"
 mbad: .asc " ENTRADAS INVALIDAS"
  .byte $8D,0
 mok: .asc "NENHUM ERRO ENCONTRADO"
+ .byte $8D,0
+mcad: .asc "CADEIA DE SETORES QUEBRADA"
+ .byte $8D,0
+mscd: .asc "USE SCANDISK PARA CORRIGIR"
  .byte $8D,0
 mdica: .asc "USE CHKDSK /F PARA CORRIGIR O MAPA DE LIVRES"
  .byte $8D,0

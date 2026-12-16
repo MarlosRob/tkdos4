@@ -845,11 +845,10 @@ cprst: lda #0
  lda CPSV+4
  sta SPOS
  beq cpr9
- ; o setor em uso ja foi lido: le de novo (MYSL aponta para o seguinte)
- lda MYSL
- bne cpr1
- dec MYSH
-cpr1: dec MYSL
+ ; o setor em uso ja foi lido: le o mesmo de novo (tira o aviso de avancar)
+ lda MYSH
+ and #$7F
+ sta MYSH
  jsr rdsec
  lda CPSV+4
  sta SPOS

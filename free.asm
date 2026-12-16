@@ -55,11 +55,10 @@ f5: sta FL,x
  bne f5
  sta NA
  sta NP
- ldx #0
-b1: lda S_BMAP,x
- sta BT
- ldy #8
-b2: lsr BT
+ lda #0
+ sta S_TNL
+ sta S_TNH
+b1: jsr isfr
  bcc b4
  inc FL
  bne b3
@@ -83,11 +82,8 @@ b6: lda RL
 b4: lda #0
  sta RL
  sta RH
-b5: dey
- bne b2
- inx
- cpx #70
- bne b1
+b5: jsr tnnx
+ bcc b1
  lda #<DIRB
  sta S_CMPL
  lda #>DIRB
@@ -162,6 +158,10 @@ c4: dec CNT
  lda #<mb
  ldx #>mb
  jsr pm
+; disco novo (tabela de alocacao): um arquivo usa qualquer setor livre, entao o maior bloco seguido nao conta
+ lda S_TFMT
+ cmp #$D4
+ beq b7
  lda #<m5
  ldx #>m5
  jsr pm
@@ -175,6 +175,7 @@ c4: dec CNT
  lda #<mb
  ldx #>mb
  jsr pm
+b7:
  lda NA
  jsr pnum
  lda #<m6

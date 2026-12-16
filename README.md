@@ -20,6 +20,7 @@ a complete set of disk utilities, while keeping the original hardware untouched.
   `CHKDSK [/F]`, `SCANDISK` (with defragmentation), `LABEL`, `FREE`, `MEM`, `EDIT` (text editor), `DATE` and `TIME`.
 - **Fast disk access**: a new RWTS that reads a whole track at once and decodes it afterwards.
 - **Return to BASIC and back**: `EXIT` goes to the TK2000 ROM BASIC; `CALL 976` or `&` returns to the DOS.
+- **Allocation table** (version o, simulator only): a file can be stored in pieces and `DISK FULL` only appears when the disk is really full.
 - **Disk commands in BASIC** (version m, 64K TK, simulator only): with `BASICDOS.SYS` on the disk, `EXIT` loads a resident DOS at `$7800-$9FFF` and BASIC gets `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, sequential files (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) and `FORMAT` via `PRINT CHR$(4)"..."`. Version n adds `LOCK`/`UNLOCK`, `VERIFY`, `EXEC` and random-access files (`OPEN name,L len`, `READ`/`WRITE name,R n`); HIMEM is now `$7800`.
 
 ## Disk format
@@ -30,15 +31,17 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 | Area | Location | Content |
 |---|---|---|
 | Boot | track 0 | boot loader and DOS kernel (stage 2) |
-| Volume header | track 17, sector 0 | `TK4` signature and volume name (up to 11 characters) |
-| Free-space map | track 17, sector 1 | one bit per sector (560 sectors) |
-| Root directory | track 17, sectors 2–9 | 64 entries of 32 bytes; each folder has its own 8-sector directory |
-| Data | all other sectors | files stored as contiguous runs of 256-byte sectors |
+| Volume header | track 17, sector 0 | `TK4` signature and volume name (up to 11 characters); byte 0 is `$D4` on a disk with an allocation table (version o) and `$54` on an old disk, which is converted on its first write |
+| Old free-space map | track 17, sector 1 | one bit per sector (560 sectors); kept on old disks |
+| Root directory | track 17, sectors 2–9 | 64 entries of 32 bytes; each folder has its own 8-sector directory, stored as a chain |
+| DEFRAG journal | track 17, sectors 10–11 | lets SCANDISK finish or undo a DEFRAG cut by a power failure |
+| Allocation table | track 17, sectors 12–15 | 12 bits per sector: 0 free, `$FFE` system, `$FFF` end of file, other = next sector |
+| Data | all other sectors | files stored as chains of 256-byte sectors, in any number of pieces |
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.8**, 15 Dec 2026,
-built against TK-DOS 4 version l; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **1.9**, 16 Dec 2026,
+built against TK-DOS 4 version o; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
 sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, `CALL` subprograms, `DECLARATIVES`, intrinsic functions and
 screen handling. Fixed-format and free-format sources from the internet are accepted.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
@@ -114,7 +117,7 @@ included. Some scripts in `testes/` still use the author's working folders and m
 
 ## Status
 
-Current version: **n** (15 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only.
+Current version: **o** (16 Dec 2026), in Portuguese and English. All features were tested end to end in the simulator only.
 On a real TK2000, only `FORMAT B:` on a mechanical drive (version k) and formatting with a single SDisk drive were reported working; the rest is still being tested.
 
 ## Author

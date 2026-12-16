@@ -158,7 +158,10 @@ CODE = {
  "wild.asm":[(" cmp #$D3\n beq dd0"," cmp #$D9\n beq dd0")],
  "xcopy.asm":[(" cmp #$D3\n beq ex4"," cmp #$D9\n beq ex4")],
  "edit.asm":[(" cmp #$D3\n beq ay1\n cmp #$F3"," cmp #$D9\n beq ay1\n cmp #$F9")],
- "stage2.asm":[(" cpx #2\n bne pq\n lda #$AE"," cpx #2\n bne pq\n lda #$AC")],   # milhar: 91,392
+ "stage2.asm":[(" cpx #2\n bne pq\n lda #$AE"," cpx #2\n bne pq\n lda #$AC"),   # milhar: 91,392
+   # versao o: " ERROR" tem 1 letra a mais que " ERRO" e a regiao antes de $15CB esta cheia; fnext fica 1 byte menor
+   # (A ja e 0 na saida do tget; TAY poe Z=1; X e Y nao sao usados por quem chama)
+   (" lda TVL\n sta CSLO\n lda TVH\n sta CSHI\n lda #0\nfnx: rts"," ldx TVL\n stx CSLO\n ldx TVH\n stx CSHI\n tay\nfnx: rts")],
  "scandisk.asm":[(" cmp #$D3\n beq df2\n cmp #$F3"," cmp #$D9\n beq df2\n cmp #$F9")],
 }
 import os, re

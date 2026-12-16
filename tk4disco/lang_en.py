@@ -10,7 +10,8 @@ T = {
 'tk4win.c': [
  ('L"TK4DISCO - discos TK4FS do TK-DOS 4"', 'L"TK4DISCO - TK-DOS 4 TK4FS disks"'),
  ('L"Não é um disco TK4FS (do TK-DOS 4): o tamanho ou a assinatura TK4 estão errados."', 'L"Not a TK4FS (TK-DOS 4) disk: the size or the TK4 signature is wrong."'),
- ('L"Disco cheio: não há setores livres seguidos para o arquivo (rode o SCANDISK no TK para juntar o espaço)."', 'L"Disk full: there are not enough free sectors in a row for the file (run SCANDISK on the TK to join the free space)."'),
+ ('L"Disco cheio: não há setores livres que bastem para o arquivo."', 'L"Disk full: there are not enough free sectors for the file."'),
+ ('L"O DEFRAG foi interrompido neste disco: rode o DEFRAG no TK antes de gravar nele."', 'L"DEFRAG was interrupted on this disk: run DEFRAG on the TK before writing to it."'),
  ('L"Diretório cheio (64 entradas)."', 'L"Directory full (64 entries)."'),
  ('L"Nome inválido (até 20 letras, sem espaço, sem \\\\ / : * ?)."', 'L"Invalid name (up to 20 characters, no spaces, no \\\\ / : * ?)."'),
  ('L"Já existe um arquivo com esse nome."', 'L"A file with this name already exists."'),
@@ -61,7 +62,8 @@ T = {
 ],
 'tk4fs.c': [
  ('"Nao e um disco TK4FS (do TK-DOS 4): tamanho ou assinatura TK4 errados."', '"Not a TK4FS (TK-DOS 4) disk: wrong size or TK4 signature."'),
- ('"Disco cheio: nao ha setores livres seguidos para o arquivo (rode o SCANDISK no TK para juntar o espaco)."', '"Disk full: not enough free sectors in a row for the file (run SCANDISK on the TK to join the free space)."'),
+ ('"Disco cheio: nao ha setores livres que bastem para o arquivo."', '"Disk full: not enough free sectors for the file."'),
+ ('"O DEFRAG foi interrompido neste disco: rode o DEFRAG no TK antes de gravar nele."', '"DEFRAG was interrupted on this disk: run DEFRAG on the TK before writing to it."'),
  ('"Diretorio cheio (64 entradas)."', '"Directory full (64 entries)."'),
  ('"Nome invalido (ate 20 letras, sem espaco, sem \\\\ / : * ?)."', '"Invalid name (up to 20 characters, no spaces, no \\\\ / : * ?)."'),
  ('"Ja existe um arquivo com esse nome."', '"A file with this name already exists."'),

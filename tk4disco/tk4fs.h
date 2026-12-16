@@ -8,7 +8,10 @@
    - entrada: 0..19 nome (bit 7 ligado, completado com $A0), 20 tipo (1 dados/texto, 2 .COM, 3 .BAT, 4 pasta),
      22..23 primeiro setor, 24 quantidade de setores, 26..28 tamanho em bytes, 29..30 endereco de carga.
      Entrada livre: primeiro byte 0. Pasta: 8 setores seguidos com o mesmo formato de diretorio.
-   - arquivo: setores seguidos a partir do primeiro setor. */
+   - disco antigo (setor 272 byte 0 = 'T' $54): arquivo em setores seguidos a partir do primeiro setor.
+   - disco novo (byte 0 = $D4, TK-DOS 4 versao o): tabela de alocacao de 12 bits nos setores 284..287;
+     o arquivo segue a cadeia da tabela (0 livre, $FFE sistema, $FFF fim). O mapa do setor 273 nao vale mais.
+     A primeira gravacao num disco antigo converte para a tabela, como o TK-DOS 4. */
 #ifndef TK4FS_H
 #define TK4FS_H
 #include <stddef.h>
@@ -33,7 +36,7 @@ typedef struct {
 
 enum { TK4_OK=0, TK4_ERR_FMT=-1, TK4_ERR_FULL=-2, TK4_ERR_DIRFULL=-3, TK4_ERR_NAME=-4,
        TK4_ERR_EXISTS=-5, TK4_ERR_NOTFOUND=-6, TK4_ERR_NOTEMPTY=-7, TK4_ERR_BIG=-8, TK4_ERR_IO=-9,
-       TK4_ERR_NESTED=-10 };
+       TK4_ERR_NESTED=-10, TK4_ERR_JOURNAL=-11 };
 
 const char *tk4_errmsg(int e);
 int  tk4_open_mem(TK4 *d, const unsigned char *buf, size_t len); /* confere tamanho e assinatura */

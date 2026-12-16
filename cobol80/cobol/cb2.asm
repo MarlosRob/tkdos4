@@ -20,7 +20,8 @@ NP = $08FF
 IXBASE = $0E00
 ; ================= compilacao
 ; V1.5: IDENTIFICATION DIVISION opcional (pode comecar em PROGRAM-ID)
-compile: lda #0
+compile: jsr mkrun
+ lda #0
  sta GBF
  sta FREEM
  sta DBGM
@@ -2088,3 +2089,65 @@ drnd: lda #<mndef
 drer: lda #<mred
  ldx #>mred
  jmp cerr
+; V1.9: monta a lista de trechos do COBOL.OVL (uma vez por compilacao; guarda MYS)
+RUNC: .byte 0
+RTL: .byte 0
+RTH: .byte 0
+RTSL: .byte 0
+RTSH: .byte 0
+mkrun: lda MYSL
+ sta RTSL
+ lda MYSH
+ sta RTSH
+ ldx #0
+ stx NRUN
+ lda OVSL
+ sta RSL
+ sta MYSL
+ lda OVSH
+ sta RSH
+ sta MYSH
+ lda #1
+ sta RN
+ lda #OVLNP-1
+ sta RUNC
+mkr1: lda RUNC
+ beq mkr9
+ lda MYSL
+ clc
+ adc #1
+ sta RTL
+ lda MYSH
+ adc #0
+ sta RTH
+ jsr nxsec
+ ldx NRUN
+ lda MYSL
+ cmp RTL
+ bne mkr2
+ lda MYSH
+ cmp RTH
+ bne mkr2
+ inc RN,x
+ jmp mkr3
+mkr2: inx
+ cpx #NRMX
+ bcs mkrov
+ stx NRUN
+ lda MYSL
+ sta RSL,x
+ lda MYSH
+ sta RSH,x
+ lda #1
+ sta RN,x
+mkr3: dec RUNC
+ jmp mkr1
+mkrov: lda #0
+ sta NRUN
+ beq mkrx
+mkr9: inc NRUN
+mkrx: lda RTSL
+ sta MYSL
+ lda RTSH
+ sta MYSH
+ rts

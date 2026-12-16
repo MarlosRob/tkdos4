@@ -54,7 +54,7 @@ ce1c: lda #$A9
 ce2: jsr pcr
  jmp cexit
 ; ================= mensagens
-mban: .asc "COBOL-80 PARA TK-DOS 4  V1.8"
+mban: .asc "COBOL-80 PARA TK-DOS 4  V1.9"
  .byte $8D,0
 mcomp: .asc "COMPILANDO "
  .byte 0
@@ -152,6 +152,6 @@ merr0: .asc "ERRO"
  .byte 0
 mdp: .asc ": "
  .byte 0
-movl: .asc "FALTA O ARQUIVO COBOL.OV1 A OV4"
+movl: .asc "FALTA O ARQUIVO COBOL.OVL"
  .byte 0
-novl: .asc "COBOL.OV1"
+novl: .asc "COBOL.OVL"

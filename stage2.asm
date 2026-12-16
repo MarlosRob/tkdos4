@@ -75,6 +75,9 @@ CMQL = $FE
 CMQH = $FF
 DIRB = $7600
 BMAP = $7500
+SUPB = $7400
+TB0 = $7E00
+TB1 = $7F00
 SYST = 17
 WSEC = $0312
 SEEN = $0320
@@ -831,19 +834,54 @@ w2: jsr rdnib
  jsr rdnib
  jmp wcore
 w0j: jmp w0
-msgok: .asc " LIDO OK"
- .byte $8D,0
+; ==== REGIAO_A (rotinas novas no lugar das mensagens de teste; prw fica em $15CB como na versao n)
 msger: .asc " ERRO"
  .byte $8D,0
-msgfs: .asc "FS OK: CRIA LE APAGA REUSA"
- .byte $8D,0
-msgfb: .asc "FS FALHOU"
- .byte $8D,0
-msgre: .asc "REUSOU SETOR "
- .byte 0
-sbd: .byte $54,$4B,$34,1,$30,2,1,2
-vname: .asc "TKDOS4"
-bitm: .byte 1,2,4,8,16,32,64,128
+; ---- (CSHI:CSLO) -> TRKW e SECT
+tcs: lda CSLO
+ and #15
+ sta SECT
+ lda CSHI
+ asl a
+ asl a
+ asl a
+ asl a
+ sta TMPB
+ lda CSLO
+ lsr a
+ lsr a
+ lsr a
+ lsr a
+ ora TMPB
+ sta TRKW
+ rts
+; ---- CS = proximo setor do arquivo. A=0 ok
+fnext: lda CSLO
+ sta TNL
+ lda CSHI
+ sta TNH
+ jsr tget
+ bne fnx
+ lda TVL
+ sta CSLO
+ lda TVH
+ sta CSHI
+ lda #0
+fnx: rts
+; ---- poe na janela o setor da tabela da entrada TN; Y = byte da entrada. A=0 ok
+tloc: jsr tdiv
+ tya
+ jsr twin
+ bne tlx
+ lda TK
+ lsr a
+ clc
+ adc TK
+ tay
+ lda #0
+tlx: rts
+padA:
+ .pad $15CB
 ; ---- presenca de dados no drive (antes de procurar campo): liga leitura e espera um nibble (bit 7) por 4 x 65536 leituras (~2,8 s).
 ; Versao h: era ~22 ms. O SDisk II (firmware Nishida, sdisk2.c writeBack/writeBackSub) guarda 5 setores gravados e, na 5a
 ; gravacao, salva os 5 no cartao SD dentro da interrupcao, sem mandar nibble ao TK; isso pode passar de 22 ms.
@@ -877,6 +915,119 @@ pbok: lda #0
  sta HDR
  pla
  rts
+; ==== REGIAO_B (rotinas novas no vao antes de wcore; wcore fica em $1700 como na versao n)
+falloc: lda #0
+ sta SLO
+ sta SHI
+ lda NSEC
+ bne fa0
+ clc
+ rts
+fa9: sec
+ rts
+fa0: jsr tcvt
+ bne fa9
+ lda #15
+ sta TNL
+ lda #0
+ sta TNH
+ sta RUN
+fa1: jsr ffs
+ bcs farb
+ jsr tend
+ bne farb
+ lda TNL
+ sta TVL
+ lda TNH
+ sta TVH
+ lda RUN
+ bne fa2
+ lda TNL
+ sta SLO
+ lda TNH
+ sta SHI
+ jmp fa3
+fa2: lda CSLO
+ sta TNL
+ lda CSHI
+ sta TNH
+ jsr tset
+ bne farb
+fa3: lda TVL
+ sta CSLO
+ sta TNL
+ lda TVH
+ sta CSHI
+ sta TNH
+ inc RUN
+ lda RUN
+ cmp NSEC
+ bne fa1
+ jsr tflush
+ bne fafl
+ clc
+ rts
+farb: pha
+ lda RUN
+ sta NSEC
+ jsr ffreec
+ pla
+fafl: sec
+ rts
+; ---- (TNH:TNL) -> Y = setor da tabela (0-3), TK = posicao dentro dele
+tdiv: lda TNL
+ ldx TNH
+ ldy #0
+td1: cpx #0
+ bne td2
+ cmp #170
+ bcc td3
+td2: sec
+ sbc #170
+ bcs td4
+ dex
+td4: iny
+ jmp td1
+td3: sta TK
+ rts
+; ---- esquece a janela (disco novo no drive)
+tinv: lda #$FF
+ sta TWW
+ lda #0
+ sta TWD
+ rts
+; ---- setor N do arquivo: CS = 1o setor, X = N. Sai CS = setor. A=0 ok
+fsec: txa
+ beq fsx
+ dex
+ stx FSN
+ jsr fnext
+ bne fsx
+ ldx FSN
+ jmp fsec
+fsx: rts
+; ---- procura entrada livre depois de TN (TN+1 em diante). Carry limpo = achou (TN); carry setado: A=$77 sem espaco ou erro de disco
+ffs: inc TNL
+ bne fz1
+ inc TNH
+fz1: lda TNH
+ cmp #2
+ bcc fz2
+ lda TNL
+ cmp #$30
+ bcs fzf
+fz2: jsr tget
+ bne fze
+ lda TVL
+ ora TVH
+ bne ffs
+ clc
+ rts
+fzf: lda #$77
+fze: sec
+ rts
+padB:
+ .pad $16FA
  .fill 6,0
 .page
 wcore: lda $C09D
@@ -973,78 +1124,18 @@ w2l: lda (D3L),y
 wprot: lda $C09C
  lda #$55
  rts
-tn4: .asc "DELTA               "
-ftab: .byte $E8,$03,$80
- .byte $B8,$0B,$84
- .byte $94,$11,$90
 zfill: lda #0
  ldy #0
 zf: sta WSRC,y
  iny
  bne zf
  rts
-wr1: jsr encode
- jmp wrsec
-; ---- formata o volume novo na trilha 17: superbloco (0), mapa de livres (1), diretorio plano vazio (2-9)
-fsinit: lda #SYST
- sta TRKW
- jsr seek
- lda #$70
- sta ESH
- jsr zfill
- ldx #7
-sb1: lda sbd,x
- sta WSRC,x
- dex
- bpl sb1
- lda #8
- sta WSRC+8
- ldx #5
-sn1: lda vname,x
- sta WSRC+16,x
- dex
- bpl sn1
- lda #0
- sta SECT
- jsr wr1
- bne fserr
- jsr zfill
- ldx #69
- lda #$FF
-bm1: sta WSRC,x
- dex
- bpl bm1
- lda #0
- sta WSRC
- sta WSRC+1
- sta WSRC+34
- sta WSRC+35
- lda #1
- sta SECT
- jsr wr1
- bne fserr
- jsr zfill
- lda #2
- sta SECT
-fd0: jsr wr1
- bne fserr
- inc SECT
- lda SECT
- cmp #10
- bne fd0
- lda #0
-fserr: rts
 ; ---- monta o volume: le a trilha 17 e decodifica os setores 0-9 em $7400+setor*$100
-fsmount: lda #0
+fsmount: jsr tinv
+ lda #0
  sta CWL
  sta CWH
- lda #SYST
- sta TRKW
- jsr seek
- lda #0
- sta NIBL
- sta NIBH
- jsr rdtrack
+ jsr r17
  beq fm1
  rts
 fm1: lda #0
@@ -1054,112 +1145,413 @@ fm2: lda SECT
  adc #$74
  sta DSTH
  jsr decode
- bne fmer
- inc SECT
- lda SECT
- cmp #10
- bne fm2
- lda #10
- sta SECT
- lda #$7E
- sta DSTH
- jsr decode
  beq fj1
+ ldx SECT
+ cpx #10
+ bcc fmer
  lda #0
- sta $7E00
- lda #$EE
- sta $7E01
-fj1: lda #11
- sta SECT
- lda #$7F
- sta DSTH
- jsr decode
- beq fj2
- lda #0
- sta $7F00
- lda #$EE
- sta $7F01
+ ldy #$EE
+ cpx #11
+ beq fj0
+ sta TB0
+ sty TB0+1
+ bne fj1
+fj0: sta TB1
+ sty TB1+1
+fj1: inc SECT
+ lda SECT
+ cmp #12
+ bne fm2
 fj2: lda $7400
  cmp #$54
+ beq fj3
+ cmp #$D4
  bne fmer
+fj3: sta TFMT
  lda #0
  rts
 fmer: lda #$66
  rts
-; ---- (SHI:SLO) -> X = byte do mapa, Y = bit
-bmcalc: lda SHI
- sta TMPB
- lda SLO
- lsr TMPB
- ror a
- lsr TMPB
- ror a
- lsr TMPB
- ror a
+; ---- le a trilha 17 (r17) ou a trilha TRKW (srd) inteira no buffer cru. A=0 ok
+r17: lda #SYST
+ sta TRKW
+srd: lda TRKW
+ sta TRC
+ jsr seek
+ lda #0
+ sta NIBL
+ sta NIBH
+ jmp rdtrack
+; ==== TK4FS versao o: tabela de alocacao (12 bits por setor) nos setores 12-15 da trilha 17 ====
+; O setor 12+W guarda as entradas dos setores 170*W .. 170*W+169 (W=3: 510-559). A entrada K fica no byte K+K/2:
+; K par: 8 bits baixos no byte, 4 altos no nibble baixo do byte seguinte; K impar: 4 baixos no nibble alto, 8 altos no byte seguinte.
+; Valor: 0 livre, $FFE sistema, $FFF ultimo setor do arquivo, outro = proximo setor do arquivo.
+; Janela: um setor da tabela por vez na pagina BMAP (TWW = qual, $FF nenhum; TWD = alterada). Nunca fica alterada entre chamadas.
+; Volume antigo (assinatura $54, mapa de bits): a leitura segue setores seguidos; a 1a gravacao converte (tcvt) e grava $D4.
+TWW: .byte $FF
+TWD: .byte 0
+TFMT: .byte $D4
+TRC: .byte $FF
+TNL: .byte 0
+TNH: .byte 0
+TVL: .byte 0
+TVH: .byte 0
+TK: .byte 0
+TW: .byte 0
+TX: .byte 0
+FSN: .byte 0
+T2L: .byte 0
+T2H: .byte 0
+TDL: .byte $12,0
+TDH: .byte 1,0
+TDC: .byte 0,0
+TDE: .byte 0,0
+; ---- A = setor da tabela (0-3): grava a janela se alterada e le o pedido. A=0 ok
+twin: cmp TWW
+ beq twok
+ sta TX
+ jsr tflush
+ bne twx
+ lda #$FF
+ sta TWW
+ jsr r17
+ bne twx
+ lda TX
+ clc
+ adc #12
+ sta SECT
+ lda #>BMAP
+ sta DSTH
+ jsr decode
+ bne twx
+ lda TX
+ sta TWW
+twok: lda #0
+twx: rts
+; ---- grava a janela no setor 12-15 da trilha 17, se alterada. A=0 ok
+tflush: lda TWD
+ beq tfok
+ lda ESH
+ pha
+ lda #SYST
+ sta TRKW
+ lda TWW
+ clc
+ adc #12
+ sta SECT
+ lda #>BMAP
+ sta ESH
+ jsr fpw
  tax
- lda SLO
- and #7
- tay
+ pla
+ sta ESH
+ txa
+ bne tfx
+ sta TWD
  rts
-; ---- procura NSEC setores livres seguidos. Sai: SLO/SHI = inicio, carry limpo; carry setado se nao ha.
-falloc: lda #0
- sta RUN
- sta SLO
- sta SHI
-fa1: jsr bmcalc
- lda bitm,y
- and BMAP,x
- beq fa2
- lda RUN
- bne fa3
+tfok: lda #0
+tfx: rts
+; ---- valor da entrada TN -> TV. A=0 ok
+tget: lda TFMT
+ cmp #$54
+ bne tg1
+ jsr tnp1
+ lda #0
+ rts
+tg1: jsr tloc
+ bne tgx
+ lda TK
+ lsr a
+ bcs tg2
+ lda BMAP,y
+ sta TVL
+ lda BMAP+1,y
+ and #$0F
+ sta TVH
+ lda #0
+ rts
+tg2: lda BMAP+1,y
+ sta TVH
+ lda BMAP,y
+ ldx #4
+tg3: lsr TVH
+ ror a
+ dex
+ bne tg3
+ sta TVL
+ lda #0
+tgx: rts
+; ---- TV = TN+1
+tnp1: lda TNL
+ clc
+ adc #1
+ sta TVL
+ lda TNH
+ adc #0
+ sta TVH
+ rts
+; ---- entrada TN <- TV. A=0 ok
+tend: lda #$FF
+ sta TVL
+ lda #$0F
+ sta TVH
+tset: jsr tloc
+ bne tsx
+ lda TK
+ lsr a
+ bcs ts2
+ lda TVL
+ sta BMAP,y
+ lda BMAP+1,y
+ and #$F0
+ ora TVH
+ sta BMAP+1,y
+ jmp ts3
+ts2: lda TVL
+ sta TX
+ lda TVH
+ ldx #4
+ts4: asl TX
+ rol a
+ dex
+ bne ts4
+ sta BMAP+1,y
+ lda BMAP,y
+ and #$0F
+ ora TX
+ sta BMAP,y
+ts3: lda #1
+ sta TWD
+ lda #0
+tsx: rts
+; ---- reserva NSEC setores livres (em qualquer ordem, do menor para o maior) e liga a cadeia.
+; Sai: SLO/SHI = 1o setor, carry limpo; carry setado: A=$77 disco cheio de verdade ou codigo do erro de disco.
+; ---- libera a cadeia que comeca em SLO/SHI (ate NSEC setores ou o fim). A=0 ok
+ffreec: lda NSEC
+ beq frz
+ jsr tcvt
+ bne frzx
  lda SLO
  sta CSLO
  lda SHI
  sta CSHI
-fa3: inc RUN
- lda RUN
- cmp NSEC
- beq fafd
- jmp fa4
-fa2: lda #0
+ lda NSEC
  sta RUN
-fa4: inc SLO
- bne fa5
- inc SHI
-fa5: lda SHI
- cmp #2
- bcc fa1
- bne fano
- lda SLO
- cmp #$30
- bcc fa1
-fano: sec
- rts
-fafd: lda CSLO
- sta SLO
+fq1: lda CSLO
+ sta TNL
  lda CSHI
- sta SHI
+ sta TNH
+ jsr tget
+ bne frzx
+ lda TVL
+ sta CSLO
+ lda TVH
+ sta CSHI
+ lda #0
+ sta TVL
+ sta TVH
+ jsr tset
+ bne frzx
+ dec RUN
+ beq fq2
+ lda CSHI
+ cmp #$0F
+ beq fq2
+ cmp #0
+ bne fq1
+ lda CSLO
+ cmp #16
+ bcs fq1
+fq2: jmp tflush
+frz: lda #0
+frzx: rts
+; ---- converte o volume antigo (mapa de bits) na tabela, pelos diretorios: raiz e pastas.
+; Recusa ($7A) se ha diario do DEFRAG antigo pendente. Usa as paginas TB0/TB1 como buffer. A=0 ok
+tcvt: lda TFMT
+ cmp #$54
+ beq tc0
+ lda #0
+ rts
+tc0: lda TB0
+ cmp #$4A
+ beq tcj
+ lda TB1
+ cmp #$4A
+ bne tc9
+tcj: lda #$7A
+ rts
+tc9: lda ESH
+ pha
+ lda ENTL
+ pha
+ lda ENTH
+ pha
+ lda #0
+ sta TW
+tc1: lda TW
+ sta TWW
+ ldy #0
+ tya
+tc2: sta BMAP,y
+ iny
+ bne tc2
+ lda #1
+ sta MODE
+ lda #16
+ sta RUN
+ lda #0
+ sta TNL
+ sta TNH
+ jsr tcrun
+ bne tcx
+ lda #16
+ sta RUN
+ lda #<272
+ sta TNL
+ lda #>272
+ sta TNH
+ jsr tcrun
+ bne tcx
+ lda #<274
+ sta TDL
+ lda #>274
+ sta TDH
+ ldx #0
+ jsr tcdir
+ bne tcx
+ lda #1
+ sta TWD
+ jsr tflush
+ bne tcx
+ inc TW
+ lda TW
+ cmp #4
+ bne tc1
+ lda #$D4
+ sta SUPB
+ sta TFMT
+ lda #>SUPB
+ jsr flushpg
+tcx: tax
+ pla
+ sta ENTH
+ pla
+ sta ENTL
+ pla
+ sta ESH
+ txa
+ rts
+; ---- marca RUN entradas a partir de TN que caem na janela TW: MODE 1 = sistema ($FFE), 0 = cadeia (ultima $FFF)
+tcrun: lda MODE
+ beq tcr1
+ lda #$FE
+ bne tcr0
+tcr1: jsr tnp1
+ lda RUN
+ cmp #1
+ bne tcr2
+ lda #$FF
+tcr0: sta TVL
+ lda #$0F
+ sta TVH
+tcr2: jsr tdiv
+ cpy TW
+ bne tcr3
+ jsr tset
+ bne tcrx
+tcr3: inc TNL
+ bne tcr4
+ inc TNH
+tcr4: dec RUN
+ bne tcrun
+ lda #0
+tdq:
+tcrx: rts
+; ---- diretorio de 8 setores seguidos a partir de TDL,X/TDH,X (X=0 raiz na pagina TB0; X=1 pasta na TB1). A=0 ok
+; X fica guardado em TX durante a leitura da trilha (srd e decode mudam o X)
+tcdir: lda #8
+ sta TDC,x
+td5: stx TX
+ lda TDL,x
+ sta CSLO
+ lda TDH,x
+ sta CSHI
+ jsr tcs
+ jsr srd
+ bne tdq
+ jsr tcs
+ lda TX
  clc
- rts
-; ---- marca NSEC setores a partir de SLO/SHI: MODE 0 = usado, 1 = livre
-bmrun: lda NSEC
- sta BCNT
-br0: jsr bmcalc
- lda MODE
- bne br1
- lda bitm,y
- eor #$FF
- and BMAP,x
- jmp br2
-br1: lda bitm,y
- ora BMAP,x
-br2: sta BMAP,x
- inc SLO
- bne br3
- inc SHI
-br3: dec BCNT
- bne br0
- rts
+ adc #>TB0
+ sta DSTH
+ jsr decode
+ bne tdq
+ ldx TX
+ lda #0
+ sta TDE,x
+td6: lda TDE,x
+ sta ENTL
+ txa
+ clc
+ adc #>TB0
+ sta ENTH
+ ldy #0
+ lda (ENTL),y
+ beq td8
+ ldy #24
+ lda (ENTL),y
+ beq td8
+ sta RUN
+ ldy #22
+ lda (ENTL),y
+ sta TNL
+ iny
+ lda (ENTL),y
+ sta TNH
+ bne td7
+ lda TNL
+ cmp #16
+ bcc td8
+td7: lda #0
+ sta MODE
+ txa
+ pha
+ jsr tcrun
+ tay
+ pla
+ tax
+ tya
+ bne tdq
+ cpx #0
+ bne td8
+ ldy #20
+ lda (ENTL),y
+ cmp #4
+ bne td8
+ ldy #22
+ lda (ENTL),y
+ sta TDL+1
+ iny
+ lda (ENTL),y
+ sta TDH+1
+ inx
+ jsr tcdir
+ ldx #0
+ tay
+ bne td9
+td8: lda TDE,x
+ clc
+ adc #32
+ sta TDE,x
+ bne td6
+ inc TDL,x
+ bne td10
+ inc TDH,x
+td10: dec TDC,x
+ beq td11
+ jmp td5
+td11: lda #0
+td9: rts
 ; ---- procura FNAME no diretorio. Sai: ENT = entrada, carry limpo; carry setado se nao achou.
 ffind: lda #<DIRB
  sta ENTL
@@ -1211,8 +1603,12 @@ fr2: dec FIDX
 frok: clc
  rts
 ; ---- grava no volume a pagina A (setor = A - $74 da trilha 17)
+; (versao o: a pagina da tabela vai para o proprio setor 12-15; pagina de pasta segue a cadeia da pasta)
 flushpg: sta ESH
- cmp #$76
+ cmp #>BMAP
+ bne fq0
+ jmp tflush
+fq0: cmp #$76
  bcc fpr
  cmp #$7E
  bcs fpr
@@ -1222,29 +1618,16 @@ flushpg: sta ESH
  lda ESH
  sec
  sbc #$76
- clc
- adc CWL
- sta ACC2
+ tax
+ lda CWL
+ sta CSLO
  lda CWH
- adc #0
- sta TMPB
- lda ACC2
- lsr a
- lsr a
- lsr a
- lsr a
- sta SECT
- lda TMPB
- asl a
- asl a
- asl a
- asl a
- ora SECT
- sta TRKW
- lda ACC2
- and #15
- sta SECT
+ sta CSHI
+ jsr fsec
+ bne fq3
+ jsr tcs
  jmp fpw
+fq3: rts
 fpr: lda ESH
  sec
  sbc #$74
@@ -1255,58 +1638,39 @@ fpw: jsr seek
  jsr encode
  jmp wrsec
 ; ---- cria arquivo: FNAME, FTYPE, FLD0/1, FLN0/1 (bytes), ESH = pagina de origem. A=0 ok.
-fcreate: lda FLN1
+; versao o: setores livres em qualquer lugar do disco, ligados pela tabela; $77 = disco cheio de verdade
+fcreate: jsr ffree
+ bcc fcz
+ lda #$78
+ rts
+fcz: lda FLN1
  sta NSEC
  lda FLN0
  beq fc0
  inc NSEC
 fc0: jsr falloc
  bcc fc1
- lda #$77
  rts
 fc1: lda SLO
  sta FSLO
+ sta CSLO
  lda SHI
  sta FSHI
- lda #0
- sta MODE
- jsr bmrun
- lda FSLO
- sta SLO
- lda FSHI
- sta SHI
+ sta CSHI
  lda NSEC
  sta REML
-fc2: lda SLO
- and #15
- sta SECT
- lda SHI
- asl a
- asl a
- asl a
- asl a
- sta TMPB
- lda SLO
- lsr a
- lsr a
- lsr a
- lsr a
- ora TMPB
- sta TRKW
+ beq fc5
+fc2: jsr tcs
  jsr seek
  jsr encode
  jsr wrsec
  beq fc3
  rts
 fc3: inc ESH
- inc SLO
- bne fc4
- inc SHI
-fc4: dec REML
- bne fc2
- jsr ffree
- bcc fc5
- lda #$78
+ dec REML
+ beq fc5
+ jsr fnext
+ beq fc2
  rts
 fc5: ldy #0
 fc6: lda FNAME,y
@@ -1346,15 +1710,10 @@ fc6: lda FNAME,y
  iny
  lda FLD1
  sta (ENTL),y
- lda #1
- jsr flush1
- bne fcx
  lda ENTH
- jsr flushpg
-fcx: rts
-flush1: lda #>BMAP
  jmp flushpg
-; ---- carrega FNAME para a pagina DPG. A=0 ok.
+flush1: jmp tflush
+; ---- carrega FNAME para a pagina DPG. A=0 ok. Versao o: segue a cadeia; le cada trilha uma vez enquanto os setores ficam nela.
 fload: jsr ffind
  bcc fl0
  lda #$88
@@ -1368,43 +1727,26 @@ fl0: ldy #22
  ldy #24
  lda (ENTL),y
  sta REML
-fl1: lda CSLO
- lsr a
- lsr a
- lsr a
- lsr a
- sta TMPB
- lda CSHI
- asl a
- asl a
- asl a
- asl a
- ora TMPB
- sta TRKW
- jsr seek
- lda #0
- sta NIBL
- sta NIBH
- jsr rdtrack
+ beq fldn
+ lda #$FF
+ sta TRC
+fl1: jsr tcs
+ lda TRKW
+ cmp TRC
+ beq fl2
+ jsr srd
  bne flx
- lda CSLO
- and #15
- sta SECT
+ jsr tcs
 fl2: lda DPG
  sta DSTH
  jsr decode
  bne flx
  inc DPG
- inc CSLO
- bne fl3
- inc CSHI
-fl3: dec REML
+ dec REML
  beq fldn
- inc SECT
- lda SECT
- cmp #16
- bne fl2
- jmp fl1
+ jsr fnext
+ beq fl1
+ rts
 fldn: lda #0
 flx: rts
 ; ---- pasta atual. A=0: raiz; A<>0: pasta de nome FNAME (dentro da raiz). A=0 ok, $88 nao existe, $89 nao e pasta
@@ -1532,6 +1874,7 @@ fpq: lda PTHN,x
  rts
 fpf: lda #$FF
  rts
+; ---- variaveis da pasta atual e do PATH
 PIX: .byte 0
 PTHN: .fill 60,0
 CWL: .byte 0
@@ -1540,7 +1883,17 @@ DESL: .byte 0
 DESH: .byte 0
 CWN: .fill 20,$A0
 TMPN: .fill 20,$A0
-; ---- apaga FNAME: libera os setores e zera a entrada
+; ---- copia 20 bytes de (D2L) para FNAME
+cpname: ldy #19
+cn1: lda (D2L),y
+ sta FNAME,y
+ dey
+ bpl cn1
+ rts
+; ==== tabelas do RWTS (TRT e DEN) no mesmo endereco da versao n ($1E3F): o build.py as poe aqui
+ .pad $1E3F
+;@TABELAS@
+; ---- apaga FNAME: libera a cadeia na tabela e zera a entrada
 fdel: jsr ffind
  bcc fx0
  lda #$88
@@ -1554,19 +1907,81 @@ fx0: ldy #22
  ldy #24
  lda (ENTL),y
  sta NSEC
- lda #1
- sta MODE
- jsr bmrun
- ldy #0
- tya
- sta (ENTL),y
- lda #1
- jsr flush1
+ jsr ffreec
  bne fxx
+ tay
+ sta (ENTL),y
  lda ENTH
- jsr flushpg
+ jmp flushpg
 fxx: rts
 ; ---- compara CN0/CN1 bytes entre (CMPL) e (CMQL). A=0 igual.
+; ---- teste do sistema de arquivos
+msgok: .asc " LIDO OK"
+ .byte $8D,0
+msgfs: .asc "FS OK: CRIA LE APAGA REUSA"
+ .byte $8D,0
+msgfb: .asc "FS FALHOU"
+ .byte $8D,0
+msgre: .asc "REUSOU SETOR "
+ .byte 0
+sbd: .byte $54,$4B,$34,1,$30,2,1,2
+vname: .asc "TKDOS4"
+bitm: .byte 1,2,4,8,16,32,64,128
+tn4: .asc "DELTA               "
+ftab: .byte $E8,$03,$80
+ .byte $B8,$0B,$84
+ .byte $94,$11,$90
+wr1: jsr encode
+ jmp wrsec
+; ---- formata o volume novo na trilha 17: superbloco (0), mapa de livres (1), diretorio plano vazio (2-9)
+fsinit: lda #SYST
+ sta TRKW
+ jsr seek
+ lda #$70
+ sta ESH
+ jsr zfill
+ ldx #7
+sb1: lda sbd,x
+ sta WSRC,x
+ dex
+ bpl sb1
+ lda #8
+ sta WSRC+8
+ ldx #5
+sn1: lda vname,x
+ sta WSRC+16,x
+ dex
+ bpl sn1
+ lda #0
+ sta SECT
+ jsr wr1
+ bne fserr
+ jsr zfill
+ ldx #69
+ lda #$FF
+bm1: sta WSRC,x
+ dex
+ bpl bm1
+ lda #0
+ sta WSRC
+ sta WSRC+1
+ sta WSRC+34
+ sta WSRC+35
+ lda #1
+ sta SECT
+ jsr wr1
+ bne fserr
+ jsr zfill
+ lda #2
+ sta SECT
+fd0: jsr wr1
+ bne fserr
+ inc SECT
+ lda SECT
+ cmp #10
+ bne fd0
+ lda #0
+fserr: rts
 cmpmem: ldy #0
 cm1: lda CN1
  ora CN0
@@ -1612,14 +2027,6 @@ gl: lda ACC2
  cmp #$A2
  bne gm0
  rts
-; ---- copia 20 bytes de (D2L) para FNAME
-cpname: ldy #19
-cn1: lda (D2L),y
- sta FNAME,y
- dey
- bpl cn1
- rts
-; ---- teste do sistema de arquivos
 fstest: jsr genmem
  jsr fsmount
  beq ft1

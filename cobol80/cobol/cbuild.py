@@ -216,11 +216,9 @@ ent: sta $C05B
     # biblioteca de arquivos COBFIL.LIB (RAM sob a ROM, $C200)
     lsrc=pre+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
     (lib,llo,ls),nll=longbr(lsrc,0xC200); assert llo==0xC200 and ls['poolb']<0xF000
-    a1=n1*256; a2=a1+n2*256; a3=a2+secs*256
-    ovls=[('COBOL.OV1',ovl[:a1]),('COBOL.OV2',ovl[a1:a2]),('COBOL.OV3',ovl[a2:a3]),('COBOL.OV4',ovl[a3:])]
-    info=dict(ovls=ovls,cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
+    info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
     if verbose: print('livre: parte A %d, comum %d, fase 2b $%04X-$%04X (livre %d); janela $%04X: bancos %s (livre %s)'%(bs['OVLBEG']-bs['ENDA'],bs['PHBEG']-bs['ENDC'],libbase,libbase+len(p3)-1,winb-libbase-len(p3),winb,[len(b) for b in bimg],[0xC000-winb-len(b) for b in bimg]))
-    if verbose: print('COBOL.COM %d bytes: biblioteca %d, parte A %d ($C200-$%04X); comum $%04X-$%04X; fase 1 $%04X-$%04X (livre %d); fase 2 $%04X-$%04X (livre %d); COBOL.OV1-OV4 %d setores; modulos %s'%(len(com),len(crt),len(body),0xC200+len(body)-1,ob,ph-1,ph,end1-1,0xFFFA-end1,ph,end2-1,0xFFFA-end2,n1+n2+secs,' '.join('%s %dB(%d rel)'%(m[6],m[3],m[7]) for m in mtab)))
+    if verbose: print('COBOL.COM %d bytes: biblioteca %d, parte A %d ($C200-$%04X); comum $%04X-$%04X; fase 1 $%04X-$%04X (livre %d); fase 2 $%04X-$%04X (livre %d); COBOL.OVL %d setores; modulos %s'%(len(com),len(crt),len(body),0xC200+len(body)-1,ob,ph-1,ph,end1-1,0xFFFA-end1,ph,end2-1,0xFFFA-end2,n1+n2+secs,' '.join('%s %dB(%d rel)'%(m[6],m[3],m[7]) for m in mtab)))
     if EN:
         import lang_en_cb; f=lang_en_cb.nao_usados(); assert not f,'EN: textos nao usados: %s'%f
     return com,info
@@ -228,5 +226,4 @@ if __name__=='__main__':
     com,info=build()
     open(os.path.join(OUTD,'COBFIL.LIB'),'wb').write(info['lib']); print('COBFIL.LIB %d bytes, indices de $%04X a $FEFF'%(len(info['lib']),info['libpool']))
     open(os.path.join(OUTD,'COBRT.LIB'),'wb').write(info['cobrt']); print('COBRT.LIB %d bytes em $%02X00, carregador %d bytes'%(len(info['cobrt']),info['libpg'],info['ldr']))
-    open(os.path.join(OUTD,'COBOL.COM'),'wb').write(com); 
-    for nm,b in info['ovls']: open(os.path.join(OUTD,nm),'wb').write(b)
+    open(os.path.join(OUTD,'COBOL.COM'),'wb').write(com); open(os.path.join(OUTD,'COBOL.OVL'),'wb').write(info['ovl'])

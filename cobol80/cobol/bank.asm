@@ -62,7 +62,8 @@ bkld: tax
  lda MYSH
  sta BKMH
  lda bkoff-1,x
- jsr ovsec
+ jsr ovat
+ ldx BANK
  lda bkns-1,x
  sta X4
  lda #>WINB

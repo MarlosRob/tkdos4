@@ -78,6 +78,13 @@ ONS: .byte 0
 OSL: .byte 0
 OLDS: .word 0
 CNT: .byte 0
+LN: .byte 0
+LCF: .word 0
+LCN: .byte 0
+LCS: .word 0
+TWS: .byte 0
+KEEP: .byte 0
+PGX: .byte 0
 bitm: .byte 1,2,4,8,16,32,64,128
 finit: ldx #15
  lda #0
@@ -133,13 +140,59 @@ gorg: ldy #F_ORG
 go1: and #3
  rts
 ; ---- setor A do arquivo -> TRKW/SECT
-lsec: ldy #F_SS
- clc
- adc (FP),y
- sta TL0
+; versao o (TK-DOS 4 com tabela de alocacao): segue a cadeia do arquivo; guarda o ultimo setor achado
+; para nao andar a cadeia do comeco a cada setor
+lsec: sta LN
+ lda FP
+ cmp LCF
+ bne ls1
+ lda FP+1
+ cmp LCF+1
+ bne ls1
+ lda LN
+ cmp LCN
+ bcc ls1
+ sec
+ sbc LCN
+ tax
+ lda LCS
+ sta S_CSLO
+ lda LCS+1
+ sta S_CSHI
+ jmp ls2
+ls1: ldy #F_SS
+ lda (FP),y
+ sta S_CSLO
  iny
  lda (FP),y
- adc #0
+ sta S_CSHI
+ ldx LN
+ls2: lda S_TWW
+ ; 2 ou mais passos na cadeia: a tabela pode ser lida e voltar a mesma janela; marca para ler a trilha de novo
+ cpx #2
+ bcc ls2a
+ lda #$FE
+ls2a: sta TWS
+ jsr S_fsec
+ beq ls3
+ jmp ioerr
+ls3: lda S_TWW
+ cmp TWS
+ beq ls4
+ ; a janela da tabela foi lida pela trilha bruta: a trilha guardada nao vale mais
+ lda #$FF
+ sta TRKC
+ls4: lda FP
+ sta LCF
+ lda FP+1
+ sta LCF+1
+ lda LN
+ sta LCN
+ lda S_CSLO
+ sta LCS
+ sta TL0
+ lda S_CSHI
+ sta LCS+1
  sta TL1
  lda TL0
  and #15
@@ -159,8 +212,11 @@ lsec: ldy #F_SS
  sta S_TRKW
  rts
 ; le o setor A do arquivo para a pagina X
-rdp: stx S_DSTH
+rdp: stx PGX
  jsr lsec
+ ; lsec pode ler a janela da tabela (muda DSTH): pagina de destino depois
+ lda PGX
+ sta S_DSTH
  lda S_TRKW
  cmp TRKC
  bne rp1
@@ -192,8 +248,10 @@ rp2: jsr S_decode
  sta DECD,x
  rts
 ; grava o setor A do arquivo a partir da pagina X
-wrp: stx S_ESH
+wrp: stx PGX
  jsr lsec
+ lda PGX
+ sta S_ESH
  jsr S_seek
  jsr S_encode
  jsr S_wrsec
@@ -266,11 +324,8 @@ rdc: lda CUR+1
 rc1: rts
 wrc: sta WB
  lda CUR+1
- ldy #F_NS
- cmp (FP),y
- bcc wc1
- lda FULL
- jmp thr
+ jsr ensure
+ lda CUR+1
 wc1: jsr getsec
  jsr gbuf
  ldy CUR
@@ -401,205 +456,84 @@ soff: lda SLT
  rts
 sofl: lda FULL
  jmp thr
-; ================= mapa de livres (bit 1 = livre), 560 setores
-bmc: lda SN+1
+; ================= versao o: o arquivo cresce pela tabela de alocacao do TK-DOS 4
+; garante a pagina A do arquivo (F_NS > A): reserva o que falta mais ate 7 de folga (o CLOSE devolve a sobra)
+; e liga ao fim da cadeia. Disco cheio de verdade ($77) -> estado FULL
+ensure: ldy #F_NS
+ cmp (FP),y
+ bcc en9
  sta TB
- lda SN
- lsr TB
- ror a
- lsr TB
- ror a
- lsr TB
- ror a
- tax
- lda SN
- and #7
- tay
- rts
-isfree: jsr bmc
- lda bitm,y
- and S_BMAP,x
- rts
-setusd: jsr bmc
- lda bitm,y
- eor #$FF
- and S_BMAP,x
- sta S_BMAP,x
- rts
-setfre: jsr bmc
- lda bitm,y
- ora S_BMAP,x
- sta S_BMAP,x
- rts
-incsn: inc SN
- bne is1
- inc SN+1
-is1: rts
-; SN < 560? (C=0 dentro)
-snok: lda SN+1
- cmp #2
- bcc so9
- bne so8
- lda SN
- cmp #$30
- rts
-so8: sec
-so9: rts
-; livres seguidos a partir de SN (ate 255) -> A
-runat: lda SN
- sta SV
- lda SN+1
- sta SV+1
- lda #0
- sta RL
-ra1: jsr snok
- bcs ra9
- jsr isfree
- beq ra9
- inc RL
- lda RL
  cmp #255
- beq ra9
- jsr incsn
- jmp ra1
-ra9: lda SV
- sta SN
- lda SV+1
- sta SN+1
- lda RL
- rts
-; maior trecho livre -> BS, BL
-best: lda #0
- sta SN
- sta SN+1
- sta BL
-bt1: jsr snok
- bcs bt9
- jsr isfree
- beq bt3
- jsr runat
- cmp BL
- bcc bt2
- beq bt2
- sta BL
- lda SN
- sta BS
- lda SN+1
- sta BS+1
-bt2: lda RL
- clc
- adc SN
- sta SN
- bcc bt1
- inc SN+1
- jmp bt1
-bt3: jsr incsn
- jmp bt1
-bt9: rts
-; SN <- F_SS + A
-snss: ldy #F_SS
- clc
- adc (FP),y
- sta SN
- iny
- lda (FP),y
- adc #0
- sta SN+1
- rts
-; marca (MODE 0 usado / 1 livre) A setores a partir de F_SS + X
-mrun: sta CNT
- txa
- jsr snss
-mr1: lda CNT
- beq mr9
- lda NEWF
- bne mr2
- jsr setusd
- jmp mr3
-mr2: jsr setfre
-mr3: jsr incsn
- dec CNT
- jmp mr1
-mr9: rts
-; ---- toma o maior espaco possivel para crescer (arquivo aberto para gravar)
-claim: ldy #F_NS
- lda (FP),y
- sta ONS
- beq cl1
- pha
- lda #1
- sta NEWF
- pla
- ldx #0
- jsr mrun
- lda #0
- jsr snss
- jsr runat
- sta RL
- jmp cl2
-cl1: sta RL
-cl2: lda RL
- pha
- jsr best
- pla
- sta RL
- cmp BL
- bcs clh
- ; muda o arquivo para o maior trecho livre (copia os setores em uso)
- ldy #F_SS
- jsr ldw
- sta OLDS
- stx OLDS+1
- jsr usec
- ldx ONS
- bne clm0
- lda #0
-clm0: sta CNT
- lda #0
- sta SLT
-clm: lda SLT
- cmp CNT
- beq clm9
- ldy #F_SS
- lda OLDS
- ldx OLDS+1
- jsr stw
- ldy #F_BUF
- lda (FP),y
- tax
- lda SLT
- jsr rdp
- ldy #F_SS
- lda BS
- ldx BS+1
- jsr stw
- ldy #F_BUF
- lda (FP),y
- tax
- lda SLT
- jsr wrp
- inc SLT
- jmp clm
-clm9: ldy #F_CS
- lda #$FF
- sta (FP),y
- ldy #F_SS
- lda BS
- ldx BS+1
- jsr stw
- lda BL
- sta RL
-clh: lda RL
- bne clh1
+ beq enf
+ lda #254
+ sec
+ sbc TB
+ cmp #7
+ bcc en0
+ lda #7
+en0: sec
+ adc TB
+ ldy #F_NS
+ sec
+ sbc (FP),y
+ sta CNT
+ sta S_NSEC
+ jsr S_falloc
+ bcc en1
+ cmp #$77
+ beq enf
+ jmp ioerr
+enf: lda #$FF
+ sta TRKC
  lda FULL
  jmp thr
-clh1: ldy #F_NS
+en1: lda #$FF
+ sta TRKC
+ ldy #F_NS
+ lda (FP),y
+ bne en2
+ ldy #F_SS
+ lda S_SLO
  sta (FP),y
- lda #0
- sta NEWF
- lda RL
- ldx #0
- jmp mrun
+ iny
+ lda S_SHI
+ sta (FP),y
+ jmp en3
+en2: lda S_SLO
+ sta SV
+ lda S_SHI
+ sta SV+1
+ ldy #F_NS
+ lda (FP),y
+ sec
+ sbc #1
+ jsr lsec
+ lda TL0
+ sta S_TNL
+ lda TL1
+ sta S_TNH
+ lda SV
+ sta S_TVL
+ lda SV+1
+ sta S_TVH
+ jsr S_tset
+ bne enio
+ jsr S_tflush
+ bne enio
+ lda #$FF
+ sta TRKC
+en3: ldy #F_NS
+ lda (FP),y
+ clc
+ adc CNT
+ sta (FP),y
+en9: rts
+enio: jmp ioerr
+; esquece o ultimo setor achado (arquivo novo ou reaberto no mesmo FCB)
+lcinv: lda #0
+ sta LCF
+ sta LCF+1
+ rts
 ; setores em uso = (LEN + 255) / 256 -> A
 usec: ldy #F_LEN
  lda (FP),y
@@ -666,6 +600,7 @@ fo1: lda OPENT+1,x
  lda #$93
  jmp thr
 fo2: stx OSL
+ jsr lcinv
  lda #0
  ldy #F_LEN
 fo3: sta (FP),y
@@ -764,11 +699,7 @@ foold: ldy #F_ENT
  jsr stw
  jmp fowr
 fohd: jsr rdhdr
-fowr: lda XR
- cmp #3
- bcc fodn
- jsr claim
- jmp fodn
+fowr: jmp fodn
 fonew: jsr S_ffind
  bcs fon1
  jsr S_fdel
@@ -791,7 +722,9 @@ fon2: ldy #F_ENT
  lda PEND
  ldx PEND+1
  jsr stw
-fon3: jsr claim
+fon3: lda #0
+ ldy #F_NS
+ sta (FP),y
  ; entrada nova no diretorio (na memoria; grava no CLOSE)
  ldy #F_ENT
  jsr ldw
@@ -1046,26 +979,56 @@ fcl4a: stx CAX
  cpx #16
  bne fcl4a
 fcl5: jsr flush
- ; devolve os setores que sobraram e atualiza a entrada
+ ; devolve os setores que sobraram (fim da cadeia) e atualiza a entrada
  jsr usec
  bne fcl6
  lda #1
-fcl6: sta CNT
- pha
- ldy #F_NS
- lda (FP),y
+fcl6: sta KEEP
  sec
- sbc CNT
- beq fcl7
+ sbc #1
+ pha
+ jsr ensure
+ pla
+ ldy #F_NS
  tax
- lda #1
- sta NEWF
+ inx
  txa
- ldx CNT
- jsr mrun
-fcl7: pla
+ cmp (FP),y
+ beq fcl7
+ txa
+ sec
+ sbc #1
+ jsr lsec
+ lda TL0
+ sta S_TNL
+ lda TL1
+ sta S_TNH
+ jsr S_tget
+ bne enio
+ lda S_TVL
+ sta S_SLO
+ lda S_TVH
+ sta S_SHI
+ lda TL0
+ sta S_TNL
+ lda TL1
+ sta S_TNH
+ lda #$FF
+ sta S_TVL
+ lda #$0F
+ sta S_TVH
+ jsr S_tset
+ bne enio
+ lda #255
+ sta S_NSEC
+ jsr S_ffreec
+ bne enio
+ lda #$FF
+ sta TRKC
+fcl7: lda KEEP
  ldy #F_NS
  sta (FP),y
+ jsr lcinv
  ldy #F_ENT
  jsr ldw
  sta IP
@@ -1854,9 +1817,8 @@ wx3: jsr soff
  lda CUR+1
  adc MR+1
  bcs wxf
- ldy #F_NS
- cmp (FP),y
- bcc wx4
+ jsr ensure
+ jmp wx4
 wxf: lda #$24
  rts
 wx4: ; vaga: da lista de livres ou nova

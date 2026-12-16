@@ -22,6 +22,14 @@ KI = $08F7
 LBUF = $0200
 ARG = $0364
 .org $9000
+; a cauda (rotinas so do FORMAT no proprio disco) vem no fim do arquivo e roda em $0900 (TAIL):
+; copia antes de carregar o TKDOS4.SYS em $A000. No outro drive o $0900 vira lote de copia (exn), mas la a cauda nao e usada.
+ ldx #0
+tc0: lda FIMP,x
+ sta TAIL,x
+ inx
+ cpx #<FIMT-TAIL
+ bne tc0
  lda S_DRV
  sta CUR
  sta TGT
@@ -103,9 +111,11 @@ fv4: lda #0
  lda #<mlt
  ldx #>mlt
  jmp pm0
-; copia do mapa e da 1a pagina do diretorio: diz depois se o disco foi trocado
-fv4a: ldx #0
-fvc: lda $7500,x
+; copia do superbloco e da 1a pagina do diretorio, logo depois de montar: diz depois se o disco foi trocado
+; (versao o: a pagina $7500 e a janela da tabela e muda com o uso; o superbloco tem o nome do disco)
+fv4a: jsr S_fsmount
+ ldx #0
+fvc: lda $7400,x
  sta $AD00,x
  lda $7600,x
  sta $AE00,x
@@ -215,11 +225,11 @@ go: jsr HOME
  cmp CUR
  beq gl1
  jmp rm1
-; mesmo drive: o disco ainda e o mesmo da partida? (mapa e diretorio iguais)
+; mesmo drive: o disco ainda e o mesmo da partida? (superbloco e diretorio iguais)
 gl1: jsr S_fsmount
  bne gnov
  ldx #0
-gcm: lda $7500,x
+gcm: lda $7400,x
  cmp $AD00,x
  bne gnov
  lda $7600,x
@@ -231,17 +241,21 @@ gcm: lda $7500,x
 ; outro disco: formata o disco todo e grava o sistema que esta na memoria
 gnov: inc NOVA
  jmp rm1
-zloc:
+; disco antigo: passa para o formato novo antes (tcvt), assim a cadeia de cada arquivo mantido esta na tabela
+zloc: jsr S_tcvt
+ bne zlx
+ jsr kmap
+ beq zl0
+zlx: jmp ferr
 ; zera a pagina de origem
- ldy #0
+zl0: ldy #0
  lda #0
 zl: sta $B000,y
  iny
  bne zl
- lda #0
- jsr bar
  lda #1
  sta TT
+ jsr fbar
 tl: lda TT
  cmp #17
  beq tskip
@@ -262,9 +276,9 @@ fo1:
  lda S_SECT
  cmp #16
  bne sl
-tskip: lda TT
- jsr bar
- inc TT
+tskip: inc TT
+ lda TT
+ jsr fbar
  lda TT
  cmp #35
  bne tl
@@ -273,44 +287,27 @@ tskip: lda TT
  lda #<mfs
  ldx #>mfs
  jsr apm
- ldx #255
- lda #0
-fz1: sta $7600,x
- sta $7700,x
- sta $7800,x
- sta $7900,x
- sta $7A00,x
- sta $7B00,x
- sta $7C00,x
- sta $7D00,x
- sta $7E00,x
- sta $7F00,x
- sta $7500,x
+; sistema de arquivos vazio (o mesmo do disco novo: mkvol), com o nome do disco de antes; depois a tabela (tcvt)
+ ldx #15
+fl1: lda $7410,x
+ sta KBM+$80,x
  dex
- cpx #255
- bne fz1
- ldx #69
- lda #$FF
-fz2: sta $7500,x
+ bpl fl1
+ jsr mkvol
+ bne fzx
+ ldx #15
+fl2: lda KBM+$80,x
+ sta $7410,x
  dex
- bpl fz2
- lda #0
- sta $7500
- sta $7501
- sta $7522
- sta $7523
- lda #$75
-fz3: pha
+ bpl fl2
+ lda #$D4
+ sta $7400
+ lda #$74
  jsr S_flushpg
- beq fo2
- jmp ferr2
-fo2:
- pla
- clc
- adc #1
- cmp #$80
- bne fz3
- jsr markk
+ bne fzx
+ jsr tzap
+ beq mksys
+fzx: jmp ferr
 mksys: jsr ssys
  lda #$A0
  sta S_ESH
@@ -356,21 +353,38 @@ fo3a: jsr rdlab
  jsr pm
  lda #$30
  sec
- sbc FRL
+ sbc S_FREEL
  pha
  lda #$02
- sbc FRH
+ sbc S_FREEH
  tax
  pla
  jsr pby
  lda #<ms2
  ldx #>ms2
  jsr pm
- lda FRL
- ldx FRH
+ lda S_FREEL
+ ldx S_FREEH
  jsr pby
  lda #<ms3
  ldx #>ms3
+ jsr pm
+; como no MS-DOS: tamanho da unidade de alocacao (1 setor) e quantas estao livres
+ lda #1
+ ldx #0
+ jsr pby
+ lda #<ms4
+ ldx #>ms4
+ jsr pm
+ lda S_FREEL
+ sta S_V0
+ lda S_FREEH
+ sta S_V1
+ lda #0
+ sta S_V2
+ jsr S_p24
+ lda #<ms5
+ ldx #>ms5
  jsr pm
  lda #<mnm3
  ldx #>mnm3
@@ -481,24 +495,21 @@ pby: sta S_V1
  jmp S_p24
 ; setores livres do disco montado (mapa de bits)
 conta: lda #0
- sta FRL
- sta FRH
- ldx #0
-cn1: lda S_BMAP,x
- ldy #8
-cn2: lsr a
- bcc cn3
- inc FRL
- bne cn3
- inc FRH
-cn3: dey
- bne cn2
- inx
- cpx #70
- bne cn1
+ sta S_FREEL
+ sta S_FREEH
+ sta S_TNL
+ sta S_TNH
+ct1: jsr S_tget
+ bne ct2
+ lda S_TVL
+ ora S_TVH
+ bne ct2
+ inc S_FREEL
+ bne ct2
+ inc S_FREEH
+ct2: jsr tnnx
+ bcc ct1
  rts
-FRL: .byte 0
-FRH: .byte 0
 NOVA: .byte 0
 ; volta ao drive do sistema se o destino era outro (fim normal e erro) e posiciona a linha 12
 tocur: lda TGT
@@ -549,40 +560,6 @@ apm: sty $25
  ldy #0
  sty $24
  jmp pm
-; barra e porcentagem: A = trilha concluida (0..34)
-bar: sta PCT
- tax
- lda #0
- cpx #0
- beq b1
- lda pcttab,x
-b1: sta PCV
- lda PCT
- beq b2
- clc
- adc #1
- tax
- ldy #8
- jsr at
- lda #$A3
- jsr COUT
-b2: ldx #4
- ldy #10
- jsr at
- lda PCV
- cmp #100
- bcs b3
- lda #$A0
- jsr COUT
- lda PCV
- cmp #10
- bcs b3
- lda #$A0
- jsr COUT
-b3: lda PCV
- jsr pnum
- lda #$A5
- jmp COUT
 pm0: jsr pm
  rts
 ; (versao k: tirado daqui um trecho que nunca era executado, sem rotulo usado e depois de rts)
@@ -715,53 +692,17 @@ inkeep: lda TT
  lsr a
  lsr a
  lsr a
- sta LH
+ sta S_TNH
  lda TT
  asl a
  asl a
  asl a
  asl a
  ora S_SECT
- sta LL
- ldx #0
-qik1: lda KT,x
- beq qik3
- lda LL
- sec
- sbc KT+22,x
- sta DL
- lda LH
- sbc KT+23,x
- bcc qik3
- bne qik3
- lda DL
- cmp KT+24,x
- bcc qik4
-qik3: jsr nx32
- bne qik1
- clc
- rts
-qik4: sec
- rts
-; formatacao no proprio disco: marca como usados os setores dos arquivos mantidos (antes de gravar o sistema)
-markk: ldx #0
-mk1: lda KT,x
- beq mk2
- lda KT+22,x
- sta S_SLO
- lda KT+23,x
- sta S_SHI
- lda KT+24,x
- sta S_NSEC
- lda #0
- sta S_MODE
- txa
- pha
- jsr S_bmrun
- pla
- tax
-mk2: jsr nx32
- bne mk1
+ sta S_TNL
+ jsr bpos
+ and KBM,x
+ cmp #1
  rts
 ; depois de gravar o sistema: no proprio disco devolve a entrada (o arquivo ficou no lugar);
 ; em outro drive le o arquivo do drive atual para $A000 e grava no disco novo. A=0 ok.
@@ -787,9 +728,6 @@ ex2: lda KT,x
  bne ex2
  lda #0
  sta (S_ENTL),y
- lda #$75
- jsr S_flushpg
- bne exf
  lda S_ENTL+1
  jsr S_flushpg
  bne exf
@@ -955,6 +893,7 @@ kn1: lda KT,x
  ldx KOFF
  rts
 PGN: .byte 0
+KBM = $AF00
 KOFF: .byte 0
 LL: .byte 0
 LH: .byte 0
@@ -976,6 +915,10 @@ ms1: .asc " BYTES NO DISCO"
 ms2: .asc " BYTES OCUPADOS PELO SISTEMA"
  .byte $8D,0
 ms3: .asc " BYTES LIVRES"
+ .byte $8D,0
+ms4: .asc " BYTES EM CADA UNIDADE DE ALOCACAO"
+ .byte $8D,0
+ms5: .asc " UNIDADES DE ALOCACAO DISPONIVEIS"
  .byte $8D,0
 mlt: .asc "ERRO AO LER A TRILHA 0"
  .byte $8D,0

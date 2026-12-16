@@ -1,3 +1,34 @@
+TK-DOS 4 - VERSAO o (16/12/2026): TABELA DE ALOCACAO NO TK4FS
+Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
+  1. Antes, cada arquivo precisava de setores seguidos: com o espaco livre partido, o disco dava DISCO CHEIO mesmo com
+     setores livres. Agora a trilha 17 tem uma tabela de alocacao de 12 bits (setores 12 a 15, uma entrada por setor
+     do disco: 0 livre, $FFE sistema, $FFF fim do arquivo, outro valor = proximo setor). Um arquivo pode ficar em
+     varios pedacos e o DISCO CHEIO so aparece quando faltam setores de verdade. Pastas tambem seguem a cadeia.
+  2. Disco novo: byte 0 do setor 0 da trilha 17 vale $D4. Disco antigo ($54) continua sendo lido e e convertido na
+     primeira gravacao (a tabela e montada a partir do mapa antigo, os arquivos ficam onde estao). Se o diario do
+     DEFRAG estiver pendente, a conversao e recusada ate o SCANDISK recuperar o disco.
+  3. Todos os programas usam a tabela: o sistema (estagio 2), DIR, COPY, MOVE, DEL, REN, MD/RD, EDIT, FORMAT, XCOPY,
+     WILD, FREE, CHKDSK, SCANDISK/DEFRAG, BASICDOS.SYS e o COBOL-80 V1.9.
+     - DEFRAG move setor por setor e junta os pedacos de cada arquivo; o diario fica nos setores 10 e 11 da trilha 17
+       e um corte de energia no meio e recuperado pelo SCANDISK.
+     - CHKDSK /F tambem libera setores marcados como usados na tabela sem arquivo nenhum.
+     - FREE nao mostra mais o "maior bloco" em disco $D4 (nao faz falta: o arquivo pode ficar em pedacos).
+     - FORMAT mostra os bytes, como o do MS-DOS; DIR mostra a extensao numa coluna a direita.
+  4. A formatacao das trilhas pelo FORMAT/XCOPY/DISKCOPY e a mesma da versao k (que formatou o B: no TK real) e o
+     liga/desliga do motor e o mesmo da versao l: FORMAT B: das versoes k e o comparado trilha a trilha no simulador,
+     campos de endereco iguais nas 35 trilhas.
+  5. Defeito achado e corrigido (existia desde a versao n): MD B:NOVA criava a pasta no A.
+  6. Memoria: estagio 2 usa 3.831 de 3.840 bytes; shell 3.324 bytes (ingles 3.289); BASICDOS.SYS 8.131 bytes em
+     $8000-$9FC2. Na versao em ingles a rotina fnext ficou 1 byte menor para caber a mensagem ERROR.
+  7. Testes no simulador: disco antigo convertido com os arquivos iguais; disco em pedacos lido e copiado igual;
+     COPY de 79 setores com espaco partido em 36 pedacos (SEM ESPACO NO DESTINO so quando faltava espaco de verdade);
+     XCOPY de arquivo em 4 pedacos, curinga para pasta e MOVE; EDIT gravando arquivo em 3 pedacos; DEFRAG com 0
+     arquivos em pedacos no fim e corte de energia em 8 pontos, 8 de 8 recuperados; disco gravado pelo TK4DISCO lido
+     pelo DOS igual; COBOL-80 V1.9 compilando e rodando os exemplos dos 3 discos. Versao em ingles: boot, COPY, TYPE,
+     DIR, DEL, CHKDSK e FREE.
+  8. Nao testado: XCOPY com 1 drive trocando disco, erro no meio de uma copia, TK real, TK4DISCO no Windows.
+  9. Programas .COM do COBOL feitos na V1.8 ou antes precisam ser recompilados na V1.9.
+
 TK-DOS 4 - VERSAO n (15/12/2026): LOCK, UNLOCK, VERIFY, EXEC E ACESSO DIRETO NO BASIC
 Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
   1. A versao m deixou de fora LOCK, VERIFY, EXEC e os arquivos de acesso direto. Agora o BASIC tem:
@@ -168,40 +199,6 @@ Tudo testado so no simulador (py65 + modelo do Disk II e modelo do SDisk II), na
   5. REN com curinga: REN *.TXT *.BAK, REN A?.TXT B?.TXT (como no MS-DOS). O nome novo nao aceita drive nem pasta.
   6. EDIT: linha de ajuda em portugues cabia fora da caixa.
   Diferenca que continua: COPY com curinga no nome de destino (COPY *.TXT *.BAK) nao existe.
-
-TK-DOS 4 - EDICAO EM INGLES (13/12/2026)
-Tudo testado so no simulador (py65 + modelo do Disk II), nao no TK2000 real nem no MiSTer.
-
-O QUE E
-  O mesmo codigo da versao e (abaixo) com todas as mensagens da tela em ingles. Nada mudou na logica.
-  O CHANGELOG.txt e este historico em ingles, com as mensagens como aparecem no disco em ingles.
-COMO E MONTADA
-  lang_en.py tem a tabela dos textos da tela (portugues -> ingles, cerca de 230 entradas) e alguns remendos de codigo.
-  build.py e extras.py leem cada fonte por lang_en.rd(): com LANG_TK=EN os textos sao trocados na montagem;
-  sem ele os fontes sao usados como estao e o disco em portugues sai igual byte a byte ao da versao e.
-    LANG_TK=EN BOOT=1 SYS=sys_shell.asm OUT=disco.dsk python3 -I build.py   (DEFTEST=extras_t11.py para o disco de teste)
-  A montagem confere se todas as entradas da tabela foram usadas ("EN: textos nao usados: []").
-DIFERENCAS PARA O DISCO EM PORTUGUES
-  Sim e Y em vez de S (FORMAT, DISKCOPY, COPY "FORMATAR AGORA?", DEL *.*, EDIT "GRAVAR MUDANCAS?", DEFRAG do SCANDISK).
-  Milhar com virgula (91,392 BYTES FREE) em vez de ponto.
-  Pastas aparecem como <DIR>. Dias da semana e menus em ingles (EDIT: FILE / EDIT / HELP).
-  Arquivos de exemplo: BATCH.BAT (era LOTE.BAT), TEST.BAT (TESTE.BAT), README.TXT (LEIA.TXT), DATA.BIN (DADOS.BIN),
-  LONG.COM (LONGO.COM). O AUTOEXEC.BAT mostra "WELCOME TO THE NEW TK-DOS FOR THE TK2000".
-  Tamanhos: TKDOS4.SYS 3.078 B (3.113 em portugues), FORMAT.COM 4.094 B (igual), estagio 2 3.839 B (igual).
-DEFEITO ACHADO NO TESTE E CORRIGIDO
-  A primeira linha da caixa de ajuda do EDIT tinha 38 letras e passava da caixa (cabem 33). Agora e
-  "ARROWS MOVE; CTRL-G = LEFT". A linha em portugues "SETAS DIR/CIMA/BAIXO MOVEM; CTRL-G ESQ" tambem tem 38 letras.
-TESTES (simulador; cada linha e uma execucao)
-  - Partida, AUTOEXEC, PAUSE, DATE, TIME, VER, DIR, DIR /W, DIR /P, DIR /S, TYPE, FREE, CD DOS, CD .., MEM, LABEL WORK,
-    MD, COPY para pasta, DEL *.BIN, DEL *.* respondido N, BAD COMMAND, FILE NOT FOUND, FOLDER IS NOT EMPTY.
-  - TIME 25:00:00 -> INVALID TIME e pergunta de novo.
-  - FORMAT no mesmo disco, Y, nome "MY DISK": 143.360 / 33.280 / 110.080 bytes, 7 arquivos.
-  - Dois drives: FORMAT B: (nome DATA), DIR B:, CHKDSK B: (sem erros), DISKCOPY A: B: (COPY COMPLETE, NO ERRORS),
-    DIR B:/W, FREE B:.
-  - Disco de teste: SCANDISK (560 setores lidos, 0 com erro), DEL DATA.BIN, SCANDISK + DEFRAG com Y (50 arquivos
-    movidos), CHKDSK sem erros.
-  - EDIT: menu FILE e caixa de teclas do HELP, telas conferidas.
-NAO TESTADO: TK2000 real e MiSTer (tempo real de disco, teclado real, troca fisica de disco).
 
 TK-DOS 4 - VERSAO e (13/12/2026): NOME DO DISCO NO FORMAT, FERRAMENTAS DE DISCO NO DISCO FORMATADO,
 CHKDSK E SCANDISK COM A: E B:

@@ -514,7 +514,13 @@ finish: lda #K_PROGRAM
  jsr bkcall
  jsr modld
  jsr cpnome
- jsr T_fdel
+ pha
+ lda #<S_fdel
+ sta T_gov
+ lda #>S_fdel
+ sta T_gov+1
+ pla
+ jsr T_go
  jsr cpnome
  lda #2
  sta S_FTYPE

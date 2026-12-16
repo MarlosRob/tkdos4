@@ -1,3 +1,33 @@
+TK-DOS 4 - VERSION o (2026-12-16): ALLOCATION TABLE IN TK4FS
+Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000.
+  1. Before, every file needed consecutive sectors: with the free space split, the disk said DISK FULL even with free
+     sectors left. Track 17 now holds a 12-bit allocation table (sectors 12 to 15, one entry per disk sector: 0 free,
+     $FFE system, $FFF end of file, any other value = next sector). A file may be in several pieces and DISK FULL only
+     appears when sectors really run out. Folders follow their chain too.
+  2. New disk: byte 0 of sector 0 of track 17 is $D4. An old disk ($54) is still read and is converted on its first
+     write (the table is built from the old map, files stay where they are). If the DEFRAG journal is pending, the
+     conversion is refused until SCANDISK recovers the disk.
+  3. Every program uses the table: the system (stage 2), DIR, COPY, MOVE, DEL, REN, MD/RD, EDIT, FORMAT, XCOPY, WILD,
+     FREE, CHKDSK, SCANDISK/DEFRAG, BASICDOS.SYS and COBOL-80 V1.9.
+     - DEFRAG moves one sector at a time and joins the pieces of each file; its journal is in sectors 10 and 11 of
+       track 17 and a power cut midway is recovered by SCANDISK.
+     - CHKDSK /F also frees sectors marked as used in the table with no file.
+     - FREE no longer shows the "largest block" on a $D4 disk (not needed: a file can be in pieces).
+     - FORMAT shows bytes, like MS-DOS's; DIR shows the extension in a column on the right.
+  4. Track formatting by FORMAT/XCOPY/DISKCOPY is the same as version k (which formatted B: on the real TK) and the
+     motor on/off is the same as version l: FORMAT B: of versions k and o compared track by track in the simulator,
+     address fields equal on all 35 tracks.
+  5. Defect found and fixed (present since version n): MD B:NEW created the folder on A.
+  6. Memory: stage 2 uses 3,831 of 3,840 bytes; shell 3,289 bytes (Portuguese 3,324); BASICDOS.SYS 8,131 bytes at
+     $8000-$9FC2. In the English edition the fnext routine was made 1 byte smaller so the ERROR message fits.
+  7. Simulator tests: old disk converted with identical files; disk in pieces read and copied identical; COPY of 79
+     sectors with split free space into 36 pieces (TARGET DISK FULL only when space really ran out); XCOPY of a file
+     in 4 pieces, wildcard to a folder and MOVE; EDIT writing a file in 3 pieces; DEFRAG with 0 split files at the end
+     and power cut at 8 points, 8 of 8 recovered; disk written by TK4DISCO read by the DOS identical; COBOL-80 V1.9
+     compiling and running the examples of the 3 disks. English edition: boot, COPY, TYPE, DIR, DEL, CHKDSK and FREE.
+  8. Not tested: XCOPY with 1 drive swapping disks, an error in the middle of a copy, real TK, TK4DISCO on Windows.
+  9. COBOL .COM programs built with V1.8 or earlier must be recompiled with V1.9.
+
 TK-DOS 4 - VERSION n (2026-12-15): LOCK, UNLOCK, VERIFY, EXEC AND RANDOM ACCESS IN BASIC
 Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000.
   1. Version m left out LOCK, VERIFY, EXEC and random-access files. BASIC now has: LOCK name / UNLOCK name (when

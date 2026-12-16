@@ -34,7 +34,8 @@ static unsigned char bufA[1 << 20], bufB[1 << 21];
 static const wchar_t *errw(int e) {
     switch (e) {
     case TK4_ERR_FMT: return L"Não é um disco TK4FS (do TK-DOS 4): o tamanho ou a assinatura TK4 estão errados.";
-    case TK4_ERR_FULL: return L"Disco cheio: não há setores livres seguidos para o arquivo (rode o SCANDISK no TK para juntar o espaço).";
+    case TK4_ERR_FULL: return L"Disco cheio: não há setores livres que bastem para o arquivo.";
+    case TK4_ERR_JOURNAL: return L"O DEFRAG foi interrompido neste disco: rode o DEFRAG no TK antes de gravar nele.";
     case TK4_ERR_DIRFULL: return L"Diretório cheio (64 entradas).";
     case TK4_ERR_NAME: return L"Nome inválido (até 20 letras, sem espaço, sem \\ / : * ?).";
     case TK4_ERR_EXISTS: return L"Já existe um arquivo com esse nome.";

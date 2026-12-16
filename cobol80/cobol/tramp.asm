@@ -15,10 +15,6 @@ T_ffind: sta $C05A
  jsr S_ffind
  sta $C05B
  rts
-T_fdel: sta $C05A
- jsr S_fdel
- sta $C05B
- rts
 T_fcreate: sta $C05A
  jsr S_fcreate
  sta $C05B
@@ -48,5 +44,11 @@ T_fchdir: sta $C05A
 T_exit: sta $C05A
  ldx $0880
  txs
+ rts
+; TK-DOS 4 versao o: chamada geral ao DOS; o corpo grava o endereco em T_gov (tget, fsec, fdel)
+T_go: sta $C05A
+ jsr $FFFF
+T_gov = T_go+4
+ sta $C05B
  rts
 T_end:

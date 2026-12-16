@@ -20,6 +20,7 @@ um conjunto completo de utilitários de disco, sem mexer no hardware original.
   `CHKDSK [/F]`, `SCANDISK` (com desfragmentação), `LABEL`, `FREE`, `MEM`, `EDIT` (editor de texto), `DATE` e `TIME`.
 - **Disco rápido**: um RWTS novo que lê a trilha inteira de uma vez e decodifica depois.
 - **Ir ao BASIC e voltar**: `EXIT` vai para o BASIC da ROM do TK2000; `CALL 976` ou `&` volta ao DOS.
+- **Tabela de alocação** (versão o, só simulador): um arquivo pode ficar em pedaços e o `DISCO CHEIO` só aparece quando o disco está cheio de verdade.
 - **Comandos de disco no BASIC** (versão m, TK de 64K, só simulador): com o `BASICDOS.SYS` no disco, o `EXIT` carrega um DOS residente em `$7800-$9FFF` e o BASIC ganha `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, arquivos sequenciais (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) e `FORMAT` por `PRINT CHR$(4)"..."`. A versão n acrescenta `LOCK`/`UNLOCK`, `VERIFY`, `EXEC` e arquivos de acesso direto (`OPEN nome,L tam`, `READ`/`WRITE nome,R n`); o HIMEM passa a ser `$7800`.
 
 ## Formato do disco
@@ -30,15 +31,17 @@ O TK-DOS 4 usa um sistema de arquivos próprio, chamado **TK4FS**, no formato pa
 | Área | Onde fica | Conteúdo |
 |---|---|---|
 | Partida | trilha 0 | carregador de partida e núcleo do DOS (estágio 2) |
-| Cabeçalho do volume | trilha 17, setor 0 | assinatura `TK4` e nome do volume (até 11 letras) |
-| Mapa de espaço livre | trilha 17, setor 1 | um bit por setor (560 setores) |
+| Cabeçalho do volume | trilha 17, setor 0 | assinatura `TK4` e nome do volume (até 11 letras); o byte 0 vale `$D4` no disco com tabela de alocação (versão o) e `$54` no disco antigo, que é convertido na primeira gravação |
+| Mapa antigo de espaço livre | trilha 17, setor 1 | um bit por setor (560 setores); mantido nos discos antigos |
 | Pasta raiz | trilha 17, setores 2–9 | 64 entradas de 32 bytes; cada pasta tem a sua lista de 8 setores |
-| Dados | todos os outros setores | arquivos gravados em sequências contínuas de setores de 256 bytes |
+| Diário do DEFRAG | trilha 17, setores 10–11 | deixa o SCANDISK terminar ou desfazer um DEFRAG cortado por falta de energia |
+| Tabela de alocação | trilha 17, setores 12–15 | 12 bits por setor: 0 livre, `$FFE` sistema, `$FFF` fim do arquivo, outro = próximo setor |
+| Dados | todos os outros setores | arquivos gravados como cadeias de setores de 256 bytes, em quantos pedaços precisar |
 
 ## COBOL-80 para TK-DOS 4
 
-A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **1.8**, 15/12/2026,
-montado com o TK-DOS 4 versão l; precisa de TK2000 com 64K). Ele compila fontes `.CBL` no próprio TK e gera programas `.COM`,
+A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **1.9**, 16/12/2026,
+montado com o TK-DOS 4 versão o; precisa de TK2000 com 64K). Ele compila fontes `.CBL` no próprio TK e gera programas `.COM`,
 com arquivos sequenciais, relativos e indexados, tabelas, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, subprogramas com `CALL`, `DECLARATIVES`, funções e
 controle de tela. Aceita fonte em formato fixo e em formato livre trazido da internet.
 O compilador chama o DOS em endereços fixos, por isso use o compilador e o DOS da mesma entrega.
@@ -114,7 +117,7 @@ não vêm no repositório. Alguns roteiros em `testes/` ainda usam as pastas de 
 
 ## Situação
 
-Versão atual: **n** (15/12/2026), em português e inglês. Todas as funções foram testadas de ponta a ponta só no simulador.
+Versão atual: **o** (16/12/2026), em português e inglês. Todas as funções foram testadas de ponta a ponta só no simulador.
 No TK2000 real, só o `FORMAT B:` no drive mecânico (versão k) e a formatação com um único drive SDisk foram relatados funcionando; o resto ainda está em teste.
 
 ## Autor

@@ -58,13 +58,13 @@ JX = $0399
 JFL = $039A
 JFH = $039B
 TOOM = $039C
-IXL = $A400
-IXH = $A500
-IXN = $A600
-IXF = $A700
-IXI = $A800
-IXT = $A900
-IXP = $AA00
+IXL = $A500
+IXH = $A600
+IXN = $A700
+IXF = $A800
+IXI = $A900
+IXT = $AA00
+IXP = $AB00
 .org $9000
  jmp dsrun
 dsbody:
@@ -167,6 +167,7 @@ gb1: lda TRK
  jsr pm
  jsr errtxt
 ; leitura
+ jsr mkub
  lda #0
  sta TRK
 tl: lda CAN
@@ -217,16 +218,15 @@ good: lda TRK
  asl a
  clc
  adc SEC
- sta S_SLO
+ sta S_TNL
  lda TRK
  lsr a
  lsr a
  lsr a
  lsr a
- sta S_SHI
- jsr S_bmcalc
- lda S_bitm,y
- and S_BMAP,x
+ sta S_TNH
+ jsr bpos
+ and UB,x
  bne livre
  lda #2
  jmp ts3
@@ -396,16 +396,15 @@ rp1: lda NLST
  asl a
  clc
  adc SEC
- sta S_SLO
+ sta S_TNL
  lda TRK
  lsr a
  lsr a
  lsr a
  lsr a
- sta S_SHI
- jsr S_bmcalc
- lda S_bitm,y
- and S_BMAP,x
+ sta S_TNH
+ jsr bpos
+ and UB,x
  beq rp2
  lda #0
  jmp rp4
@@ -581,80 +580,94 @@ sn8: lda BSH
  rts
 snn: sec
  rts
-; destino = cursor; a trilha 17 (272..287) nao pode ser coberta
-calcdst: lda CURH
+; ---- cursor: pula a trilha 17 (272..287) e os setores fixos (SCANDISK em uso)
+fixcur: lda CURH
  cmp #1
- bcc cd1
- bne cdok
+ bne fc1
  lda CURL
+ cmp #$10
+ bcc fc1
  cmp #$20
- bcs cdok
-cd1: lda CURL
- clc
- adc NN
- sta TM
- lda CURH
- adc #0
- sta TM2
- cmp #1
- bcc cdok
- bne cdj
- lda TM
- cmp #$11
- bcc cdok
-cdj: lda #$20
+ bcs fc1
+ lda #$20
  sta CURL
+fc1: jsr cpos
+ and PIN,x
+ beq fc9
+ inc CURL
+ bne fixcur
+ inc CURH
+ jmp fixcur
+fc9: rts
+; posicao do setor CUR num mapa de 70 bytes: X = byte, A = bit
+cpos: lda CURH
+ sta TM2
+ lda CURL
+ lsr TM2
+ ror a
+ lsr TM2
+ ror a
+ lsr TM2
+ ror a
+ tax
+ lda CURL
+ and #7
+ tay
  lda #1
- sta CURH
-cdok: lda CURL
- sta DSL
- lda CURH
- sta DSH
- rts
-; proximo arquivo: carrega FI, SR, NN, DS, GP; avanca LST e CUR. carry setado = acabou
+cp1: dey
+ bmi cp2
+ asl a
+ bne cp1
+cp2: rts
+incur: inc CURL
+ bne icx
+ inc CURH
+icx: rts
+; proximo item (menor 1o setor depois de LST): FI, SR, NN. carry setado = acabou
 step: jsr selnext
  bcc st1
- sec
  rts
 st1: ldx BI
  lda IXI,x
  sta FI
  lda IXL,x
  sta SRL
+ sta LSTL
  lda IXH,x
  sta SRH
+ sta LSTH
  lda IXN,x
  sta NN
- lda SRL
- sta LSTL
- lda SRH
- sta LSTH
- ldx BI
- lda IXP,x
- beq st2
- lda SRL
- sta DSL
- lda SRH
- sta DSH
- jmp st3
-st2: jsr calcdst
-st3: lda DSL
- clc
- adc NN
- sta CURL
- lda DSH
- adc #0
- sta CURH
- lda SRL
- sec
- sbc DSL
- sta GPL
- lda SRH
- sbc DSH
- sta GPH
  clc
  rts
-; conta quantos arquivos precisam mover
+; o item ja esta seguido no cursor? anda o cursor NN setores. A=0 sim, A=1 precisa mover
+chkpos: lda #0
+ sta TM
+ lda SRL
+ sta S_TNL
+ lda SRH
+ sta S_TNH
+ lda NN
+ sta CKN
+ck0: jsr fixcur
+ lda S_TNL
+ cmp CURL
+ bne ckm
+ lda S_TNH
+ cmp CURH
+ beq ck1
+ckm: lda #1
+ sta TM
+ck1: jsr incur
+ dec CKN
+ beq ck9
+ jsr cnx
+ bcc ck0
+ lda #1
+ sta TM
+ck9: lda TM
+ rts
+; conta quantos itens precisam mover
 plan: lda #0
  sta LSTL
  sta LSTH
@@ -664,17 +677,49 @@ plan: lda #0
  sta CURL
 pl1: jsr step
  bcs pl9
- lda GPL
- ora GPH
+ ldx BI
+ lda IXP,x
+ bne pl1
+ jsr chkpos
  beq pl1
  inc MVN
  jmp pl1
 pl9: rts
+; mapa PIN dos setores que nao saem do lugar (SCANDISK em uso e a pasta dele)
+mkpin: ldx #69
+ lda #0
+mp0: sta PIN,x
+ dex
+ bpl mp0
+ stx JX
+mp1: inc JX
+ ldx JX
+ cpx NIT
+ beq mp9
+ lda IXP,x
+ beq mp1
+ lda IXL,x
+ sta S_TNL
+ lda IXH,x
+ sta S_TNH
+ lda IXN,x
+ sta CKN
+mp2: jsr bpos
+ ora PIN,x
+ sta PIN,x
+ dec CKN
+ beq mp1
+ jsr cnx
+ bcc mp2
+ bcs mp1
+mp9: rts
 ; ---- tela e laco principal
 defrag: lda RCE
  beq dfa
  rts
-dfa: jsr mkix
+dfa: jsr S_tcvt
+ bne dgr
+ jsr mkix
  beq dg9
  cmp #2
  bne dgr
@@ -690,7 +735,8 @@ dgr: ldx #2
  lda #<mde
  ldx #>mde
  jmp pm
-dg9: jsr plan
+dg9: jsr mkpin
+ jsr plan
  lda MVN
  bne df1
  ldx #2
@@ -749,13 +795,23 @@ df3: lda TRK
  sta CURL
 dl1: jsr step
  bcs dldn
- lda GPL
- ora GPH
+ ldx BI
+ lda IXP,x
+ bne dl3
+ lda CURL
+ sta CSL
+ lda CURH
+ sta CSH
+ jsr chkpos
  beq dl3
+ lda CSL
+ sta CURL
+ lda CSH
+ sta CURH
  jsr ctx
  bne dlerr
  jsr showf
- jsr mvfile
+ jsr dofile
  bne dlerr
  inc MVD
 dl3: jsr barupd
@@ -909,28 +965,18 @@ gcabs: lda SL
  and #15
  sta SEC
  jmp gcell
-; ---- diario (setores 10 e 11 da trilha 17 = paginas $7E e $7F)
-jwrite: lda #$4A
- sta $7E00
- lda FI
- sta $7E01
- lda SRL
- sta $7E02
- lda SRH
- sta $7E03
- lda DSL
- sta $7E04
- lda DSH
- sta $7E05
- lda NN
- sta $7E06
- lda JD
- sta $7E07
- lda JFL
- sta $7E08
- lda JFH
- sta $7E09
- ldx #9
+; ---- DEFRAG da versao o (tabela de alocacao): move um setor por vez.
+; Cada movimento: copia o setor para o destino livre e confere, grava o diario (setores 10 e 11 da trilha 17
+; = paginas $7E e $7F) com origem, destino, seguinte e anterior, liga a tabela/entrada e apaga o diario.
+; A ligacao refeita pela recuperacao da o mesmo resultado (pode repetir).
+; diario: JREC = magico $4B, KIND (0 anterior na tabela, 1 entrada de diretorio, 2 sem anterior), JFI (entrada),
+; MS (origem), MD (destino), NX (seguinte da origem), PV (anterior), JRF (pasta da entrada, 0 = raiz); 2 somas
+jwrite: ldx #12
+jw0: lda JREC,x
+ sta $7E00,x
+ dex
+ bpl jw0
+ ldx #12
  lda #0
  sta TM
  lda #$A5
@@ -945,10 +991,10 @@ jw2: lda $7E00,x
  dex
  bpl jw2
  lda TM
- sta $7E0A
+ sta $7E0D
  lda TM2
- sta $7E0B
- ldx #11
+ sta $7E0E
+ ldx #14
 jw1: lda $7E00,x
  sta $7F00,x
  dex
@@ -971,7 +1017,7 @@ jcx: rts
 ; valida o diario da pagina S_CMPH: Z=1 se valido (magico e duas somas)
 jval: ldy #0
  lda (S_CMPL),y
- cmp #$4A
+ cmp #$4B
  bne jvn
  lda #0
  sta TM
@@ -985,7 +1031,7 @@ jv1: lda (S_CMPL),y
  eor TM2
  sta TM2
  iny
- cpy #10
+ cpy #13
  bne jv1
  lda (S_CMPL),y
  cmp TM
@@ -994,64 +1040,22 @@ jv1: lda (S_CMPL),y
  lda (S_CMPL),y
  cmp TM2
 jvn: rts
-; escolhe o diario valido de maior D e carrega os parametros. carry setado = ha diario
+; carrega em JREC o diario valido ($7E ou $7F). carry setado = ha diario
 jfind: lda #0
  sta S_CMPL
- sta JV
  lda #$7E
  sta S_CMPH
  jsr jval
- bne jf1
- lda #1
- sta JV
-jf1: lda #$7F
+ beq jfg
+ lda #$7F
  sta S_CMPH
  jsr jval
- bne jf2
- lda JV
- ora #2
- sta JV
-jf2: lda JV
- beq jfn
- cmp #3
- bne jf3
- lda $7F07
- cmp $7E07
- bcs jfb
- jmp jfa
-jf3: cmp #1
- bne jfb
-jfa: lda #$7E
- bne jfg
-jfb: lda #$7F
-jfg: sta S_CMPH
- ldy #1
- lda (S_CMPL),y
- sta FI
- iny
- lda (S_CMPL),y
- sta SRL
- iny
- lda (S_CMPL),y
- sta SRH
- iny
- lda (S_CMPL),y
- sta DSL
- iny
- lda (S_CMPL),y
- sta DSH
- iny
- lda (S_CMPL),y
- sta NN
- iny
- lda (S_CMPL),y
- sta JD
- iny
- lda (S_CMPL),y
- sta JFL
- iny
- lda (S_CMPL),y
- sta JFH
+ bne jfn
+jfg: ldy #12
+jf1: lda (S_CMPL),y
+ sta JREC,y
+ dey
+ bpl jf1
  sec
  rts
 jfn: clc
@@ -1062,26 +1066,33 @@ rcvr: jsr S_fsmount
  bcs rv1
  lda $7E00
  cmp #$4A
- beq rvc
+ beq rvo
  lda $7F00
  cmp #$4A
- beq rvc
- lda $7E01
- cmp #$EE
- beq rvc
- lda $7F01
- cmp #$EE
- bne rvr
-rvc: jsr jclear
+ beq rvo
+ lda $7E00
+ ora $7F00
+ beq rvr
+ jsr jclear
 rvr: rts
+; diario do DEFRAG da versao anterior: nao e refeito aqui
+rvo: lda #1
+ sta RCE
+ rts
 rv1: ldx #2
  ldy #10
  jsr at
  lda #<mrec
  ldx #>mrec
  jsr pm
- jsr recov
+ lda #$FF
+ sta FCX
+ sta TCH
+ jsr japply
  bne rv2
+ jsr jclear
+ bne rv2
+ jsr rootctx
  ldx #2
  ldy #12
  jsr at
@@ -1100,107 +1111,361 @@ rv2: lda #1
 rv3: jsr $F01B
  jsr $FD35
  jmp HOME
-recov: lda JD
- sta KD
- lda #$FF
- sta TCH
- lda #1
- sta JON
- lda SRL
- sec
- sbc DSL
- sta GPL
- lda SRH
- sbc DSH
- sta GPH
- lda JFL
- ora JFH
- beq rcr
- lda JFL
- sta SL
- lda JFH
- sta SH
- jsr ldfold
- bne rce2
-rcr: lda FI
+; ---- liga o movimento MS -> MD: entrada (KIND 1), tabela do destino, do anterior (KIND 0) e da origem. A=0 ok
+japply: lda KIND
+ cmp #1
+ bne ja4
+ jsr dirctx
+ bne ja9
+ lda JFI
  jsr entp
  ldy #22
- lda (S_CMPL),y
- cmp DSL
- bne rcc
+ lda MDL
+ sta (S_CMPL),y
  iny
- lda (S_CMPL),y
- cmp DSH
- beq rcd
-rcc: jsr dmcopy
- bne rce2
-rcd: jsr dmcommit
- bne rce2
+ lda MDH
+ sta (S_CMPL),y
+ lda S_CMPH
+ jsr S_flushpg
+ bne ja9
+ja4: lda MDL
+ sta S_TNL
+ lda MDH
+ sta S_TNH
+ lda NXL
+ sta S_TVL
+ lda NXH
+ sta S_TVH
+ jsr S_tset
+ bne ja9
+ lda KIND
+ bne ja5
+ lda PVL
+ sta S_TNL
+ lda PVH
+ sta S_TNH
+ lda MDL
+ sta S_TVL
+ lda MDH
+ sta S_TVH
+ jsr S_tset
+ bne ja9
+ja5: lda MSL
+ sta S_TNL
+ lda MSH
+ sta S_TNH
+ lda #0
+ sta S_TVL
+ sta S_TVH
+ jsr S_tset
+ bne ja9
+ jsr S_tflush
+ja9: tax
+ lda #$FF
+ sta TCH
+ txa
+ rts
+; carrega o diretorio da entrada do diario (raiz ou pasta JRF). Z=1 ok
+dirctx: lda JRF0
+ ora JRF1
+ bne dx1
+ lda FCX
+ cmp #$FF
+ beq dx0
  jmp rootctx
-rce2: rts
-; ---- move o arquivo FI de SR para DS (NN setores, folga GP)
-mvfile: lda #0
- sta KD
- sta JD
+dx0: lda #0
+ rts
+dx1: lda JRF0
+ sta SL
+ sta JFL
+ lda JRF1
+ sta SH
+ sta JFH
+ jsr ldfold
+ ldx #$FE
+ stx FCX
+ cmp #0
+ rts
+; ---- move o setor MS para MD (anterior conforme KIND/PV/MBI). A=0 ok
+mvsec: lda #$FF
+ sta TCH
+ lda MSL
+ sta SL
+ lda MSH
+ sta SH
+ lda #0
+ sta II
+ jsr rdsrc
+ bne mvr
+ lda MDL
+ sta SL
+ lda MDH
+ sta SH
+ jsr wrdst
+ bne mvr
  lda #$FF
  sta TCH
  lda #1
- sta JON
+ sta II
+ jsr rdsrc
+ bne mvr
+ ldy #0
+mv0: lda $6000,y
+ cmp $6100,y
+ beq mv01
+ lda #$7D
+ rts
+mv01: iny
+ bne mv0
+ lda MSL
+ sta S_TNL
+ lda MSH
+ sta S_TNH
+ jsr S_tget
+ bne mvr
+ lda S_TVL
+ sta NXL
+ lda S_TVH
+ sta NXH
+ lda #$FF
+ sta TCH
+ jmp mv1x
+mvr: rts
+mv1x: lda KIND
+ cmp #1
+ bne mv2
+ ldx MBI
+ lda IXI,x
+ sta JFI
+ lda #0
+ sta JRF0
+ sta JRF1
+ lda IXF,x
+ cmp #$FF
+ beq mv2
+ tax
+ lda IXL,x
+ sta JRF0
+ lda IXH,x
+ sta JRF1
+mv2: lda #$4B
+ sta JREC
  jsr jwrite
  bne mvx
- jsr dmcopy
+ jsr japply
  bne mvx
- jsr dmcommit
+ jsr jclear
  bne mvx
- ldx BI
- lda DSL
+ lda KIND
+ cmp #1
+ bne mv3
+ ldx MBI
+ lda MDL
  sta IXL,x
- lda DSH
+ lda MDH
  sta IXH,x
- jsr vacate
- lda #0
-mvx: rts
-; celulas liberadas: de max(SRC,DST+NN) ate SRC+NN-1
-vacate: lda DSL
- clc
- adc NN
+; pasta atual do shell mudou de lugar: o shell entra nela de novo pelo nome
+ lda DST
+ cmp DSC
+ bne mv3
+ lda DSW
+ bne mv3
+ lda MSL
+ cmp S_DESL
+ bne mv3
+ lda MSH
+ cmp S_DESH
+ bne mv3
+ lda MDL
+ sta S_DESL
+ lda MDH
+ sta S_DESH
+mv3: lda #$FE
+ sta FCX
+ lda MDL
  sta SL
- lda DSH
- adc #0
+ lda MDH
  sta SH
- lda SH
- cmp SRH
- bcc vc1
- bne vc2
- lda SL
- cmp SRL
- bcs vc2
-vc1: lda SRL
- sta SL
- lda SRH
- sta SH
-vc2: lda SRL
- clc
- adc NN
- sta VEL
- lda SRH
- adc #0
- sta VEH
-vc3: lda SH
- cmp VEH
- bcc vc4
- bne vcx
- lda SL
- cmp VEL
- bcs vcx
-vc4: lda #1
+ lda #2
  sta ST
  jsr gcabs
- inc SL
- bne vc3
- inc SH
- jmp vc3
-vcx: rts
+ lda MSL
+ sta SL
+ lda MSH
+ sta SH
+ lda #1
+ sta ST
+ jsr gcabs
+ lda #0
+mvx: rts
+mvv: lda #$7D
+ rts
+; ---- item BI: poe o setor k no cursor, k = 0..NN-1. A=0 ok
+dofile: lda SRL
+ sta LOCL
+ lda SRH
+ sta LOCH
+ lda #0
+ sta KD
+ lda #1
+ sta KIND
+ lda BI
+ sta MBI
+do1: jsr fixcur
+ lda LOCL
+ cmp CURL
+ bne do2
+ lda LOCH
+ cmp CURH
+ beq do5
+; cursor ocupado? o ocupante vai para um setor livre do alto
+do2: lda KIND
+ pha
+ lda MBI
+ pha
+ lda PVL
+ pha
+ lda PVH
+ pha
+ lda CURL
+ sta S_TNL
+ lda CURH
+ sta S_TNH
+ jsr S_tget
+ bne dop
+ lda #$FF
+ sta TCH
+ lda S_TVL
+ ora S_TVH
+ beq do3
+ jsr disp
+ beq do3
+dop: tax
+ pla
+ pla
+ pla
+ pla
+ txa
+ rts
+do3: pla
+ sta PVH
+ pla
+ sta PVL
+ pla
+ sta MBI
+ pla
+ sta KIND
+; setor k: LOC -> CUR
+ lda LOCL
+ sta MSL
+ lda LOCH
+ sta MSH
+ lda CURL
+ sta MDL
+ lda CURH
+ sta MDH
+ jsr mvsec
+ bne dox
+; o proximo setor tem como anterior o cursor
+do5: lda CURL
+ sta PVL
+ lda CURH
+ sta PVH
+ lda #0
+ sta KIND
+ inc KD
+ lda KD
+ cmp NN
+ beq do9
+ lda CURL
+ sta S_TNL
+ lda CURH
+ sta S_TNH
+ jsr cnx
+ bcs doe
+ lda #$FF
+ sta TCH
+ lda S_TNL
+ sta LOCL
+ lda S_TNH
+ sta LOCH
+ jsr incur
+ jmp do1
+do9: jsr incur
+ lda #0
+dox: rts
+doe: lda #$7C
+ rts
+; ---- tira o ocupante do cursor: anterior na tabela, ou entrada de item, ou nenhum. A=0 ok
+disp: lda #0
+ sta S_TNL
+ sta S_TNH
+dp1: jsr S_tget
+ beq dp0
+ rts
+dp0: lda S_TVL
+ cmp CURL
+ bne dp2
+ lda S_TVH
+ cmp CURH
+ bne dp2
+ lda S_TNL
+ sta PVL
+ lda S_TNH
+ sta PVH
+ lda #0
+ sta KIND
+ beq dp5
+dp2: jsr tnnx
+ bcc dp1
+ lda #2
+ sta KIND
+ ldx #0
+dp3: cpx NIT
+ beq dp5
+ lda IXL,x
+ cmp CURL
+ bne dp4
+ lda IXH,x
+ cmp CURH
+ bne dp4
+ stx MBI
+ lda #1
+ sta KIND
+ bne dp5
+dp4: inx
+ bne dp3
+dp5: lda #$FF
+ sta TCH
+; setor livre mais alto
+ lda #$2F
+ sta S_TNL
+ lda #2
+ sta S_TNH
+hf1: jsr isfr
+ bcs hf3
+ lda S_TNL
+ bne hf2
+ dec S_TNH
+hf2: dec S_TNL
+ lda S_TNH
+ bne hf1
+ lda S_TNL
+ cmp #16
+ bcs hf1
+ lda #$77
+ rts
+hf3: lda #$FF
+ sta TCH
+ lda S_TNL
+ sta MDL
+ lda S_TNH
+ sta MDH
+ lda CURL
+ sta MSL
+ lda CURH
+ sta MSH
+ jmp mvsec
 ; le o setor absoluto SL/SH para a pagina $60+II
 rdsrc: lda SL
  lsr a
@@ -1261,157 +1526,44 @@ wrdst: lda SL
  sta S_ESH
  jsr S_encode
  jmp S_wrsec
-; copia os setores KD..NN-1 em blocos; A=0 ok
-dmcopy: lda KD
- cmp NN
- bcc dm1
- jmp dmver
-dm1: lda NN
- sec
- sbc KD
- cmp #16
- bcc dm2
- lda #16
-dm2: sta CC
- lda GPH
- bne dm3
- lda GPL
- cmp CC
- bcs dm3
- sta CC
-dm3: lda JON
- beq dm5
- lda KD
- clc
- adc CC
- sec
- sbc JD
- ldx GPH
- bne dm5
- cmp GPL
- beq dm5
- bcc dm5
- lda KD
- sta JD
- jsr jwrite
- beq dm5
- rts
-dm5: lda SRL
- clc
- adc KD
- sta SL
- lda SRH
- adc #0
- sta SH
+; mapa UB dos setores livres (bit 1 = livre), montado antes da leitura
+mkub: ldx #69
  lda #0
- sta II
-dm6: jsr rdsrc
- beq dm7
+mu0: sta UB,x
+ dex
+ bpl mu0
+ sta S_TNL
+ sta S_TNH
+mu1: jsr isfr
+ bcc mu2
+ jsr bpos
+ ora UB,x
+ sta UB,x
+mu2: jsr tnnx
+ bcc mu1
  rts
-dm7: inc SL
- bne dm8
- inc SH
-dm8: inc II
- lda II
- cmp CC
- bne dm6
- lda DSL
- clc
- adc KD
- sta SL
- lda DSH
- adc #0
- sta SH
- lda #0
- sta II
-dm9: jsr wrdst
- beq dma
- rts
-dma: lda #2
- sta ST
- jsr gcabs
- inc SL
- bne dmb
- inc SH
-dmb: inc II
- lda II
- cmp CC
- bne dm9
- lda KD
- clc
- adc CC
- sta KD
- jmp dmcopy
-; confere que o destino le sem erro
-dmver: lda #$FF
- sta TCH
- lda DSL
- sta SL
- lda DSH
- sta SH
- lda NN
- sta CC
-dv1: lda #0
- sta II
- jsr rdsrc
- beq dv2
- rts
-dv2: inc SL
- bne dv3
- inc SH
-dv3: dec CC
- bne dv1
- lda #0
- rts
-; grava: bitmap (destino usado), entrada, bitmap (origem livre), apaga diario
-dmcommit: lda DSL
- sta S_SLO
- lda DSH
- sta S_SHI
- lda NN
- sta S_NSEC
- lda #0
- sta S_MODE
- jsr S_bmrun
- jsr S_flush1
- bne cm9
- lda FI
- jsr entp
- ldy #22
- lda DSL
- sta (S_CMPL),y
- iny
- lda DSH
- sta (S_CMPL),y
- lda S_CMPH
- jsr S_flushpg
- bne cm9
- lda SRL
- sta S_SLO
- lda SRH
- sta S_SHI
- lda NN
- sta S_NSEC
- lda #1
- sta S_MODE
- jsr S_bmrun
- lda DSL
- sta S_SLO
- lda DSH
- sta S_SHI
- lda NN
- sta S_NSEC
- lda #0
- sta S_MODE
- jsr S_bmrun
- jsr S_flush1
- bne cm9
- lda JON
- beq cm8
- jsr jclear
- rts
-cm8: lda #0
-cm9: rts
+JREC:
+JMAG: .byte 0
+KIND: .byte 0
+JFI: .byte 0
+MSL: .byte 0
+MSH: .byte 0
+MDL: .byte 0
+MDH: .byte 0
+NXL: .byte 0
+NXH: .byte 0
+PVL: .byte 0
+PVH: .byte 0
+JRF0: .byte 0
+JRF1: .byte 0
+MBI: .byte 0
+LOCL: .byte 0
+LOCH: .byte 0
+CSL: .byte 0
+CSH: .byte 0
+CKN: .byte 0
+UB = $AC00
+PIN = $AC80
 pnm: .asc "SCANDISK.COM"
  .byte $A0
 mmi: .asc "MUITOS ARQUIVOS: DEFRAG NAO FEITO"
@@ -1429,26 +1581,36 @@ rootctx: lda #0
  sta JFH
  pla
  rts
-; le os 8 setores da pasta que comeca em SL/SH (JFL/JFH) para $76-$7D e passa a ser a pasta atual. Z=1 ok
-ldfold: lda #$FF
- sta TCH
- lda #$16
+; le os 8 setores da pasta que comeca em SL/SH (JFL/JFH), pela cadeia, para $76-$7D e passa a ser a pasta atual. Z=1 ok
+ldfold: lda #$16
  sta II
-lf1: jsr rdsrc
+lf1: lda #$FF
+ sta TCH
+ jsr rdsrc
  bne lfx
- inc SL
- bne lf2
- inc SH
-lf2: inc II
+ inc II
  lda II
  cmp #$1E
- bne lf1
- lda JFL
+ beq lf3
+ lda SL
+ sta S_TNL
+ lda SH
+ sta S_TNH
+ jsr cnx
+ bcs lfe
+ lda S_TNL
+ sta SL
+ lda S_TNH
+ sta SH
+ jmp lf1
+lf3: lda JFL
  sta S_CWL
  lda JFH
  sta S_CWH
  lda #0
 lfx: rts
+lfe: lda #$7C
+ rts
 ; deixa carregado o diretorio do item BI (raiz ou a pasta dele). Z=1 ok
 ctx: ldx BI
  lda IXF,x
@@ -1556,11 +1718,6 @@ pn1: lda (S_CMPL),y
  bne pn1
  lda #1
  sta IXP,x
- ldy WFI
- cpy #$FF
- beq pn9
- lda #1
- sta IXP,y
 pn9: inc NIT
 sc9: inc KK2
  lda KK2

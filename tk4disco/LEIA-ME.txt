@@ -1,3 +1,12 @@
+VERSAO o (16/12/2026): TABELA DE ALOCACAO
+  O TK4DISCO e o tk4cli agora usam a tabela de alocacao do TK-DOS 4 versao o (trilha 17, setores 12 a 15).
+  - Arquivo pode ser gravado em pedacos: "disco cheio" so quando faltam setores de verdade.
+  - Disco antigo (sem tabela) e convertido na primeira gravacao, como no TK-DOS 4. Se o diario do DEFRAG estiver
+    pendente, a gravacao e recusada ate rodar o SCANDISK no TK.
+  - Testado so no Linux (tk4cli): disco em pedacos lido igual (13 de 13), arquivo de 20.000 bytes em 29 pedacos
+    gravado e lido igual, disco antigo convertido (23 de 23 iguais), disco gerado lido pelo TK-DOS 4 no simulador.
+    O .exe do Windows NAO foi testado nesta versao.
+
 TK4DISCO - DISCOS TK4FS DO TK-DOS 4 NO WINDOWS (14/12/2026)
 
 O QUE E

@@ -202,22 +202,7 @@ cdir: lda #<msgv
  lda #<msgv2
  ldx #>msgv2
  jsr pm
- lda #0
- sta S_FREEL
- sta S_FREEH
- ldx #0
-cl1: lda S_BMAP,x
- ldy #8
-cl2: lsr a
- bcc cl3
- inc S_FREEL
- bne cl3
- inc S_FREEH
-cl3: dey
- bne cl2
- inx
- cpx #70
- bne cl1
+ jsr cfree
  lda #0
  sta S_V0
  lda S_FREEL
@@ -306,14 +291,7 @@ dl1: jsr eptr
  inc NF
  lda WIDE
  bne dw
- ldy #0
-dl2: lda (S_CMPL),y
- jsr COUT
- iny
- cpy #20
- bne dl2
- lda #$A0
- jsr COUT
+ jsr dnam
  ldy #20
  lda (S_CMPL),y
  cmp #4
@@ -380,6 +358,72 @@ df2: lda NF
  lda #<mnq
  ldx #>mnq
  jmp pm
+; dnam: nome em colunas como no MS-DOS: nome (16 colunas) e extensao (5 colunas), 21 no total como antes.
+; nome com mais de 15 letras antes do ponto ou extensao com mais de 4: escreve os 20 caracteres como antes
+dnam: ldy #19
+dn1: lda (S_CMPL),y
+ cmp #$A0
+ bne dn2
+ dey
+ bpl dn1
+dn2: sty NL
+ iny
+ sty TMPA
+ ldy NL
+dn3: lda (S_CMPL),y
+ cmp #$AE
+ beq dn3a
+ dey
+ bpl dn3
+ bmi dn4
+dn3a: sty TMPA
+dn4: ldy TMPA
+ cpy #16
+ bcs dnold
+ lda NL
+ sec
+ sbc TMPA
+ bcc dnok
+ cmp #5
+ bcs dnold
+dnok: ldy #0
+dn5: cpy TMPA
+ bcs dn6
+ lda (S_CMPL),y
+ jsr COUT
+ iny
+ bne dn5
+dn6: lda #$A0
+ jsr COUT
+ iny
+ cpy #16
+ bcc dn6
+ lda #0
+ sta TLEN
+ ldy TMPA
+dn7: iny
+ cpy NL
+ beq dn7a
+ bcs dn8
+dn7a: lda (S_CMPL),y
+ jsr COUT
+ inc TLEN
+ jmp dn7
+dn8: lda #$A0
+ jsr COUT
+ inc TLEN
+ lda TLEN
+ cmp #5
+ bcc dn8
+ rts
+dnold: ldy #0
+do1: lda (S_CMPL),y
+ jsr COUT
+ iny
+ cpy #20
+ bne do1
+ lda #$A0
+ jmp COUT
 ; imprime o nome sem os brancos finais em celulas de 13 colunas (3 por linha)
 wide1: ldy #0
 w1a: cpy #20
@@ -658,7 +702,23 @@ mnop: .asc "SEM PATH"
  .byte $8D,0
 pasta: jsr pn
  bcs pnone
+; MD e RD com drive (MD B:NOVA): troca de drive, faz e volta ao drive atual
+ sta TGT
  lda VERB
+ cmp #5
+ bcs pa0
+ lda TGT
+ cmp CUR
+ beq pa0
+ jsr S_chdrv
+ beq pa3
+ lda #<mdv
+ ldx #>mdv
+ jsr pm
+ jmp sair
+pa3: jsr pa0
+ jmp sair
+pa0: lda VERB
  cmp #3
  bne pa1
  jmp pmd
