@@ -1,3 +1,23 @@
+TK-DOS 4 - VERSAO p (16/12/2026): GRAVACAO MAIS RAPIDA COM A TABELA DE ALOCACAO
+Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K. Disco igual ao da versao o.
+  1. Causa da lentidao que sobrou na versao o: o sistema guarda na memoria so 1 dos 4 setores da tabela (uma janela de
+     170 entradas). A cada gravacao, a busca de setor livre comecava sempre no setor 16 do disco e passava pelas
+     janelas ate achar espaco, lendo a trilha 17 inteira a cada troca de janela (e depois relendo a trilha de dados).
+  2. Conserto: a busca agora comeca na janela onde terminou a ultima gravacao. Se chegar ao fim do disco sem achar
+     espaco, volta janela por janela ate o comeco; DISCO CHEIO so aparece depois de olhar o disco inteiro, como antes.
+     Nada muda no disco: o formato, a tabela e os arquivos sao os mesmos da versao o.
+  3. Medida (simulador, ciclos do 6502, 4 grupos de compilacao do COBOL-80 V1.9; mede o tempo total do grupo, nao
+     mede o TK real): grupo 1 343->339 milhoes, grupo 2 273->252, grupo 3 163->166, grupo 4 350->323. Grupo 2: leituras
+     da trilha 17 caem de 98 para 46. O grupo 3 ficou 1,6% mais lento porque os programas novos vao para a janela
+     seguinte e a carga deles cruza janelas. Na V1.8 (sem tabela) os grupos davam 270/228/146/283.
+  4. O que sobra: 7 trocas de janela por compilacao, todas necessarias (COBOL.COM, COBOL.OVL e o programa novo ficam em
+     janelas diferentes). Tirar isso pede guardar 2 janelas na memoria, e a RAM do sistema esta cheia.
+  5. Testes no simulador: 3 discos do COBOL com a mesma saida; PROG045A no DISCO1; disco antigo convertido, CHKDSK sem
+     erro; disco quase cheio: COPY e compilacao usam o buraco do comeco do disco quando o fim acaba, DISCO CHEIO so
+     sem espaco, CHKDSK sem erro e o programa gravado roda. Regressao (so simulador): internet 138 de 576, Coboldicas 48, MS COBOL-80 70 de 70, PROG023A e PROG40: tudo igual a V1.9 com a versao o.
+  6. Memoria: estagio 2 usa 3.836 de 3.840 bytes; BASICDOS.SYS 8.136 bytes em $8000-$9FC7. FORMAT, XCOPY e DISKCOPY
+     mudam so o endereco de 1 rotina do sistema; a formatacao das trilhas e a mesma da versao k.
+
 TK-DOS 4 - VERSAO o (16/12/2026): TABELA DE ALOCACAO NO TK4FS
 Testado so no simulador, nao no TK2000 real nem no MiSTer. Precisa de TK2000 de 64K.
   1. Antes, cada arquivo precisava de setores seguidos: com o espaco livre partido, o disco dava DISCO CHEIO mesmo com

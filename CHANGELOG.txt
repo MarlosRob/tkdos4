@@ -1,3 +1,23 @@
+TK-DOS 4 - VERSION p (2026-12-16): FASTER WRITES WITH THE ALLOCATION TABLE
+Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000. Same disk format as version o.
+  1. Cause of the slowness left in version o: the system keeps only 1 of the 4 table sectors in memory (a window of
+     170 entries). On every write the search for a free sector always started at disk sector 16 and went through the
+     windows until it found space, reading all of track 17 at each window change (and then reading the data track again).
+  2. Fix: the search now starts in the window where the last write ended. If it reaches the end of the disk with no
+     space, it goes back window by window to the start; DISK FULL only appears after the whole disk was checked, as before.
+     Nothing changes on the disk: format, table and files are the same as version o.
+  3. Measure (simulator, 6502 cycles, 4 COBOL-80 V1.9 compile groups; measures the whole group time, not a real TK):
+     group 1 343->339 million, group 2 273->252, group 3 163->166, group 4 350->323. Group 2: track 17 reads drop from
+     98 to 46. Group 3 got 1.6% slower because the new programs go to the next window and loading them crosses windows.
+     V1.8 (no table) took 270/228/146/283.
+  4. What is left: 7 window changes per compile, all needed (COBOL.COM, COBOL.OVL and the new program are in different
+     windows). Removing them needs 2 windows in memory, and the system RAM is full.
+  5. Simulator tests: the 3 COBOL disks give the same output; PROG045A on DISK1; old disk converted, CHKDSK with no
+     error; almost full disk: COPY and compiling use the hole at the start of the disk when the end runs out, DISK FULL
+     only with no space, CHKDSK with no error and the written program runs. Regression (simulator only): internet 138 of 576, Coboldicas 48, MS COBOL-80 70 of 70, PROG023A and PROG40: all equal to V1.9 with version o.
+  6. Memory: stage 2 uses 3,836 of 3,840 bytes; BASICDOS.SYS 8,136 bytes at $8000-$9FC7. FORMAT, XCOPY and DISKCOPY
+     only change the address of 1 system routine; track formatting is the same as version k.
+
 TK-DOS 4 - VERSION o (2026-12-16): ALLOCATION TABLE IN TK4FS
 Tested only in the simulator, not on a real TK2000 nor on MiSTer. Needs a 64K TK2000.
   1. Before, every file needed consecutive sectors: with the free space split, the disk said DISK FULL even with free

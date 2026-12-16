@@ -927,13 +927,15 @@ fa9: sec
  rts
 fa0: jsr tcvt
  bne fa9
- lda #15
- sta TNL
- lda #0
- sta TNH
  sta RUN
+fst: ldx FHH
+ lda FWL,x
+ sta TNL
+ txa
+ lsr a
+ sta TNH
 fa1: jsr ffs
- bcs farb
+ bcs fwr
  jsr tend
  bne farb
  lda TNL
@@ -941,18 +943,18 @@ fa1: jsr ffs
  lda TNH
  sta TVH
  lda RUN
- bne fa2
- lda TNL
- sta SLO
- lda TNH
- sta SHI
- jmp fa3
+ beq fa1s
 fa2: lda CSLO
  sta TNL
  lda CSHI
  sta TNH
  jsr tset
  bne farb
+ beq fa3
+fa1s: lda TNL
+ sta SLO
+ lda TNH
+ sta SHI
 fa3: lda TVL
  sta CSLO
  sta TNL
@@ -965,8 +967,13 @@ fa3: lda TVL
  bne fa1
  jsr tflush
  bne fafl
+ lda TWW
+ sta FHH
  clc
  rts
+fwr: dec FHH
+ bpl fst
+ inc FHH
 farb: pha
  lda RUN
  sta NSEC
@@ -987,7 +994,7 @@ td2: sec
  bcs td4
  dex
 td4: iny
- jmp td1
+ bne td1
 td3: sta TK
  rts
 ; ---- esquece a janela (disco novo no drive)
@@ -1004,7 +1011,7 @@ fsec: txa
  jsr fnext
  bne fsx
  ldx FSN
- jmp fsec
+ bne fsec
 fsx: rts
 ; ---- procura entrada livre depois de TN (TN+1 em diante). Carry limpo = achou (TN); carry setado: A=$77 sem espaco ou erro de disco
 ffs: inc TNL
@@ -1027,8 +1034,7 @@ fzf: lda #$77
 fze: sec
  rts
 padB:
- .pad $16FA
- .fill 6,0
+ .pad $1700
 .page
 wcore: lda $C09D
  lda $C09E
@@ -2228,6 +2234,10 @@ pq: inx
 PT0: .byte $A0,$10,$E8,$64,$0A,$01
 PT1: .byte $86,$27,$03,$00,$00,$00
 PT2: .byte $01,$00,$00,$00,$00,$00
+; ---- dica do falloc (V p): FHH = janela da tabela (0-3) onde terminou a ultima alocacao; a busca comeca nela.
+; FWL = TNL de partida de cada janela (busca exclusiva: comeca na entrada seguinte). TNH = FHH/2.
+FHH: .byte 0
+FWL: .byte 15,169,83,253
 ; ---- entrada de producao: monta o volume, carrega TKDOS4.SYS em $8000 e salta
 bootmain: jsr HOME
  lda #<msgb

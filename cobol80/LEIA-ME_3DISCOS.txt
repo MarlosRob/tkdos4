@@ -1,4 +1,4 @@
-COBOL-80 V1.9 PARA TK-DOS 4 - TRES DISCOS (com o TK-DOS 4 versao o, 16/12/2026)
+COBOL-80 V1.9 PARA TK-DOS 4 - TRES DISCOS (com o TK-DOS 4 versao p, 16/12/2026)
 Testado so no simulador, nao no TK2000 real. Precisa de TK2000 de 64K.
 
 Cada disco tem o TK-DOS 4 completo, o compilador (COBOL.COM, COBOL.OVL,
@@ -45,11 +45,16 @@ TK real):
 - Edicao em ingles: OLA, CALC e AGENDA compilam e rodam.
 - Tempo (mede: ciclos do processador para compilar e rodar 4 grupos de
   programas; nao mede: o TK real nem o tempo que voce sente; onde: simulador):
-  grupo 1: V1.8 270 milhoes, V1.9 343 (+27%)
-  grupo 2: V1.8 228 milhoes, V1.9 273 (+20%; antes do conserto 386)
-  grupo 3: V1.8 146 milhoes, V1.9 163 (+12%)
-  grupo 4: V1.8 283 milhoes, V1.9 350 (+24%; antes do conserto 490)
-  A V1.9 ainda e mais lenta que a V1.8: o DOS le de novo a tabela na
-  trilha 17 ao gravar e ao carregar arquivos. Isso nao foi mexido nesta versao.
+  grupo 1: V1.8 270 milhoes, V1.9 com DOS o 343, com DOS p 339 (+26%)
+  grupo 2: V1.8 228 milhoes, V1.9 com DOS o 273, com DOS p 252 (+11%)
+  grupo 3: V1.8 146 milhoes, V1.9 com DOS o 163, com DOS p 166 (+14%)
+  grupo 4: V1.8 283 milhoes, V1.9 com DOS o 350, com DOS p 323 (+14%)
+  TK-DOS 4 versao p: a busca de setor livre comeca na janela da tabela onde
+  terminou a ultima gravacao (antes comecava sempre no setor 16 e lia a
+  trilha 17 a cada troca de janela). O que sobra sao trocas de janela
+  necessarias: o DOS guarda 1 dos 4 setores da tabela na memoria, e a RAM
+  do sistema esta cheia.
+  Regressao com a versao p (so simulador): internet 138 de 576, Coboldicas 48,
+  MS COBOL-80 70 de 70, PROG023A e PROG40: tudo igual a versao o.
 
 Nao testado: TK2000 real, MiSTer.

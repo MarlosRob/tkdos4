@@ -20,7 +20,7 @@ um conjunto completo de utilitários de disco, sem mexer no hardware original.
   `CHKDSK [/F]`, `SCANDISK` (com desfragmentação), `LABEL`, `FREE`, `MEM`, `EDIT` (editor de texto), `DATE` e `TIME`.
 - **Disco rápido**: um RWTS novo que lê a trilha inteira de uma vez e decodifica depois.
 - **Ir ao BASIC e voltar**: `EXIT` vai para o BASIC da ROM do TK2000; `CALL 976` ou `&` volta ao DOS.
-- **Tabela de alocação** (versão o, só simulador): um arquivo pode ficar em pedaços e o `DISCO CHEIO` só aparece quando o disco está cheio de verdade.
+- **Tabela de alocação** (versão o, só simulador): um arquivo pode ficar em pedaços e o `DISCO CHEIO` só aparece quando o disco está cheio de verdade. Na versão p a busca de setor livre começa na janela da tabela onde terminou a última gravação (gravação mais rápida, só simulador).
 - **Comandos de disco no BASIC** (versão m, TK de 64K, só simulador): com o `BASICDOS.SYS` no disco, o `EXIT` carrega um DOS residente em `$7800-$9FFF` e o BASIC ganha `CATALOG`, `SAVE`, `LOAD`, `RUN`, `BSAVE`, `BLOAD`, `BRUN`, `DELETE`, `RENAME`, arquivos sequenciais (`OPEN`, `WRITE`, `READ`, `APPEND`, `CLOSE`) e `FORMAT` por `PRINT CHR$(4)"..."`. A versão n acrescenta `LOCK`/`UNLOCK`, `VERIFY`, `EXEC` e arquivos de acesso direto (`OPEN nome,L tam`, `READ`/`WRITE nome,R n`); o HIMEM passa a ser `$7800`.
 
 ## Formato do disco
