@@ -79,6 +79,8 @@ cpn8:
  lda #>CM_r_ppk
  sta R_r_ppk+2
  lda #0
+ sta SDN
+ sta SDIJ
  jsr next
  lda #<sid
  ldx #>sid
@@ -115,7 +117,8 @@ cpa2: cmp #T_KW
  jsr idpar
  bcc cpa
  jmp cpa1
-cp0x: jsr unget
+cp0x: jsr nohdr
+ jsr unget
  lda #K_PROGRAM_ID
  jsr expkw
 cp00: jsr expper
@@ -214,10 +217,20 @@ denv: lda #K_DIVISION
 dv1: jsr next
  lda TT
  beq ideof
- lda #K_FILE_CONTROL
+ jsr isdsec
+ bne dv1q
+ jsr unget
+ jmp ddat0
+dv1q: lda #K_FILE_CONTROL
+ jsr iskw
+ bne dv1s
+ jsr fctl
+ jmp dv1
+dv1s: lda #K_SELECT
  jsr iskw
  bne dv1x
- jsr fctl
+ jsr unget
+ jsr fctls
  jmp dv1
  ; V1.8: CLASS nome IS "x" [THRU "y"] ... -> simbolo nivel $FA com a tabela: [n][de,ate]...
 dv1x: lda #<scls
@@ -331,39 +344,93 @@ dv1d: lda #K_DATA
  jsr fres
  jmp gproc
 dv2: jmp ddata
+; V2.0: programa sem IDENTIFICATION/PROGRAM-ID (comeca na ENVIRONMENT, DATA, PROCEDURE ou direto numa secao)
+nohdr: lda TT
+ cmp #T_KW
+ bne nh5
+ lda TK
+ cmp #K_ENVIRONMENT
+ bne nh1
+ pla
+ pla
+ jmp denv
+nh1: cmp #K_DATA
+ bne nh2
+ pla
+ pla
+ jmp ddata
+nh2: cmp #K_PROCEDURE
+ bne nh3
+ pla
+ pla
+ jmp gproc
+nh3: ldx #nhen-1
+nh3a: cmp nhenv,x
+ beq nh4
+ dex
+ bpl nh3a
+nh5: jsr isdsec
+ bne nh9
+ pla
+ pla
+ jsr unget
+ jmp ddat0
+nh4: pla
+ pla
+ jsr unget
+ jmp dv1
+nh9: rts
+nhenv: .byte K_CONFIGURATION,K_INPUT_OUTPUT,K_FILE_CONTROL,K_SPECIAL_NAMES,K_SOURCE_COMPUTER,K_OBJECT_COMPUTER
+nhend:
+nhen = nhend-nhenv
+; Z=1 se o simbolo e WORKING-STORAGE, LOCAL-STORAGE, LINKAGE ou FILE (secao da DATA DIVISION)
+isdsec: lda #K_WORKING_STORAGE
+ jsr iskw
+ beq isd9
+ lda #K_LINKAGE
+ jsr iskw
+ beq isd9
+ lda #K_FILE
+ jsr iskw
+ beq isd9
+islocs: lda TT
+ cmp #T_ID
+ bne isd9
+ ldx TL
+ cpx #13
+ bne isd9
+dls1: lda TB-1,x
+ cmp mlocs-1,x
+ bne isd9
+ dex
+ bne dls1
+isd9: rts
+mlocs: .byte $4C,$4F,$43,$41,$4C,$2D,$53,$54,$4F,$52,$41,$47,$45
 ; ================= DATA DIVISION
-ddata: lda #0
+ddata: lda #K_DIVISION
+ jsr expkw
+ jsr expper
+ddat0: lda #0
  sta RDSP
  lda CIX
  sta NIDX
- lda #K_DIVISION
- jsr expkw
- jsr expper
 dd1: jsr next
  lda #K_WORKING_STORAGE
  jsr iskw
  beq dws
  ; V1.5: LOCAL-STORAGE vale como WORKING-STORAGE
- lda TT
- cmp #T_ID
- bne dd1b
- ldx TL
- cpx #13
- bne dd1b
-dls1: lda TB-1,x
- cmp mlocs-1,x
- bne dd1b
- dex
- bne dls1
+ jsr islocs
  beq dws
-mlocs: .byte $4C,$4F,$43,$41,$4C,$2D,$53,$54,$4F,$52,$41,$47,$45
 dd1b:
  lda #K_PROCEDURE
  jsr iskw
  bne dd2
+ jsr sdpr
+ bcs dd1j
  jsr closeall
  jsr fres
  jmp gproc
+dd1j: jmp dd1
 dd2: lda TT
  cmp #T_KW
  bne dd3
@@ -373,7 +440,10 @@ dd2: lda TT
  jsr fsec
  jmp dd1
 dd2f: cmp #K_LINKAGE
- beq dws
+ bne dd3
+ jsr sdpr
+ bcs dd1j
+ jmp dws
 dd3: lda #<msec
  ldx #>msec
  jmp cerr
@@ -381,6 +451,7 @@ dnsup: jmp nsup
 dws: lda #K_SECTION
  jsr expkw
  jsr expper
+ jsr sdws
 dw1: jsr next
  lda TT
  cmp #T_NUM
@@ -393,8 +464,18 @@ dw2: jsr unget
 ; uma entrada de dados: nivel [nome|FILLER] clausulas .
 dentry: jsr numval
  sta ELVL
+ ldx #0
+ stx L78
  cmp #77
  beq de1
+; V2.0: nivel 78 = constante: vira 77 com PIC tirada do VALUE
+ cmp #78
+ bne de0
+ inc L78
+ lda #77
+ sta ELVL
+ bne de1
+de0:
  cmp #1
  bcc delv
  cmp #50
@@ -481,7 +562,10 @@ dc3: cmp #K_VALUE
  bne dc4
 dcval: jsr optis
  jsr next
- jsr valcl
+ lda L78
+ beq dcv1
+ jmp dcc1
+dcv1: jsr valcl
  jmp dc0
 dc4: cmp #K_USAGE
  bne dc5
@@ -492,8 +576,7 @@ dc4: cmp #K_USAGE
  bne dc4k
  jsr usgid
  bcs dcerr
-dcuid: ldx #$80
- jmp dcusg
+dcuid: jmp dcusg
 dc4k: lda TK
 dc5: cmp #K_DISPLAY
  bne dc5a
@@ -656,10 +739,18 @@ vp4: ora #$30
 ubin: .byte 6,$42,$49,$4E,$41,$52,$59
 uc4: .byte 6,$43,$4F,$4D,$50,$2D,$34
 uc5: .byte 6,$43,$4F,$4D,$50,$2D,$35
+upkd: .byte 14,$50,$41,$43,$4B,$45,$44,$2D,$44,$45,$43,$49,$4D,$41,$4C
+usgn: .byte 6,$53,$49,$47,$4E,$45,$44
+uusg: .byte 8,$55,$4E,$53,$49,$47,$4E,$45,$44
+ubch: .byte 11,$42,$49,$4E,$41,$52,$59,$2D,$43,$48,$41,$52
+ubsh: .byte 12,$42,$49,$4E,$41,$52,$59,$2D,$53,$48,$4F,$52,$54
+ublg: .byte 11,$42,$49,$4E,$41,$52,$59,$2D,$4C,$4F,$4E,$47
+upim: .byte $53,$39,$28,$30,$29
 ; V1.8: nome CONSTANT [AS] literal: item com PIC tirada do literal e VALUE
 scon: .byte 8,$43,$4F,$4E,$53,$54,$41,$4E,$54
 sas: .byte 2,$41,$53
 DCZ: .byte 0
+L78: .byte 0
 dccon: jsr next
  lda TT
  cmp #T_ID
@@ -762,9 +853,61 @@ usgid: lda TT
  ldx #>uc5
  jsr tcmpp
  beq usg0
-usg9: sec
+; V2.0: PACKED-DECIMAL = COMP-3
+ lda #<upkd
+ ldx #>upkd
+ jsr tcmpp
+ bne usg1
+ ldx #$20
+ clc
  rts
-usg0: clc
+; V2.0: SIGNED/UNSIGNED depois do USAGE: ignorados
+usg1: lda #<usgn
+ ldx #>usgn
+ jsr tcmpp
+ beq usgk
+ lda #<uusg
+ ldx #>uusg
+ jsr tcmpp
+ bne usg2
+usgk: ldx EUSG
+ clc
+ rts
+; V2.0: BINARY-CHAR/SHORT/LONG = COMP com PIC S9(3)/S9(4)/S9(9)
+usg2: lda #<ubch
+ ldx #>ubch
+ jsr tcmpp
+ bne usg3
+ lda #$33
+ bne usgb
+usg3: lda #<ubsh
+ ldx #>ubsh
+ jsr tcmpp
+ bne usg4
+ lda #$34
+ bne usgb
+usg4: lda #<ublg
+ ldx #>ublg
+ jsr tcmpp
+ bne usg9
+ lda #$39
+usgb: pha
+ ldx #4
+usgb1: lda upim,x
+ sta TB,x
+ dex
+ bpl usgb1
+ pla
+ sta TB+3
+ lda #5
+ sta TL
+ jsr pic
+ lda #1
+ sta EPIC
+usg0: ldx #$80
+ clc
+ rts
+usg9: sec
  rts
 tcmpp: sta W
  stx W+1
@@ -1047,7 +1190,7 @@ dn5x: lda OP
  sta W+1
  adc PLENH
  sta OP+1
- cmp #LIBPG
+ cmp ELIM
  bcc dn6
 dngrd: lda #<mgrd
  ldx #>mgrd
@@ -1781,7 +1924,7 @@ orp5: inc OP
  bne orp6
  inc OP+1
  lda OP+1
- cmp #LIBPG
+ cmp ELIM
  bcs orpg
 orp6: lda RTOT
  bne orp7

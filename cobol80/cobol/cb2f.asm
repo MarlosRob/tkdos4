@@ -23,8 +23,6 @@ mfarq: .asc "ARQUIVO SEM SELECT"
  .byte 0
 mfid: .asc "VALUE OF FILE-ID REQUIRED"
  .byte 0
-mflab: .asc "'LABEL RECORD STANDARD' REQUIRED FOR DISK FILE"
- .byte 0
 mfdsk: .asc "INDEXED/RELATIVE REQUIRES DISK ASSIGNMENT"
  .byte 0
 mfkey: .asc "INDEXED REQUIRES RECORD KEY"
@@ -42,11 +40,20 @@ fcbp: lda FCBL
  sta W2+1
  rts
 ; ---- FILE-CONTROL. SELECT ... (volta com o simbolo seguinte devolvido)
-fctl: lda #<PNDB
+fctl: jsr fcini
+ jsr expper
+ jmp fc1
+ ; V2.0: SELECT direto na INPUT-OUTPUT SECTION (sem FILE-CONTROL) entra aqui com o SELECT devolvido
+fctls: lda PNDL
+ ora PNDH
+ bne fc1
+ jsr fcini
+ jmp fc1
+fcini: lda #<PNDB
  sta PNDL
  lda #>PNDB
  sta PNDH
- jsr expper
+ rts
 fc1: jsr next
  lda #K_SELECT
  jsr iskw
@@ -87,7 +94,7 @@ fs0a: sta (W2),y
  bcc fs0b
  inc OP+1
 fs0b: lda OP+1
- cmp #LIBPG
+ cmp ELIM
  bcc fs1
  jmp dngrd
 ; clausulas do SELECT
@@ -225,6 +232,7 @@ fsnam: sta X5
  jmp fserr
 fs6a: lda X5
  jsr padd
+ jsr fsqual
  jmp fs1
 fs7: cmp #K_RESERVE
  bne fs8
@@ -275,12 +283,26 @@ fsf2: lda W
  bne fsf3
  iny
  lda (W),y
+ and #$7F
  cmp #3
  beq fsf9
 fsf3: ldy #3
  lda (W),y
  clc
  adc #4
+ tax
+ ldy #2
+ lda (W),y
+ bpl fsf4
+ ; V2.0: pula tambem o qualificador [n][nome]
+ txa
+ tay
+ txa
+ sec
+ adc (W),y
+ tax
+fsf4: txa
+ clc
  adc W
  sta W
  bcc fsf2
@@ -290,6 +312,140 @@ fsf8: lda #<mfkey
  ldx #>mfkey
  jmp cerr
 fsf9: jmp fc1
+; V2.0: nome OF|IN qualificador no SELECT (RECORD KEY IS X OF Y): o tipo ganha o bit 7 e o qualificador vai depois do nome
+FQPL: .byte 0
+FQPH: .byte 0
+FQF: .byte 0
+FQAL: .byte 0
+FQAH: .byte 0
+FQN: .fill 32,0
+FNB: .fill 32,0
+fsqual: lda W
+ sta FQPL
+ lda W+1
+ sta FQPH
+ jsr next
+ lda #K_OF
+ jsr iskw
+ beq fq1
+ lda #K_IN
+ jsr iskw
+ beq fq1
+ jmp unget
+fq1: jsr next
+ lda TT
+ cmp #T_ID
+ beq fq2
+ jmp fserr
+fq2: lda PNDL
+ clc
+ adc TL
+ tax
+ lda PNDH
+ adc #0
+ tay
+ inx
+ bne fq3
+ iny
+fq3: cpx #<PNDE
+ tya
+ sbc #>PNDE
+ bcc fq4
+ lda #<mfmuit
+ ldx #>mfmuit
+ jmp cerr
+fq4: lda FQPL
+ sta W
+ lda FQPH
+ sta W+1
+ ldy #2
+ lda (W),y
+ ora #$80
+ sta (W),y
+ lda PNDL
+ sta W
+ lda PNDH
+ sta W+1
+ ldy #0
+ lda TL
+ sta (W),y
+fq5: cpy TL
+ beq fq6
+ lda TB,y
+ iny
+ sta (W),y
+ bne fq5
+fq6: iny
+ tya
+ clc
+ adc PNDL
+ sta PNDL
+ bcc fq7
+ inc PNDH
+fq7: rts
+; acha TB/TL cujo ascendente se chama FQN; C=0 achou (SP_)
+qfind: ldx TL
+ stx FNB
+qf0: lda TB-1,x
+ sta FNB,x
+ dex
+ bne qf0
+ ldx FQN
+ stx TL
+qf1: lda FQN,x
+ sta TB-1,x
+ dex
+ bne qf1
+ jsr symfind
+ bcs qf9
+ lda SP_
+ sta FQAL
+ lda SP_+1
+ sta FQAH
+ ldx FNB
+ stx TL
+qf2: lda FNB,x
+ sta TB-1,x
+ dex
+ bne qf2
+ jsr symfind
+ bcs qf9
+qf5: lda SP_
+ sta W2
+ lda SP_+1
+ sta W2+1
+qf6: ldy #1
+ lda (W2),y
+ cmp #50
+ bcc qf6b
+ cmp #77
+ bne qf8
+qf6b: jsr gext
+ asl a
+ asl a
+ sta X0
+ tya
+ sec
+ sbc X0
+ tay
+ dey
+ lda (W2),y
+ tax
+ dey
+ lda (W2),y
+ sta W2
+ stx W2+1
+ cpx #0
+ beq qf8
+ cmp FQAL
+ bne qf6
+ cpx FQAH
+ bne qf6
+ clc
+ rts
+qf8: jsr sfnx
+ bcc qf5
+qf9: rts
 ; nome pendente (TB/TL) para o FCB atual, tipo A (1 STATUS, 2 RELATIVE KEY, 3 RECORD KEY, 4 FILE-ID)
 padd: pha
  lda PNDL
@@ -352,6 +508,18 @@ fx1: jsr next
  jsr fdent
  jmp fx1
 fx2: lda TT
+ cmp #T_ID
+ bne fx2n
+ lda #<ssd
+ ldx #>ssd
+ jsr tcmpp
+ bne fx2n
+ inc SDFL
+ jsr fdent
+ lda #0
+ sta SDFL
+ jmp fx1
+fx2n: lda TT
  cmp #T_NUM
  bne fx3
  lda INFD
@@ -381,6 +549,10 @@ fde2: ldy #4
  iny
  lda (SP_),y
  sta FCBH
+ lda SDFL
+ beq fde3
+ jsr sdreg
+fde3:
  lda #0
  sta FDLB
  sta FDID
@@ -458,10 +630,14 @@ fdc4a: cmp fdok,x
  bpl fdc4a
  jmp dcerr
 fdok: .byte K_LABEL,K_RECORD,K_RECORDS,K_IS,K_ARE,K_VALUE,K_OF,K_BLOCK,K_CONTAINS,K_CHARACTERS,K_TO,K_DATA
+ ; V2.0: RECORDING MODE, RECORD VARYING IN SIZE FROM .. TO .. DEPENDING ON, LINAGE (aceitos e ignorados)
+ .byte K_MODE,K_VARYING,K_IN,K_SIZE,K_FROM,K_DEPENDING,K_ON,K_LINAGE,K_LINES,K_AT,K_TOP,K_BOTTOM,K_FOOTING,K_WITH
 fdoke:
 fdokn = fdoke-fdok
 ; fim das clausulas: disco exige FILE-ID e LABEL RECORD STANDARD
-fdc9: jsr fcbp
+fdc9: lda SDFL
+ bne fdc9b
+ jsr fcbp
  ldy #0
  lda (W2),y
  bmi fdc9b
@@ -473,12 +649,8 @@ fdc9: jsr fcbp
  lda #<mfid
  ldx #>mfid
  jmp cerr
-fdc9a: lda FDLB
- cmp #2
- bcc fdc9b
- lda #<mflab
- ldx #>mflab
- jmp cerr
+fdc9a:
+ ; V2.0: LABEL RECORDS OMITTED num arquivo de disco e aceito (COBOL-85 trata como STANDARD)
 fdc9b: lda OP
  sta FDBL
  lda OP+1
@@ -594,14 +766,36 @@ fr13: cpx TL
  inx
  jmp fr13
 fr14: iny
- tya
+ lda #0
+ sta FQF
+ lda X4
+ bpl fr14c
+ and #$7F
+ sta X4
+ inc FQF
+ lda (KP),y
+ sta FQN
+ ldx #0
+fr14b: cpx FQN
+ beq fr14d
+ iny
+ lda (KP),y
+ sta FQN+1,x
+ inx
+ bne fr14b
+fr14d: iny
+fr14c: tya
  clc
  adc KP
  sta KP
  bcc fr15
  inc KP+1
-fr15: jsr symfind
- bcc fr16
+fr15: lda FQF
+ beq fr15a
+ jsr qfind
+ jmp fr15b
+fr15a: jsr symfind
+fr15b: bcc fr16
  lda #<mndef
  ldx #>mndef
  jmp cerrn
@@ -636,7 +830,9 @@ fr19: lda TDD,x
  lda X4
  cmp #3
  bne fr11j
- ; RECORD KEY dentro do registro
+ ; RECORD KEY dentro do registro (o SD guarda a chave fora do registro)
+ jsr issd
+ beq fr11j
  ldy #2
  lda TDD
  cmp (W2),y

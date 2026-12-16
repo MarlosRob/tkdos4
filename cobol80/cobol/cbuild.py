@@ -102,12 +102,13 @@ def build(verbose=True):
     req+='R_LMVS = $%04X\nR_LMVN = $%04X\n'%(lds['lmvs'],lds['lmvn'])
     tr,tlo,ts=A.image(pre+rd('tramp.asm'),0x0800); assert tlo==0x0800 and len(tr)<128
     teq=''.join('%s = $%04X\n'%(k,v) for k,v in ts.items() if k.startswith('T_'))
-    PH2=['cb3.asm','cb4.asm','cb5.asm']
+    PH2=['cb3.asm','cb4.asm','cb5.asm','cb3m.asm']
     PH3=['cb7.asm','bank.asm']
     BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit'),('DECLARATIVES','sdecl'),('USE','suse')]),
            ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')]),
            ('cb10.asm',[('CALL','scall'),('USING','dpsub'),('PROGRAM','dnxu')]),
-           ('cb11.asm',[('EVALUATE','seval'),('ALTER','salter'),('DISPLAY','sdispx'),('ACCEPT','sacc')])]
+           ('cb11.asm',[('EVALUATE','seval'),('ALTER','salter'),('DISPLAY','sdispx'),('ACCEPT','sacc')]),
+           ('cb12.asm inj.asm',[('SORT','ssort'),('MERGE','ssort'),('RELEASE','srelz'),('RETURN','sretz')])]
     def pooled(t,base):
         lines=t.split('\n'); st=set(m for l in lines for m in re.findall(r'\bst[axy]\s+(\w+)',re.sub(r';.*','',l))); out=[]; n=base
         for l in lines:
@@ -135,11 +136,11 @@ def build(verbose=True):
         if ln>o: cmres+=' .fill %d,0\n'%(ln-o)
     for it in range(8):
         cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3+sum(bkn),libpg)
-        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')+cmres
+        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')+rd('cb2m.asm')+cmres
         dupchk(src,'compilador fase 1')
         (body,blo,bs),nlb=longbr(src,0xC200); assert blo==0xC200
         ph=bs['PHBEG']; ob=bs['OVLBEG']
-        ph1labs=labs(rd('cb2.asm')+rd('cb2f.asm'))
+        ph1labs=labs(rd('cb2.asm')+rd('cb2f.asm')+rd('cb2m.asm'))
         skip=labs(head)|ph1labs
         eq=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs.items()) if k not in skip and not k.startswith('_LB'))
         eq3=''.join('%s = $%04X\n'%(k,v3[k]) for k in l3)

@@ -513,6 +513,22 @@ ob1: rts
 finish: lda #K_PROGRAM
  jsr bkcall
  jsr modld
+ lda SUBAL
+ beq fin0
+ lda #<msuba
+ ldx #>msuba
+ jsr pstr
+ jsr fi1n
+ lda #<msubb
+ ldx #>msubb
+ jsr pstr
+ jmp pcr
+SUBAL: .byte 0
+msuba: .asc "SUBPROGRAMA SEM ERROS: "
+ .byte 0
+msubb: .asc "NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA"
+ .byte 0
+fin0:
  jsr cpnome
  pha
  lda #<S_fdel
@@ -591,15 +607,7 @@ fhn1: sta TB,y
 fi1: lda #<mok
  ldx #>mok
  jsr pstr
- ldy #0
-fi2: lda BASEN,y
- cmp #$A0
- beq fi3
- jsr T_cout
- iny
- cpy #20
- bne fi2
-fi3: jsr pcr
+ jsr fi1n
  lda OP
  sta X0
  lda OP+1
@@ -619,6 +627,15 @@ fi3: jsr pcr
  ldx #>mlin
  jsr pstr
  jmp pcr
+fi1n: ldy #0
+fi2: lda BASEN,y
+ cmp #$A0
+ beq fi3
+ jsr T_cout
+ iny
+ cpy #20
+ bne fi2
+fi3: jmp pcr
 cpnome: ldy #19
 cn1: lda BASEN,y
  sta S_FNAME,y

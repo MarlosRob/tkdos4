@@ -10,12 +10,15 @@ def words():
 # V1.3: palavras do COBOL-85 aceitas a mais (codigos depois das 228 originais, que nao mudam)
 # V1.4: END-SEARCH e END-WRITE ficam antes de EVALUATE (faixa K_END_EVALUATE..K_EVALUATE-1 termina listas de comandos)
 EXTRA=['CONTINUE','END-EVALUATE','END-IF','END-PERFORM','END-READ','END-SEARCH','END-WRITE','EVALUATE','OTHER','TRUE','THEN','LENGTH','INITIALIZE']
+EXTRA2=['SORT','MERGE','RELEASE','RETURN']
 def gen():
     w0=words(); code={x:i+1 for i,x in enumerate(w0)}
     for x in EXTRA:
         assert x not in code; code[x]=len(code)+1
     w=sorted(code)
     inc=''.join('K_%s = %d\n'%(x.replace('-','_'),code[x]) for x in w)
+    # V2.0: comandos que nao entram na tabela (o lexico os acha numa lista propria, cb1 wdid): so o codigo
+    for x in EXTRA2: inc+='K_%s = %d\n'%(x.replace('-','_'),len(code)+1+EXTRA2.index(x))
     tab='KWIDX:\n'
     body=''; off=0; idx=[]
     for L in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ[':

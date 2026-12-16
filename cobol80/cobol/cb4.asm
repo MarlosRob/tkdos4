@@ -35,8 +35,21 @@ dproc: lda #<endcls
  lda #K_USING
  jsr bkcall
  jmp dpc
-dpm: jsr expper
- lda OP
+dpm: jsr next
+ ; V2.0: PROCEDURE DIVISION USING num fonte compilado sozinho = subprograma: compila para conferir e nao grava
+ lda #K_USING
+ jsr iskw
+ bne dpm0
+ inc SUBAL
+dpm1: jsr next
+ lda TT
+ cmp #T_PER
+ beq dpm2
+ cmp #T_EOF
+ bne dpm1
+dpm0: jsr unget
+ jsr expper
+dpm2: lda OP
  sta LGOP
  lda OP+1
  sta LGOP+1
@@ -662,7 +675,7 @@ ecl4: lda send4,x
  adc #4
  sta TL
  plp
- bcs ecl9
+ bcs eclr
  ldx #evbn-1
 ecl5: lda ENCK
  cmp evbtab,x
@@ -674,6 +687,19 @@ ecl6: sta TK
  lda #T_ENDX
  sta TT
  rts
+; V2.0: END-RETURN (RETURN fica fora da tabela de palavras)
+eclr: lda TL
+ cmp #10
+ bne ecl9
+ ldx #5
+eclr1: lda TB+4,x
+ cmp sret6,x
+ bne ecl9
+ dex
+ bpl eclr1
+ lda #K_RETURN
+ bne ecl6
+sret6: .byte $52,$45,$54,$55,$52,$4E
 ENCK: .byte 0
 send4: .byte $45,$4E,$44,$2D
 evbtab: .byte K_ADD,K_SUBTRACT,K_MULTIPLY,K_DIVIDE,K_COMPUTE,K_DISPLAY,K_ACCEPT,K_STRING,K_UNSTRING,K_CALL,K_DELETE,K_REWRITE,K_START

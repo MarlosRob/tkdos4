@@ -54,7 +54,7 @@ ce1c: lda #$A9
 ce2: jsr pcr
  jmp cexit
 ; ================= mensagens
-mban: .asc "COBOL-80 PARA TK-DOS 4  V1.9"
+mban: .asc "COBOL-80 PARA TK-DOS 4  V2.0"
  .byte $8D,0
 mcomp: .asc "COMPILANDO "
  .byte 0
@@ -76,27 +76,7 @@ mper: .asc "FALTA O PONTO"
  .byte 0
 mgrd: .asc "PROGRAMA GRANDE DEMAIS"
  .byte 0
-mnome: .asc "NOME DO PROGRAMA INVALIDO"
- .byte 0
-mfim: .asc "FONTE TERMINOU ANTES DA HORA"
- .byte 0
-mdiv: .asc "DIVISAO ESPERADA"
- .byte 0
-msec: .asc "SECAO ESPERADA"
- .byte 0
-mnivel: .asc "NUMERO DE NIVEL INVALIDO"
- .byte 0
-mclau: .asc "CLAUSULA INVALIDA"
- .byte 0
-mlit: .asc "LITERAL INVALIDO"
- .byte 0
 mnum: .asc "LITERAL NUMERICO INVALIDO"
- .byte 0
-mniv2: .asc "GRUPOS ANINHADOS DEMAIS"
- .byte 0
-mpic77: .asc "FALTA A PICTURE"
- .byte 0
-melse: .asc "ELSE SEM IF"
  .byte 0
 mpars: .asc "PARAGRAFOS OU LACOS DEMAIS"
  .byte 0
@@ -108,19 +88,7 @@ mcond: .asc "CONDICAO INVALIDA"
  .byte 0
 mexpr: .asc "EXPRESSAO INVALIDA"
  .byte 0
-musg: .asc "COMP SO EM ITEM NUMERICO"
- .byte 0
-mcomp9: .asc "COMP: NO MAXIMO 9 DIGITOS"
- .byte 0
-mdig: .asc "MAIS DE 18 DIGITOS"
- .byte 0
 mnsup: .asc "AINDA NAO SUPORTADO"
- .byte 0
-mocc: .asc "OCCURS INVALIDO"
- .byte 0
-mocc3: .asc "OCCURS: NO MAXIMO 3 NIVEIS"
- .byte 0
-mred: .asc "REDEFINES INVALIDO"
  .byte 0
 msub: .asc "INDICE INVALIDO"
  .byte 0
@@ -135,16 +103,6 @@ mdup: .asc "NOME DUPLICADO"
 mcmd: .asc "COMANDO ESPERADO"
  .byte 0
 mops: .asc "OPERANDO INVALIDO"
- .byte 0
-mgrav: .asc "ERRO AO GRAVAR O PROGRAMA"
- .byte 0
-mcheio: .asc "DISCO CHEIO: NAO CABE O PROGRAMA"
- .byte 0
-mok: .asc "GRAVADO: "
- .byte 0
-mbytes: .asc " BYTES, "
- .byte 0
-mlin: .asc " LINHAS"
  .byte 0
 merr: .asc "ERRO NA LINHA "
  .byte 0

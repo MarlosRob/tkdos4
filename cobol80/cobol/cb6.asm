@@ -207,7 +207,14 @@ fend: jsr next
  lda #K_END_WRITE
  jsr iskw
  beq qfd9
- jmp unget
+ ; V2.0: END-RETURN (o RETURN vira READ)
+ lda TT
+ cmp #T_ENDX
+ bne qfd8
+ lda TK
+ cmp #K_RETURN
+ beq qfd9
+qfd8: jmp unget
 qfd9: rts
 FPN: .byte 0
 FT1: .byte 0

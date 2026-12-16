@@ -183,6 +183,9 @@ CTL = $6F68
 CT0 = $6F70
 CTMAX = 8
 SYMTE = $6FF0
+; V2.0 SORT: arquivos SD (FCB de cada um), comuns as duas fases
+SDN = $6FE0
+SDT = $6FE1
 .org $C200
 ; ================= inicio
 cstart: tsx
@@ -533,13 +536,43 @@ so3: lda SRCN,y
  bne so3
 so4: jmp pcr
 ; proximo caractere do fonte em A; C=1 no fim
-getc: lda RLENL
+getc: lda MACF
+ bne gcm
+gc0: lda RLENL
  ora RLENH
  bne gc1
  lda CPYLV
  bne gccp
  sec
  rts
+; V2.0: texto gerado pelo compilador (SORT, constantes do SD) lido antes do resto do fonte
+gcm: lda MACP
+ cmp MACE
+ bne gcm1
+ lda MACP+1
+ cmp MACE+1
+ bne gcm1
+ lda #0
+ sta MACF
+ lda #LIBPG
+ sta ELIM
+ lda MACL
+ sta LINENO
+ lda MACL+1
+ sta LINENO+1
+ jmp gc0
+gcm1: .byte $AD
+MACP: .word 0
+ inc MACP
+ bne gcm2
+ inc MACP+1
+gcm2: clc
+ rts
+MACF: .byte 0
+; V2.0: pagina limite do codigo (fica em MBUFP enquanto o texto gerado e lido)
+ELIM: .byte LIBPG
+MACE: .word 0
+MACL: .word 0
 ; V1.4: fim do arquivo do COPY: volta ao fonte e entrega um fim de linha
 gccp: jsr cprst
  lda #$0D
@@ -835,7 +868,23 @@ nlfix: lda #7
  bcc nlok
  lda #72
  sta LLEN
-nlok: clc
+ ; V2.0: linha cujo primeiro caractere (fora da coluna 7) e * (sem >) e comentario; $SET e diretiva ignorada
+nlok: ldx LPOS
+nlk1: cpx LLEN
+ bcs nlk9
+ lda LB,x
+ inx
+ cmp #$20
+ beq nlk1
+ cmp #$24
+ beq nlkc
+ cmp #$2A
+ bne nlk9
+ lda LB,x
+ cmp #$3E
+ beq nlk9
+nlkc: jmp nlin
+nlk9: clc
  rts
 nl1l: and #$DF
  cmp #$41
@@ -845,12 +894,9 @@ nl1l: and #$DF
  lda #1
  sta FREEM
 nlfree: lda LB
- cmp #$2A
- beq nlin
  cmp #$2F
- beq nlin
- clc
- rts
+ beq nlkc
+ jmp nlok
 ; ================= analisador lexico: next -> TT, TK, TB/TL, TFIRST
 unget: lda #1
  sta UNG
@@ -883,7 +929,8 @@ nxeof: lda #T_EOF
  lda #0
  sta TL
  rts
-nx3: lda LB,x
+nx3: stx TPOS
+ lda LB,x
  cmp #$20
  beq nxsk
  cmp #$2C
@@ -1094,7 +1141,43 @@ zgb1: lda TB-1,x
  lda #T_KW
  sta TT
  rts
-wdi2: jmp (WHOOK)
+wdi2: ; V2.0: palavras fora da tabela: ORGANISATION, INITIALISE (grafia inglesa), SORT MERGE RELEASE RETURN
+; entrada: tamanho, letras de tras para frente, codigo; 0 no fim
+ ldx #0
+wa1: lda watb,x
+ beq wa9
+ tay
+ inx
+ cmp TL
+ bne wa5
+wa2: lda watb,x
+ cmp TB-1,y
+ bne wa4
+ inx
+ dey
+ bne wa2
+ lda watb,x
+ sta TK
+ lda #T_KW
+ sta TT
+ rts
+wa4: tya
+wa5: stx WAT
+ sec
+ adc WAT
+ tax
+ jmp wa1
+WAT: .byte 0
+TPOS: .byte 0
+watb:
+ .byte 12,$4E,$4F,$49,$54,$41,$53,$49,$4E,$41,$47,$52,$4F,K_ORGANIZATION
+ .byte 10,$45,$53,$49,$4C,$41,$49,$54,$49,$4E,$49,K_INITIALIZE
+ .byte 4,$54,$52,$4F,$53,K_SORT
+ .byte 5,$45,$47,$52,$45,$4D,K_MERGE
+ .byte 7,$45,$53,$41,$45,$4C,$45,$52,K_RELEASE
+ .byte 6,$4E,$52,$55,$54,$45,$52,K_RETURN
+ .byte 0
+wa9: jmp (WHOOK)
 ; V1.6: a fase 2 troca WHOOK para reconhecer END-ADD, END-DISPLAY ...
 WHOOK: .word wdi3
 wdi3: lda #T_ID
@@ -1259,63 +1342,3 @@ kl5: iny
  jmp kl1
 kwnf: sec
  rts
-; PICTURE: pega o texto cru ate o espaco; ponto/virgula final vira separador
-getpic: jsr gpraw
- lda TL
- cmp #2
- bne gp0
- lda TB
- cmp #$49
- bne gp0
- lda TB+1
- cmp #$53
- bne gp0
- jsr gpraw
-gp0: rts
-gpraw: ldx LPOS
-gp1: cpx LLEN
- bcc gp2
- jsr nline
- bcs gperr
- ldx LPOS
- jmp gp1
-gp2: lda LB,x
- cmp #$20
- bne gp3
- inx
- jmp gp1
-gp3: ldy #0
-gp4: cpx LLEN
- bcs gp5
- lda LB,x
- cmp #$20
- beq gp5
- cmp #$61
- bcc gp4a
- and #$DF
-gp4a: sta TB,y
- iny
- inx
- cpy #60
- bcc gp4
-gp5: stx LPOS
- dey
- lda TB,y
- cmp #$2E
- beq gp6
- cmp #$2C
- beq gp6a
- cmp #$3B
- beq gp6a
- iny
- jmp gp7
-gp6: lda #1
- sta PPER
-gp6a: 
-gp7: sty TL
- lda #T_OTH
- sta TT
- rts
-gperr: lda #<mpic
- ldx #>mpic
- jmp cerrn

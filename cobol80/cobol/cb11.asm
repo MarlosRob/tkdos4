@@ -276,6 +276,9 @@ ksa5: jsr operand
  jsr iskw
  bne ksa6
  jsr next
+ lda #K_ENVIRONMENT
+ jsr iskw
+ beq ksaev
  lda #0
  sta ADK
  lda #K_DATE
@@ -306,6 +309,23 @@ ksa7: jsr adyy
  lda #<R_r_date
  ldx #>R_r_date
  jmp tpemit
+; V2.0: ACCEPT x FROM ENVIRONMENT "nome": o TK-DOS 4 nao tem variaveis de ambiente,
+; x recebe espacos (como no GnuCOBOL quando a variavel nao existe): MOVE SPACES TO x
+ksaev: jsr next
+ lda #T_KW
+ sta TT
+ lda #K_SPACES
+ sta TK
+ jsr operand
+ ldx #2
+ksaw: lda OPL,x
+ ldy OPL+3,x
+ sta OPL+3,x
+ tya
+ sta OPL,x
+ dex
+ bpl ksaw
+ jmp sm4
 ksa6: jsr unget
  lda #0
  sta AOP

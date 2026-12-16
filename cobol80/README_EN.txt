@@ -1,4 +1,4 @@
-COBOL-80 FOR TK-DOS 4 V1.9 - SOURCES
+COBOL-80 FOR TK-DOS 4 V2.0 - SOURCES
 (English version of LEIAME.txt)
 
 cobol/cbuild.py      builds COBOL.COM, COBOL.OVL, COBRT.LIB and COBFIL.LIB:
@@ -204,3 +204,19 @@ V1.9 (16 Dec 2026): TK-DOS 4 version o allocation table
   DISCO1 leaves 4,352 bytes. Time (cycles, 4 groups): +12% to +27% over V1.8; the rest of
   the slowness is in the DOS (track 17 rereads). Details in README_3DISKS_EN.txt.
 - Tested only in the simulator.
+
+V2.0 (16 Dec 2026): SORT, MERGE and syntax of other compilers (TK-DOS 4 version p)
+- SORT and MERGE: up to 2 SD files and 6 keys (up to 40 bytes together); file USING/GIVING;
+  INPUT and OUTPUT PROCEDURE with RELEASE and RETURN; about 250 to 300 records per sort.
+- ACCEPT ... FROM ENVIRONMENT (gets spaces); IDENTIFICATION DIVISION optional; * outside
+  column 7; $SET; RECORDING MODE, RECORD VARYING, LINAGE, SIGNED/UNSIGNED accepted and ignored;
+  level 78; BINARY-CHAR/SHORT/LONG; PACKED-DECIMAL; ORGANISATION and INITIALISE; READ INTO.
+- A subprogram on its own (PROCEDURE DIVISION USING) is checked and not saved.
+- COBOL.OVL 42,496 bytes (+4,608). COBRT.LIB is the same as in V1.9: V1.9 programs do not
+  need to be compiled again. New sources: cb12.asm, cb2m.asm, cb3m.asm, inj.asm.
+- Four disks: DISCO1 19,200, DISCO2 15,616, DISCO3_V20 16,640, DISCO4_V20 17,152 free bytes.
+- Fixed: the V1.9 COBFIL.LIB in the bin folder was built with the DOS version o addresses.
+- Regression (where: simulator): 687 programs from 16 large projects, 239 compile (V1.9 112);
+  internet 152 of 576 (V1.9 138); Coboldicas 51 (V1.9 48); 70 Microsoft COBOL-80 tests same
+  as V1.9; no program lost. Details in README_4DISKS_EN.txt.
+- Not in it: FUNCTION-ID, SORT of a table, TYPEDEF. Tested only in the simulator.

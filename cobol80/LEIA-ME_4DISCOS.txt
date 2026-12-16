@@ -1,0 +1,63 @@
+COBOL-80 V2.0 PARA TK-DOS 4 - QUATRO DISCOS (com o TK-DOS 4 versao p, 16/12/2026)
+Testado so no simulador, nao no TK2000 real. Precisa de TK2000 de 64K.
+
+Cada disco tem o TK-DOS 4 completo, o compilador (COBOL.COM, COBOL.OVL,
+COBFIL.LIB, COBRT.LIB) e parte dos exemplos. Todos dao partida sozinhos.
+
+DISCO1_BASICO   : OLA, CALC, TABUADA, TELA                19.200 bytes livres
+DISCO2_ARQUIVOS : AGENDA, ESTOQUE, CLIENTES, RELAT        15.616 bytes livres
+DISCO3_V20      : NOTAS, DATAS, TEXTO, MODERNO, NOVOS16,  16.640 bytes livres
+                  CHAMADA e SOMAR
+DISCO4_V20      : NOVOS17, NOVOS18 e NOVOS20               17.152 bytes livres
+
+Espaco livre no disco novo, antes de compilar. O COBOL.OVL tem 42.496 bytes,
+4.608 a mais que na V1.9 (as novidades abaixo). Por isso os exemplos do
+antigo DISCO3 foram divididos em dois discos: no DISCO3 da V2.0 com tudo
+junto, NOVOS17, NOVOS18 e NOVOS20 davam DISCO CHEIO.
+
+Novo na V2.0:
+- SORT e MERGE: ate 2 arquivos SD e 6 chaves (juntas ate 40 bytes);
+  USING e GIVING de arquivo; INPUT e OUTPUT PROCEDURE com RELEASE e RETURN.
+  DESCENDING so em campo numerico DISPLAY de ate 9 digitos. Cerca de 250 a
+  300 registros por ordenacao. Chave COMP ou com sinal compara byte a byte.
+- ACCEPT ... FROM ENVIRONMENT: o campo recebe espacos (o TK-DOS 4 nao tem
+  variaveis de ambiente).
+- Sintaxe de outros compiladores: IDENTIFICATION DIVISION pode faltar;
+  comentario * fora da coluna 7; linhas $SET; RECORDING MODE, RECORD
+  VARYING, LINAGE, SIGNED e UNSIGNED aceitos e ignorados; SELECT sem
+  FILE-CONTROL; nivel 78; BINARY-CHAR, BINARY-SHORT, BINARY-LONG,
+  PACKED-DECIMAL; LABEL RECORDS OMITTED; ORGANISATION e INITIALISE.
+- Subprograma sozinho (PROCEDURE DIVISION USING): o compilador confere e
+  nao grava ("NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA").
+- Exemplo novo NOVOS20 (SORT com INPUT e OUTPUT PROCEDURE).
+- Programas .COM da V1.9 nao precisam ser compilados de novo.
+- Defeitos achados e corrigidos durante os testes: texto gerado do SORT
+  passava da area de 1 KB e dava falso PROGRAMA GRANDE DEMAIS (area agora
+  de 2 KB e o codigo gerado nao pode mais escrever em cima dela); MERGE com
+  registro FILLER lia lixo (agora le direto no registro do SD).
+- Corrigido no GitHub: o COBFIL.LIB da V1.9 na pasta bin tinha sido montado
+  com os enderecos do TK-DOS 4 versao o; com a versao p ele chamaria a
+  rotina de setor 16 bytes antes do lugar certo. Os discos da V1.9 estavam
+  certos. Os arquivos da pasta bin da V2.0 foram montados com a versao p.
+
+Nao tem na V2.0: FUNCTION-ID (definir funcao propria), SORT de tabela,
+TYPEDEF e nomes com # do Micro Focus. UNSIGNED ainda mostra o sinal +.
+
+Testes no simulador (mede: texto da tela e arquivos gravados; nao mede: o
+TK real):
+- Projetos grandes da internet (16 projetos, 687 programas; mede so se
+  compila): 239 compilam (V1.9 112), nenhum perdido. Sao 165 gravados e 74
+  subprogramas conferidos sem gravar. 16 nao foram medidos (falha ao montar
+  o disco de teste). kofbank: 68 de 258 (V1.9 0).
+- Internet: 152 de 576 compilam (V1.9 138), nenhum perdido.
+- Coboldicas: 51 compilam (V1.9 48), nenhum perdido. PROG045A no DISCO1
+  compila (8.331 bytes), mas deixa 0 bytes livres (V1.9 deixava 4.352).
+- Microsoft COBOL-80: 70 de 70 testes com a mesma saida da V1.9.
+- Exemplos dos 4 discos: compilam e rodam com a mesma tela da V1.9 (so muda
+  o cabecalho V2.0). NOVOS20 ordena certo por nome e por valor.
+- Edicao em ingles: OLA, CALC e AGENDA compilam e rodam.
+- Compilar de B: (COBOL B:NOME) nao funciona: o compilador procura o fonte
+  e o COBOL.OVL no drive atual. Compile no drive onde estao o fonte e o
+  compilador.
+
+Nao testado: TK2000 real, MiSTer.

@@ -1,4 +1,4 @@
-COBOL-80 PARA TK-DOS 4 V1.9 - FONTES
+COBOL-80 PARA TK-DOS 4 V2.0 - FONTES
 
 cobol/cbuild.py      monta COBOL.COM, COBOL.OVL, COBRT.LIB e COBFIL.LIB:
                      TKDOS=<pasta das fontes do TK-DOS 4 versao o> python3 cbuild.py
@@ -203,3 +203,19 @@ V1.9 (16/12/2026): tabela de alocacao do TK-DOS 4 versao o
   DISCO1 sobra 4.352 bytes. Tempo (ciclos, 4 grupos): +12% a +27% sobre a V1.8; o resto da
   lentidao esta no DOS (releitura da trilha 17). Detalhes em LEIA-ME_3DISCOS.txt.
 - Testado so no simulador.
+
+V2.0 (16/12/2026): SORT, MERGE e sintaxe de outros compiladores (TK-DOS 4 versao p)
+- SORT e MERGE: ate 2 arquivos SD e 6 chaves (juntas ate 40 bytes); USING/GIVING de arquivo;
+  INPUT e OUTPUT PROCEDURE com RELEASE e RETURN; cerca de 250 a 300 registros por ordenacao.
+- ACCEPT ... FROM ENVIRONMENT (recebe espacos); IDENTIFICATION DIVISION opcional; * fora da
+  coluna 7; $SET; RECORDING MODE, RECORD VARYING, LINAGE, SIGNED/UNSIGNED aceitos e ignorados;
+  nivel 78; BINARY-CHAR/SHORT/LONG; PACKED-DECIMAL; ORGANISATION e INITIALISE; READ INTO.
+- Subprograma sozinho (PROCEDURE DIVISION USING) e conferido e nao gravado.
+- COBOL.OVL 42.496 bytes (+4.608). COBRT.LIB igual ao da V1.9: programas da V1.9 nao precisam
+  ser compilados de novo. Fontes novos: cb12.asm, cb2m.asm, cb3m.asm, inj.asm.
+- Quatro discos: DISCO1 19.200, DISCO2 15.616, DISCO3_V20 16.640, DISCO4_V20 17.152 bytes livres.
+- Corrigido: COBFIL.LIB da pasta bin da V1.9 estava montado com os enderecos do DOS versao o.
+- Regressao (onde: simulador): 687 programas de 16 projetos grandes, 239 compilam (V1.9 112);
+  internet 152 de 576 (V1.9 138); Coboldicas 51 (V1.9 48); 70 testes do Microsoft COBOL-80
+  iguais a V1.9; nenhum programa perdido. Detalhes em LEIA-ME_4DISCOS.txt.
+- Nao tem: FUNCTION-ID, SORT de tabela, TYPEDEF. Testado so no simulador.
