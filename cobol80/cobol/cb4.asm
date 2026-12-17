@@ -8,6 +8,7 @@ NEGF = $0E04
 ISF = $0E05
 NSRC = $0E06
 QTB = $0F00
+QSV = $0F84
 AMOD = $0E07
 GON = $0E08
 EI = $0E09
@@ -793,8 +794,6 @@ resetops: lda #0
  rts
 sttab: .byte K_MOVE
  .word smove
- .byte K_STOP
- .word sstop
  .byte K_EXIT
  .word sexit
  .byte K_IF
@@ -825,27 +824,6 @@ vbe:
 vbn = vbe-vbtab
 ; ---- V1.7: ALTER par1 TO [PROCEED TO] par2 ...: par1 tem um GO TO so; troca o destino do JMP
 ; codigo: JMP C / .word par2 / .word par1 / C: LDA W2 STA s1+1 LDA W2+1 STA s1+2 LDX #1 L: LDA W1-1,X s1: STA $0000,X INX CPX #3 BNE L
-sstop: lda GBF
- beq sst1
- lda #0
- sta GBF
- jmp eret
-sst1: jsr next
- lda #K_RUN
- jsr iskw
- bne sst2
- jmp estop
- ; V1.7: STOP literal: mostra o literal e espera uma tecla (depois segue)
-sst2: jsr unget
- jsr sdisp
- ldx #0
-sst3: lda sstw,x
- jsr emit
- inx
- cpx #8
- bne sst3
- rts
-sstw: .byte $20,$1B,$F0,$20,$43,$F0,$90,$FB
 ; V1.7: numero inteiro onde se espera nome de paragrafo vira nome (paragrafo 100.)
 numid: lda TT
  cmp #T_NUM
@@ -1276,10 +1254,7 @@ si6b: jsr symfind
  sta CLTL
  lda OP+1
  sta CLTH
- ldy #12
- lda (SP_),y
- clc
- adc #13
+ jsr dofs
  tay
  lda (SP_),y
  asl a
@@ -1416,10 +1391,7 @@ cname: lda SP_
  sta C8EL
  lda SP_+1
  sta C8EH
- ldy #12
- lda (SP_),y
- clc
- adc #13
+ jsr dofs
  sta C8O
  jsr c8rd
  sta C8N
@@ -2716,3 +2688,15 @@ sse6: stx OPI
 bkcall: sta TK
  jsr bkfind
  jmp bkst
+; V2.2: byte +12 em A -> A tal que A+13 = inicio dos dados extras (nome em chave: 4)
+dfix: cmp #$40
+ bcc df1
+ lda #4
+df1: rts
+; A = inicio dos dados extras da entrada SP_ (13 + tamanho do nome, ou 17 se o nome esta em chave)
+dofs: ldy #12
+ lda (SP_),y
+ jsr dfix
+ clc
+ adc #13
+ rts

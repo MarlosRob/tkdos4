@@ -273,6 +273,8 @@ mnam: lda #$20
  lda (SP_),y
  sta MSN
  beq mnf
+ cmp #$40
+ bcs mnf
  ldy #13
 mn1: lda (SP_),y
  jsr mpc

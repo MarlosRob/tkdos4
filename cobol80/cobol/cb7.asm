@@ -1077,10 +1077,7 @@ settr: jsr next
  sta C8EL
  lda SP_+1
  sta C8EH
- ldy #12
- lda (SP_),y
- clc
- adc #13
+ jsr dofs
  sta C8O
  jsr c8rd
  jsr c8rec

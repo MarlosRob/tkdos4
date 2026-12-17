@@ -406,6 +406,33 @@ dls1: lda TB-1,x
  bne dls1
 isd9: rts
 mlocs: .byte $4C,$4F,$43,$41,$4C,$2D,$53,$54,$4F,$52,$41,$47,$45
+; V2.2: nome com 5 letras ou mais fora da FILE SECTION vai em chave de 4 bytes
+HSON: .byte 0
+symadh: lda HSON
+ beq sah0
+ lda TL
+ cmp #5
+ bcs sah1
+sah0: jmp symadd
+sah1: pha
+ lda #4
+ sta TL
+ jsr symadd
+ pla
+ sta TL
+ ora #$40
+ ldy #12
+ sta (SP_),y
+ jsr hkey
+ ldy #13
+ ldx #0
+sah2: lda HKA,x
+ sta (SP_),y
+ iny
+ inx
+ cpx #4
+ bne sah2
+ rts
 ; ================= DATA DIVISION
 ddata: lda #K_DIVISION
  jsr expkw
@@ -414,7 +441,9 @@ ddat0: lda #0
  sta RDSP
  lda CIX
  sta NIDX
-dd1: jsr next
+dd1: lda #0
+ sta HSON
+ jsr next
  lda #K_WORKING_STORAGE
  jsr iskw
  beq dws
@@ -448,7 +477,9 @@ dd3: lda #<msec
  ldx #>msec
  jmp cerr
 dnsup: jmp nsup
-dws: lda #K_SECTION
+dws: lda #1
+ sta HSON
+ lda #K_SECTION
  jsr expkw
  jsr expper
  jsr sdws
@@ -509,7 +540,7 @@ de1a: jsr dclose
  lda TT
  cmp #T_ID
  bne de2
- jsr symadd
+ jsr symadh
  jmp de4
 de2: lda #K_FILLER
  jsr iskw
@@ -1770,7 +1801,7 @@ s88: jsr next
  lda #<mclau
  ldx #>mclau
  jmp cerr
-s88a: jsr symadd
+s88a: jsr symadh
  lda SP_
  sta ESYML
  lda SP_+1

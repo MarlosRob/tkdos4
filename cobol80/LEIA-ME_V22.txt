@@ -1,0 +1,38 @@
+COBOL-80 V2.2 PARA TK-DOS 4 - TABELA DE NOMES (17/12/2026)
+=========================================================
+
+O QUE MUDOU
+- Programas com muitos nomes na WORKING-STORAGE, LOCAL-STORAGE e
+  LINKAGE davam TABELA CHEIA. Agora cada nome dessas secoes com 5
+  letras ou mais ocupa so 4 bytes na tabela do compilador (uma chave
+  calculada do nome), em vez do nome inteiro.
+- Nomes da FILE SECTION e nomes de paragrafo continuam guardados
+  inteiros (o SORT e a mensagem PARAGRAFO NAO DEFINIDO usam o nome).
+- Nome de dado agora tem no maximo 63 letras (antes 100).
+- O programa gerado (.COM) e as bibliotecas COBFIL.LIB e COBRT.LIB sao
+  iguais aos da V2.1: nao precisa recompilar programas da V2.1.
+- Conserto: PROCEDURE DIVISION USING BY REFERENCE / BY CONTENT /
+  BY VALUE num subprograma dava FALTA O PONTO (BY) desde a V2.1.
+  Agora aceita (BY VALUE e tratado como BY REFERENCE).
+
+TESTES (SO NO SIMULADOR)
+- Iguais a V2.1: 80 programas Coboldicas, 576 da internet, testes MS,
+  CALL com SUBA/SUBB, discos 1 a 4.
+- 687 programas de projetos grandes: 338 compilam (V2.0: 239), nenhum
+  dos que compilavam deixou de compilar.
+
+LIMITES (MEDIDOS SO NO SIMULADOR)
+- Dois nomes diferentes com a mesma chave seriam tratados como o mesmo
+  nome. Em 27.291 nomes diferentes de 1.922 fontes da internet nao
+  houve nenhum caso. A chance teorica e de cerca de 1 em 100.000 por
+  programa de 300 nomes.
+- Compilar ficou cerca de 5% mais lento (3 programas medidos).
+- Dos 46 programas de teste que davam TABELA CHEIA na V2.1: 5
+  compilam, 14 agora param em PROGRAMA GRANDE DEMAIS, 22 ainda dao
+  TABELA CHEIA (com 25-30% mais linhas lidas), 5 param em outro erro.
+
+DISCOS
+- Os 7 discos sao os da V2.1 com COBOL.COM e COBOL.OVL novos nos
+  discos 1, 2, 3, 4, 5 e 7 (o disco 6 nao tem o compilador). Espaco
+  livre igual ao da V2.1.
+- Tudo testado so no simulador, nao no TK real. Pede TK 64K.

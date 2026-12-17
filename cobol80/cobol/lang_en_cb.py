@@ -3,7 +3,7 @@
 # sem LANG_CB os fontes sao usados como estao (edicao em portugues igual byte a byte).
 # usados() diz quais entradas nao foram achadas: a montagem para se faltar alguma.
 T = [
- ('COBOL-80 PARA TK-DOS 4  V2.1', 'COBOL-80 FOR TK-DOS 4  V2.1'),
+ ('COBOL-80 PARA TK-DOS 4  V2.2', 'COBOL-80 FOR TK-DOS 4  V2.2'),
  ('COMPILANDO ', 'COMPILING '),
  ('USO: COBOL NOME   (LE NOME.CBL)', 'USE: COBOL NAME   (READS NAME.CBL)'),
  ('FONTE NAO ACHADO', 'SOURCE NOT FOUND'),

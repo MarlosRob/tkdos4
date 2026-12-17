@@ -106,7 +106,7 @@ def build(verbose=True):
     PH3=['cb7.asm','bank.asm']
     BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit'),('DECLARATIVES','sdecl'),('USE','suse')]),
            ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')]),
-           ('cb10.asm',[('CALL','scall'),('USING','dpsub'),('PROGRAM','dnxu')]),
+           ('cb10.asm',[('STOP','sstop'),('CALL','scall'),('USING','dpsub'),('PROGRAM','dnxu')]),
            ('cb11.asm',[('EVALUATE','seval'),('ALTER','salter'),('DISPLAY','sdispx'),('ACCEPT','sacc')]),
            ('cb12.asm inj.asm',[('SORT','ssort'),('MERGE','ssort'),('RELEASE','srelz'),('RETURN','sretz')])]
     def pooled(t,base):
@@ -136,18 +136,19 @@ def build(verbose=True):
         if ln>o: cmres+=' .fill %d,0\n'%(ln-o)
     for it in range(8):
         cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3+sum(bkn),libpg)
-        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm')+rd('cb2f.asm')+rd('cb2m.asm')+cmres
+        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm').replace(' jmp compile\n jmp compile\n',' jmp compile\n jmp compile\n'+rd('hkey.asm'),1)+rd('cb2f.asm')+rd('cb2m.asm')+cmres
         dupchk(src,'compilador fase 1')
         (body,blo,bs),nlb=longbr(src,0xC200); assert blo==0xC200
         ph=bs['PHBEG']; ob=bs['OVLBEG']
-        ph1labs=labs(rd('cb2.asm')+rd('cb2f.asm')+rd('cb2m.asm'))
+        ph1labs=labs(rd('cb2.asm')+rd('hkey.asm')+rd('cb2f.asm')+rd('cb2m.asm'))
         skip=labs(head)|ph1labs
         eq=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs.items()) if k not in skip and not k.startswith('_LB'))
         eq3=''.join('%s = $%04X\n'%(k,v3[k]) for k in l3)
-        src2=head+eq+eq3+'PHBEG:\n jmp dproc\n jmp finish\n'+''.join(rd(f) for f in PH2)+mtxt
+        src2=head+eq+eq3+'PHBEG:\n jmp dproc\n jmp finish\n'+rd('hkey.asm')+''.join(rd(f) for f in PH2)+mtxt
         dupchk(src2,'compilador fase 2')
         (p2,p2lo,bs2),nl2=longbr(src2,ph); assert p2lo==ph
-        skip2=skip|set(l3)|labs(eq)
+        assert bs2['hkey']==bs['hkey'] and bs2['sfh']==bs['sfh'],'hkey fora do lugar'
+        skip2=(skip|set(l3)|labs(eq))-labs(rd('hkey.asm'))
         eq2=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs2.items()) if k not in skip2 and not k.startswith('_LB'))
         o=n1+n2+secs+n3; bko=[]
         for k in bkn: bko.append(o); o+=k

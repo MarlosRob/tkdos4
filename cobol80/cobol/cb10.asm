@@ -352,7 +352,25 @@ dpsub: jsr resetops
  jsr iskw
  bne dps3
 dps1: jsr next
- jsr operand
+ ; V2.2: USING BY REFERENCE / BY CONTENT no cabecalho do subprograma (a V2.1 dava FALTA O PONTO (BY))
+ lda #K_BY
+ jsr iskw
+ beq dps1
+ lda #K_VALUE
+ jsr iskw
+ beq dps1
+ lda TT
+ cmp #T_ID
+ bne dps2
+ lda #<wref
+ ldx #>wref
+ jsr tcmp
+ beq dps1
+ lda #<wcont
+ ldx #>wcont
+ jsr tcmp
+ beq dps1
+dps2: jsr operand
  bcs dps3
  inc DPN
  jmp dps1
@@ -492,3 +510,25 @@ xf4: sta S_FNAME,y
  sta CURTRK
  rts
 xmcom: .asc ".COM"
+; V2.2: STOP veio da fase 2 para este banco (abriu espaco para a chave dos nomes)
+sstop: lda GBF
+ beq sst1
+ lda #0
+ sta GBF
+ jmp eret
+sst1: jsr next
+ lda #K_RUN
+ jsr iskw
+ bne sst2
+ jmp estop
+ ; V1.7: STOP literal: mostra o literal e espera uma tecla (depois segue)
+sst2: jsr unget
+ jsr sdisp
+ ldx #0
+sst3: lda sstw,x
+ jsr emit
+ inx
+ cpx #8
+ bne sst3
+ rts
+sstw: .byte $20,$1B,$F0,$20,$43,$F0,$90,$FB

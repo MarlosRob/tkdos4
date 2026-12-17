@@ -410,6 +410,7 @@ fxm: lda OP
  jsr emitw
  ldy #12
  lda (W2),y
+ jsr dfix
  clc
  adc #13
  sta X4
@@ -808,7 +809,13 @@ osbq: lda #<msubq
  ldx #>msubq
  jmp cerr
 ; qualificacao: nome OF|IN nome [OF|IN nome...]
-qualif: jsr next
+qualif: ldx TL
+ stx QSV
+qs0: lda TB-1,x
+ sta QSV,x
+ dex
+ bne qs0
+ jsr next
  lda #K_OF
  jsr iskw
  beq ql1
@@ -850,22 +857,14 @@ qls1: lda TB,x
  bcc qls1
  lda TL
  sta QTB
- ; nome do candidato de volta em TB
- lda SUBE
- sta W2
- lda SUBE+1
- sta W2+1
- ldy #12
- lda (W2),y
- sta TL
- ldx #0
-ql3: cpx TL
- beq ql4
- iny
- lda (W2),y
- sta TB,x
- inx
- jmp ql3
+ ; nome do candidato de volta em TB (guardado em QSV) e sua chave
+ ldx QSV
+ stx TL
+qr0: lda QSV,x
+ sta TB-1,x
+ dex
+ bne qr0
+ jsr hkey
 ql4: lda SUBE
  sta SP_
  lda SUBE+1

@@ -1,7 +1,8 @@
 ; ================= Parte 2: tabela de nomes, divisoes, DATA DIVISION, PICTURE
 ; entrada: +0 tamanho +1 nivel +2 tipo +3 escala +4,5 endereco +6,7 tamanho +8,9 descritor +10,11 aux +12 n +13 nome
 ; nivel $FF = paragrafo, $FE = secao
-symfind: lda #<SYMT
+symfind: jsr hkey
+ lda #<SYMT
  sta SP_
  lda #>SYMT
  sta SP_+1
@@ -11,8 +12,12 @@ sf1: ldy #0
  ldy #12
  lda (SP_),y
  cmp TL
+ beq sfl
+ eor #$40
+ cmp TL
  bne sfnx
- tax
+ jmp sfh
+sfl: tax
  beq sfnx
  ldx #0
  ldy #13
@@ -32,7 +37,7 @@ sfnx: ldy #0
  sta SP_
  bcc sf1
  inc SP_+1
- jmp sf1
+ bne sf1
 sfnf: sec
  rts
 ; acrescenta nome TB/TL (TL=0: sem nome) -> SP_
@@ -72,7 +77,7 @@ sa3: cpx TL
  lda TB,x
  sta (SP_),y
  inx
- jmp sa3
+ bne sa3
 sa4: lda W
  sta STENDL
  lda W+1
@@ -144,7 +149,7 @@ lv1a: cpx TL
  lda TB,x
  sta EVBUF,x
  inx
- jmp lv1a
+ bne lv1a
 lv1b: stx EVLEN
  clc
  rts
@@ -160,7 +165,7 @@ lv2: cmp #T_NUM
  cmp #T_STR
  bne lvno
  lda #4
- jmp lv1
+ bne lv1
 lv3: jsr figdesc
  bcs lvno
  sta EVDL
@@ -180,7 +185,7 @@ lvn1: cpx NUMN
  lda NUMDIG,x
  sta EVBUF,x
  inx
- jmp lvn1
+ bne lvn1
 lvn2: stx EVLEN
  lda NUMS
  sta EVSCL
@@ -221,12 +226,12 @@ mk1: cpx TL
  bne mk2
  lda #$40
  sta NUMNEG
- jmp mk4
+ bne mk4
 mk2: cmp #$2E
  bne mk3
  lda #1
  sta X1
- jmp mk4
+ bne mk4
 mk3: cmp #$30
  bcc mk4
  cmp #$3A
@@ -240,7 +245,7 @@ mk3: cmp #$30
  beq mk4
  inc NUMS
 mk4: inx
- jmp mk1
+ bne mk1
 mk5: ldy NUMN
  beq mkerr
  lda NUMNEG

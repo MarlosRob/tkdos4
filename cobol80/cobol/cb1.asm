@@ -1087,7 +1087,7 @@ word: ldy #0
 wd1: lda LB,x
  jsr wchr
  bcs wd2
- cpy #100
+ cpy #63
  bcs wd1b
  sta TB,y
  iny
