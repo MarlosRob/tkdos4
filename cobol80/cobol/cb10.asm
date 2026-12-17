@@ -7,6 +7,8 @@ SCN: .byte 0
 SCI: .byte 0
 SCEL: .byte 0
 SCEH: .byte 0
+SCNA: .word 0
+SCT: .word 0
 CNM: .byte 0,0,0,0,0,0,0,0,0,0,0
 wref: .byte 9,$52,$45,$46,$45,$52,$45,$4E,$43,$45
 wcont: .byte 7,$43,$4F,$4E,$54,$45,$4E,$54
@@ -150,7 +152,11 @@ sc9: ldy #11
  tax
  pla
  jsr emitw
-sc10: lda SCN
+sc10: lda OP
+ sta SCNA
+ lda OP+1
+ sta SCNA+1
+ lda SCN
  jsr emit
  lda #0
 sc11: sta SCI
@@ -177,18 +183,43 @@ sc12: lda #128
  beq sc13a
 sc13: jsr scexc
  bne sc14
-sc13a: lda #0
+; V2.1: [JMP L1][excecao][JMP L2][L1: NOT EXCEPTION][L2]; bit 7 de n avisa o CALL do disco
+sc13a: lda SCNA
+ sta W
+ lda SCNA+1
+ sta W+1
+ ldy #0
+ lda (W),y
+ ora #$80
+ sta (W),y
+ lda #0
  tax
  jsr ejch
  pha
  txa
  pha
  jsr stlist
+ lda #0
+ tax
+ jsr ejch
+ sta SCT
+ stx SCT+1
  pla
  tax
  pla
  jsr patch
+ lda SCT+1
+ pha
+ lda SCT
+ pha
  jsr next
+ jsr sc14
+ pla
+ sta SCT
+ pla
+ tax
+ lda SCT
+ jmp patch
 sc14: lda #K_NOT
  jsr iskw
  bne sc15
@@ -231,7 +262,7 @@ dnxu: lda MODU
  adc LINENO+1
  sta CTL+1
  sta LINENO+1
- lda #<CT0
+nus: lda #<CT0
  sta W2
  lda #>CT0
  sta W2+1
@@ -252,7 +283,10 @@ nu1a: dex
 nu9: lda CTM
  sta MODU
  rts
-nu2: lda W2
+nu2: jsr xsel
+ bcc nu2a
+ jmp nus
+nu2a: lda W2
  sta CTE
  lda W2+1
  sta CTE+1
@@ -372,3 +406,89 @@ dps4: sta DPI
  adc #1
  jmp dps4
 dps5: rts
+
+; ---- V2.1: subprograma ainda nao compilado (entrada em W2). Se ha NOME.COM no disco, ou se nao ha NOME.CBL,
+; o CALL vai buscar NOME.COM na hora de rodar: o nome (11 bytes) entra no codigo, as palavras da cadeia
+; passam a apontar para ele e a entrada fica marcada 2 (C=1). Ha so NOME.CBL: C=0 (compila junto, como na V1.7).
+XSE: .byte 0
+xsel: lda #<xmcom
+ ldx #>xmcom
+ jsr xfnd
+ bcc xs2
+ lda #<mcbl
+ ldx #>mcbl
+ jsr xfnd
+ bcs xs2
+ rts
+xs2: ldy #11
+ lda (W2),y
+ pha
+ iny
+ lda (W2),y
+ tax
+ pla
+ jsr patch
+ ldy #11
+ lda OP
+ sta (W2),y
+ iny
+ lda OP+1
+ sta (W2),y
+ iny
+ lda #2
+ sta (W2),y
+ lda #0
+ sta XSE
+xs3: ldy XSE
+ lda (W2),y
+ jsr emit
+ inc XSE
+ lda XSE
+ cmp #11
+ bne xs3
+ sec
+ rts
+; xfnd: S_FNAME = nome da entrada W2 + extensao (A/X, 4 bytes); C=0 achou
+xfnd: sta W
+ stx W+1
+ ldy #0
+xf1: lda (W2),y
+ cmp #$A0
+ beq xf2
+ sta S_FNAME,y
+ iny
+ cpy #11
+ bne xf1
+xf2: sty XSE
+ ldx #0
+xf3: txa
+ pha
+ tay
+ lda (W),y
+ ldy XSE
+ sta S_FNAME,y
+ inc XSE
+ pla
+ tax
+ inx
+ cpx #4
+ bne xf3
+ ldy XSE
+ lda #$A0
+xf4: sta S_FNAME,y
+ iny
+ cpy #20
+ bne xf4
+ lda W2
+ pha
+ lda W2+1
+ pha
+ jsr T_ffind
+ pla
+ sta W2+1
+ pla
+ sta W2
+ lda #$FF
+ sta CURTRK
+ rts
+xmcom: .asc ".COM"

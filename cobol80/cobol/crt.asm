@@ -2717,4 +2717,10 @@ fh: .byte $FF
 fl: .byte 0
 fq: .byte 34
 
+xtr: sta $C05A
+ jsr xjv
+ sta $C05B
+ rts
+xjv: jmp $0000
+
 r_end:

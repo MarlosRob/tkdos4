@@ -115,6 +115,15 @@ CDIR = $0ECD
 CPSV = $0ECE
 r_call: jsr getp
  jsr nxw
+ ; V2.1: a palavra aponta um nome (nao um JMP): subprograma em NOME.COM no disco
+ sta Q1
+ stx Q1+1
+ ldy #0
+ lda (Q1),y
+ cmp #$4C
+ beq rcs
+ jmp r_xc
+rcs:
  lda RP
  pha
  lda RP+1
@@ -144,6 +153,7 @@ cu2: pla
  jsr cpar
  ; pula n e os n x 3 bytes
  jsr nxb
+ and #$7F
  sta CK
  asl a
  adc CK
@@ -211,6 +221,7 @@ cpar: ror CDIR
  sta CPP+1
  iny
  lda (Q1),y
+ and #$7F
  sta CK
  lda Q1
  clc
@@ -333,3 +344,207 @@ cy5: lda T0
 cy6: dec T0
  jmp cy3
 cy9: rts
+
+; ================= V2.1: CALL do disco. Bloco como o CALL de sempre, mas a palavra aponta o nome
+; (11 bytes, $A0 no fim) e o bit 7 de n diz que ha ON EXCEPTION ([JMP L1][excecao][JMP L2][L1: NOT][L2]).
+; O COBFIL.LIB (fxcal, $C209) carrega NOME.COM, roda e restaura o chamador; aqui fica o resto.
+LBASE = $C200
+r_xc: ldx #11
+xc1: lda $E4,x
+ pha
+ dex
+ bpl xc1
+ lda RP+1
+ pha
+ lda RP
+ pha
+ lda PSP
+ pha
+ lda CSP2
+ pha
+ lda FLIB
+ pha
+ bne xc2
+ jsr xld
+xc2: lda RP
+ sec
+ sbc #1
+ tay
+ lda RP+1
+ sbc #0
+ tax
+ tya
+ sta $C05B
+ jsr LBASE+9
+ sta $C05A
+ sta CPSV
+ ; se o COBFIL.LIB foi carregado so para este CALL, o chamador continua sem arquivos (o r_stop nao fecha nada)
+ pla
+ bne xc2a
+ sta FLIB
+xc2a: pla
+ sta CSP2
+ pla
+ sta PSP
+ pla
+ sta RP
+ pla
+ sta RP+1
+ ldx #0
+xc3: pla
+ sta $E4,x
+ inx
+ cpx #12
+ bne xc3
+ ; nome (para a mensagem) e pula n e os n x 3 bytes
+ lda RP
+ sec
+ sbc #1
+ sta Q1
+ lda RP+1
+ sbc #0
+ sta Q1+1
+ ldy #0
+ lda (Q1),y
+ sta Q2
+ iny
+ lda (Q1),y
+ sta Q2+1
+ jsr nxb
+ sta CDIR
+ and #$7F
+ sta CK
+ asl a
+ adc CK
+ clc
+ adc RP
+ sta RP
+ bcc xc4
+ inc RP+1
+xc4: lda CPSV
+ beq xc9
+ bit CDIR
+ bpl xcerr
+ ; ON EXCEPTION: pula o JMP L1 e roda os comandos da excecao
+ lda RP
+ clc
+ adc #3
+ sta RP
+ bcc xc9
+ inc RP+1
+xc9: jmp retp
+xcerr: ldx CPSV
+ lda xmtl-1,x
+ sta Q1
+ lda xmth-1,x
+ sta Q1+1
+ ldy #0
+ ldx #0
+xe1: lda (Q1),y
+ beq xe2
+ sta $0200,x
+ inx
+ iny
+ bne xe1
+xe2: ldy #0
+xe3: lda (Q2),y
+ cmp #$A0
+ beq xe4
+ sta $0200,x
+ inx
+ iny
+ cpy #11
+ bne xe3
+xe4: lda #0
+ sta $0200,x
+ lda #$00
+ ldx #$02
+ jmp rterr
+xmtl: .byte <xm1,<xm2,<xm3,<xm4,<xm5
+xmth: .byte >xm1,>xm2,>xm3,>xm4,>xm5
+xm1: .asc "SUBPROGRAMA NAO ACHADO: "
+ .byte 0
+xm2: .asc "MEMORIA CHEIA NO CALL DE "
+ .byte 0
+xm3: .asc "ERRO DE LEITURA NO CALL DE "
+ .byte 0
+xm4: .asc "COBRT.LIB DE OUTRA VERSAO EM "
+ .byte 0
+xm5: .asc "NAO E SUBPROGRAMA: "
+ .byte 0
+; carrega COBFIL.LIB na RAM sob a ROM (igual ao mod_fst)
+xld: lda #0
+ sta S_PIX
+xd1: jsr S_fpent
+ bmi xdler
+ bne xd1
+ ldy #19
+xd2: lda xlnm,y
+ cpy #10
+ bcc xd3
+ lda #$A0
+xd3: sta S_FNAME,y
+ dey
+ bpl xd2
+ jsr S_ffind
+ bcs xd1
+ ldy #24
+ lda (S_ENTL),y
+ cmp #40
+ bcs xdler
+ lda #>LBASE
+ sta S_DPG
+ sta $C05B
+ jsr S_fload
+ sta $C05A
+ pha
+ jsr xdir
+ pla
+ bne xdler
+ sta $C05B
+ lda LBASE+9
+ cmp #$4C
+ bne xd64
+ jsr LBASE
+ sta $C05A
+ lda #1
+ sta FLIB
+ rts
+xd64: sta $C05A
+ lda #<xm64
+ ldx #>xm64
+ jmp rterr
+xdler: jsr xdir
+ lda #<xmlb
+ ldx #>xmlb
+ jmp rterr
+xmlb: .asc "ERRO: FALTA O ARQUIVO COBFIL.LIB"
+ .byte 0
+xm64: .asc "ERRO: ARQUIVOS PRECISAM DE TK2000 COM 64K"
+ .byte 0
+xlnm: .asc "COBFIL.LIB"
+xdir: lda S_CWL
+ cmp S_DESL
+ bne xd4
+ lda S_CWH
+ cmp S_DESH
+ beq xdx
+xd4: lda S_DESL
+ ora S_DESH
+ beq xd5
+ ldy #19
+xd6: lda S_CWN,y
+ sta S_FNAME,y
+ dey
+ bpl xd6
+ lda #1
+ jsr S_fchdir
+ beq xdx
+xd5: lda #0
+ jsr S_fchdir
+ lda #0
+ sta S_DESL
+ sta S_DESH
+ lda #$A0
+ sta S_CWN
+xdx: rts

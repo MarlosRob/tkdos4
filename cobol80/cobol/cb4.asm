@@ -36,17 +36,62 @@ dproc: lda #<endcls
  jsr bkcall
  jmp dpc
 dpm: jsr next
- ; V2.0: PROCEDURE DIVISION USING num fonte compilado sozinho = subprograma: compila para conferir e nao grava
+ ; V2.1: PROCEDURE DIVISION USING num fonte compilado sozinho = subprograma para o CALL do disco:
+ ; lgo -> JSR r_init / JMP r_stop (rodar sozinho so para) / .word cabecalho de entrada (JMP corpo / np / descritores)
  lda #K_USING
  jsr iskw
  bne dpm0
  inc SUBAL
-dpm1: jsr next
- lda TT
- cmp #T_PER
- beq dpm2
- cmp #T_EOF
- bne dpm1
+ inc SUBA2
+ lda OP
+ sta LGOP
+ lda OP+1
+ sta LGOP+1
+ lda #$03
+ sta $9001
+ lda #$90
+ sta $9002
+ lda #$20
+ jsr emit
+ lda #<R_r_init
+ ldx #>R_r_init
+ jsr emitw
+ lda #$4C
+ jsr emit
+ lda #<R_r_stop
+ ldx #>R_r_stop
+ jsr emitw
+ lda #0
+ tax
+ jsr emitw
+ lda #128
+ jsr usem
+ lda #<dpdum
+ sta CTE
+ lda #>dpdum
+ sta CTE+1
+ lda #0
+ sta dpdum+11
+ sta dpdum+12
+ jsr unget
+ lda #K_USING
+ jsr bkcall
+ ; o cabecalho fica depois dos descritores dos parametros: o endereco dele vai na palavra do lgo + 6
+ lda LGOP
+ clc
+ adc #6
+ sta W
+ lda LGOP+1
+ adc #0
+ sta W+1
+ ldy #0
+ lda dpdum+11
+ sta (W),y
+ iny
+ lda dpdum+12
+ sta (W),y
+ jmp dpc
+dpdum: .fill 14,0
 dpm0: jsr unget
  jsr expper
 dpm2: lda OP
@@ -177,6 +222,7 @@ pend: lda #<wdi3
  jsr chkfwd
 ; V1.7: fim do texto, GOBACK e EXIT PROGRAM: no subprograma voltam para o CALL
 eret: lda CTU
+ ora SUBAL
  beq estop
  lda #$4C
  jsr emit

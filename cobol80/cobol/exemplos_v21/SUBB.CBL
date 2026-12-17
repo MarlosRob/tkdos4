@@ -1,0 +1,9 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SUBB.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 PB PIC 9(4).
+       PROCEDURE DIVISION USING PB.
+           ADD 7 TO PB.
+           DISPLAY "SUBB: " PB.
+           EXIT PROGRAM.

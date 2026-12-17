@@ -4,7 +4,21 @@ nsup: lda #<mnsup
 cerr: ldy #1
  sty ERRTK
  jmp ce0
-cerrn: ldy #0
+cerrn: cpx #>mgrd
+ bne cer0
+ cmp #<mgrd
+ bne cer0
+ ldy SUBA2
+ beq cer0
+ ; V2.1: subprograma sozinho grande demais para o CALL do disco: como na V2.0, vai no .COM de quem o chama
+ lda #<msgr
+ ldx #>msgr
+ jsr pstr
+ lda #<msgr2
+ ldx #>msgr2
+ jsr pstr
+ jmp cexit
+cer0: ldy #0
  sty ERRTK
 ce0: pha
  txa
@@ -54,7 +68,11 @@ ce1c: lda #$A9
 ce2: jsr pcr
  jmp cexit
 ; ================= mensagens
-mban: .asc "COBOL-80 PARA TK-DOS 4  V2.0"
+SUBA2: .byte 0
+msgr2: .byte $8D
+ .asc "NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA"
+ .byte $8D,0
+mban: .asc "COBOL-80 PARA TK-DOS 4  V2.1"
  .byte $8D,0
 mcomp: .asc "COMPILANDO "
  .byte 0
@@ -74,6 +92,8 @@ mesp: .asc "PALAVRA INESPERADA"
  .byte 0
 mper: .asc "FALTA O PONTO"
  .byte 0
+msgr: .byte $8D
+ .asc "SUB"
 mgrd: .asc "PROGRAMA GRANDE DEMAIS"
  .byte 0
 mnum: .asc "LITERAL NUMERICO INVALIDO"

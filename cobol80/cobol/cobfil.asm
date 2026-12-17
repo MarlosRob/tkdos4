@@ -1,7 +1,7 @@
 ; ================= COBFIL.LIB: arquivos do COBOL-80 no TK-DOS 4 (marco 4)
 ; roda na RAM sob a ROM ($C200), chamada pelo modulo mod_fst com $C05B ligado.
 ; usa so o estagio 2 do DOS (S_...) e a RAM principal; nunca chama a ROM.
-; entrada: $C200 finit, $C203 fcall (A = operacao, X = modo do OPEN, FP = FCB), $C206 fclall
+; entrada: $C200 finit, $C203 fcall (A = operacao, X = modo do OPEN, FP = FCB), $C206 fclall, $C209 fxcal (V2.1)
 ; saida de fcall: A = estado (BCD: $00, $10, $21, $22, $23, $24, $30, $34, $44, $91, $92, $93, $94)
 FP = $E4
 BP = $E6
@@ -44,10 +44,13 @@ POOLMX = $FF
  jmp finit
  jmp fcall
  jmp fclall
+ jmp fxcal
 ; ---- variaveis
 OPENT: .fill 16,0
 PEND: .word 0
 TRKC: .byte $FF
+; V2.1: topo do reservatorio (pagina); o CALL do disco guarda os quadros de cima para baixo a partir daqui
+PLIM: .byte $FF
 DECD: .fill 16,0
 SPS: .byte 0
 OPC: .byte 0
@@ -97,6 +100,7 @@ fi1: sta OPENT,x
  sta PEND+1
  lda #$FF
  sta TRKC
+ sta PLIM
  rts
 ; ---- despacho: tabela de enderecos-1
 fcall: sta OPC
@@ -854,7 +858,7 @@ rhix: ldy #F_KL
  sta IP+1
  adc CN+1
  bcs rhfu
- cmp #POOLMX
+ cmp PLIM
  bcs rhfu
  sta MA+1
 rh5: lda CN
@@ -1122,7 +1126,7 @@ pins: lda PEND
  lda PEND+1
  adc CN+1
  bcs pful
- cmp #POOLMX
+ cmp PLIM
  bcs pful
  sta MA+1
  ; copia de tras para frente: [IP, PEND) -> [IP+CN, ...)
@@ -2170,4 +2174,674 @@ st7: ldy #F_NI
  jsr stw
  lda #0
  rts
+; ================= V2.1: CALL do disco (fxcal, $C209). A/X = bloco do CALL no chamador:
+; .word nome (11 bytes, $A0 no fim) / .byte n (bit 7 = tem ON EXCEPTION) / n x (.word descritor, .byte modo)
+; Procura NOME.COM como o DOS procura programas, guarda no quadro (RAM sob a ROM, de cima para baixo a partir
+; de PLIM) o que o chamado cobre (vagas $0800-$09FF, pagina $10, paginas do programa e dos modulos, vetores),
+; copia os argumentos para o quadro, carrega o chamado, copia para os parametros dele, entra pelo XTR da
+; COBRT.LIB (ROM ligada) e na volta devolve os parametros BY REFERENCE e restaura tudo.
+; Saida: A = 0 ok, 1 nao achou NOME.COM, 2 memoria cheia, 3 erro de leitura, 4 COBRT.LIB de outra versao,
+; 5 NOME.COM nao e subprograma
+HNP = 1
+HCM = 2
+HSP = 3
+HBP = 4
+HN = 6
+HK = 7
+HCL = 8
+HML = 40
+HMD = 72
+HVEC = 88
+CSP2 = $0FC7
+XN: .byte 0
+XI: .byte 0
+XT: .byte 0
+XB: .byte 0
+XNS: .byte 0
+XNP: .byte 0
+XCM: .byte 0
+XSP: .byte 0
+XOL: .byte 0
+XOH: .byte 0
+fxcal: sta BP
+ stx BP+1
+ ldy #2
+ lda (BP),y
+ and #$7F
+ sta XN
+ cmp #17
+ bcc xf0
+ lda #2
+ rts
+xf0: lda #0
+ sta S_PIX
+xf1: jsr S_fpent
+ bmi xnf
+ bne xf1
+ jsr xnam
+ jsr S_ffind
+ bcs xf1
+ ldy #24
+ lda (S_ENTL),y
+ sta XNS
+ cmp #X_LIBPG-$90
+ bcc xf2
+ lda #X_LIBPG-$90
+xf2: sta XNP
+ lda X_LMVN
+ sta XCM
+ lda #0
+ sta CN
+ sta CN+1
+ sta XI
+xf3: lda XI
+ cmp XN
+ beq xf4
+ jsr xarg
+ ldy #2
+ lda (FP),y
+ clc
+ adc CN
+ sta CN
+ iny
+ lda (FP),y
+ adc CN+1
+ sta CN+1
+ inc XI
+ bne xf3
+xf4: lda CN
+ cmp #1
+ lda CN+1
+ adc #0
+ bcs xmem
+ sta XSP
+ clc
+ adc #4
+ bcs xmem
+ adc XNP
+ bcs xmem
+ adc XCM
+ bcs xmem
+ sta XT
+ lda PLIM
+ sec
+ sbc XT
+ bcc xmem
+ sta XB
+ lda PEND+1
+ cmp XB
+ bcc xf5
+xmem: jsr xdir
+ lda #2
+ rts
+xnf: jsr xdir
+ lda #1
+ rts
+ ; cabecalho do quadro
+xf5: lda XB
+ sta MP+1
+ lda #0
+ sta MP
+ tay
+ lda PLIM
+ sta (MP),y
+ iny
+ lda XNP
+ sta (MP),y
+ iny
+ lda XCM
+ sta (MP),y
+ iny
+ lda XSP
+ sta (MP),y
+ iny
+ lda BP
+ sta (MP),y
+ iny
+ lda BP+1
+ sta (MP),y
+ iny
+ lda XN
+ sta (MP),y
+ lda XB
+ sta PLIM
+ ; argumentos -> quadro (tamanho e modo de cada um no cabecalho)
+ ldx XB
+ inx
+ stx JP+1
+ lda #0
+ sta JP
+ sta XI
+xf6: lda XI
+ cmp XN
+ beq xf7
+ jsr xarg
+ pha
+ lda XI
+ clc
+ adc #HMD
+ tay
+ pla
+ sta (MP),y
+ lda XI
+ asl a
+ adc #HCL
+ sta XT
+ ldy #2
+ lda (FP),y
+ sta CN
+ iny
+ lda (FP),y
+ sta CN+1
+ ldy XT
+ lda CN
+ sta (MP),y
+ iny
+ lda CN+1
+ sta (MP),y
+ ldy #0
+ lda (FP),y
+ sta IP
+ iny
+ lda (FP),y
+ sta IP+1
+ jsr xcpy
+ inc XI
+ bne xf6
+ ; guarda o que o chamado cobre
+xf7: lda XB
+ sec
+ adc XSP
+ sta XT
+ tay
+ lda #$08
+ ldx #2
+ jsr xpg
+ ldy XT
+ iny
+ iny
+ lda #$10
+ ldx #1
+ jsr xpg
+ lda XT
+ clc
+ adc #3
+ tay
+ lda #$90
+ ldx XNP
+ jsr xpg
+ lda XT
+ clc
+ adc #3
+ adc XNP
+ tay
+ lda #$68
+ ldx XCM
+ jsr xpg
+ ldx #X_NV3-1
+ ldy #HVEC+X_NV3-1
+xf8: lda X_LIBVEC,x
+ sta (MP),y
+ dey
+ dex
+ bpl xf8
+ ; o chamado comeca com as vagas de saida dos paragrafos zeradas (como o r_init)
+ lda #0
+ tax
+xf9: sta $0800,x
+ sta $0900,x
+ inx
+ bne xf9
+ ; carrega NOME.COM em $9000 (paginas depois da biblioteca vao direto para $6800)
+ ldy #22
+ lda (S_ENTL),y
+ sta S_CSLO
+ iny
+ lda (S_ENTL),y
+ sta S_CSHI
+ lda XNS
+ beq xler
+ sta S_REML
+ lda #$90
+ sta S_DPG
+ lda #$FF
+ sta S_TRC
+xl1: jsr S_tcs
+ lda S_TRKW
+ cmp S_TRC
+ beq xl2
+ jsr S_srd
+ bne xler
+ jsr S_tcs
+xl2: lda S_DPG
+ cmp #X_LIBPG
+ bcc xl3
+ ldx X_LMVN
+ beq xler
+ sec
+ sbc X_LMVS
+ bcc xler
+ cmp #8
+ bcs xler
+ adc #$68
+xl3: sta S_DSTH
+ jsr S_decode
+ bne xler
+ inc S_DPG
+ dec S_REML
+ beq xl9
+ jsr S_fnext
+ beq xl1
+xler: jsr xdir
+ lda #3
+ jmp xback
+xsig: lda #4
+ jmp xback
+xl9: jsr xdir
+ ldx #3
+xs1: lda X_LSIG,x
+ cmp X_LIBSIG,x
+ bne xsig
+ dex
+ bpl xs1
+ ; modulos que ficaram abaixo da biblioteca -> $6800 (como o LDR)
+ lda X_LMVN
+ beq xm9
+ lda #X_LIBPG
+ sec
+ sbc X_LMVS
+ bcc xm9
+ beq xm9
+ cmp X_LMVN
+ bcc xm1
+ lda X_LMVN
+xm1: tax
+ lda X_LMVS
+ ldy #$68
+ jsr xpg
+xm9: ldx #X_NV3-1
+xm2: lda X_PVEC,x
+ sta X_LIBVEC,x
+ dex
+ bpl xm2
+ ; confere que e subprograma: lgo -> JSR r_init / JMP r_stop / .word cabecalho (JMP corpo / np / descritores)
+ jsr xhdr
+ ldy #3
+ lda (FP),y
+ cmp #$4C
+ bne xnsub
+ iny
+ lda (FP),y
+ cmp #<X_RSTOP
+ bne xnsub
+ iny
+ lda (FP),y
+ cmp #>X_RSTOP
+ bne xnsub
+ ldy #0
+ lda (BP),y
+ cmp #$4C
+ beq xc00
+xnsub: lda #5
+ jmp xback
+ ; argumentos do quadro -> parametros do chamado (o menor tamanho)
+xc00:
+ ldy #3
+ lda (BP),y
+ cmp XN
+ bcc xc0
+ lda XN
+xc0: ldy #HK
+ sta (MP),y
+ sta XT
+ jsr xst0
+xc1: lda XI
+ cmp XT
+ beq xc9
+ jsr xpar
+ jsr xmin
+ ldy #0
+ lda (FP),y
+ sta JP
+ iny
+ lda (FP),y
+ sta JP+1
+ jsr xcpy
+ jsr xnxt
+ jmp xc1
+ ; entra no chamado: o r_ret dele volta (pilha em CSP2) para dentro do XTR
+xc9: lda BP
+ sta X_XJV+1
+ lda BP+1
+ sta X_XJV+2
+ lda XB
+ pha
+ tsx
+ txa
+ sec
+ sbc #4
+ sta CSP2
+ jsr X_XTR
+ pla
+ sta XB
+ sta MP+1
+ lda #0
+ sta MP
+ ; parametros BY REFERENCE do chamado -> quadro
+ jsr xhdr
+ ldy #HK
+ lda (MP),y
+ sta XT
+ jsr xst0
+xr1: lda XI
+ cmp XT
+ beq xr9
+ jsr xmod
+ bne xr2
+ jsr xpar
+ lda IP
+ sta JP
+ lda IP+1
+ sta JP+1
+ ldy #0
+ lda (FP),y
+ sta IP
+ iny
+ lda (FP),y
+ sta IP+1
+ jsr xmin2
+ jsr xcpy
+xr2: jsr xnxt
+ jmp xr1
+xr9: lda #0
+ ; restaura o chamador (A = estado)
+xback: pha
+ ldy #HSP
+ lda (MP),y
+ sec
+ adc XB
+ sta XT
+ lda #$08
+ ldx #2
+ jsr xpgb
+ inc XT
+ inc XT
+ lda #$10
+ ldx #1
+ jsr xpgb
+ inc XT
+ ldy #HNP
+ lda (MP),y
+ pha
+ tax
+ lda #$90
+ jsr xpgb
+ pla
+ clc
+ adc XT
+ sta XT
+ ldy #HCM
+ lda (MP),y
+ tax
+ lda #$68
+ jsr xpgb
+ ldx #X_NV3-1
+ ldy #HVEC+X_NV3-1
+xb1: lda (MP),y
+ sta X_LIBVEC,x
+ dey
+ dex
+ bpl xb1
+ lda #$FF
+ sta TRKC
+ pla
+ pha
+ bne xb9
+ ; quadro -> argumentos BY REFERENCE do chamador
+ ldy #HBP
+ lda (MP),y
+ sta BP
+ iny
+ lda (MP),y
+ sta BP+1
+ ldy #HK
+ lda (MP),y
+ sta XT
+ jsr xst0
+xb2: lda XI
+ cmp XT
+ beq xb9
+ jsr xmod
+ bne xb3
+ jsr xarg
+ ldy #0
+ lda (FP),y
+ sta JP
+ iny
+ lda (FP),y
+ sta JP+1
+ jsr xmin2
+ jsr xcpy
+xb3: jsr xnxt
+ jmp xb2
+xb9: ldy #0
+ lda (MP),y
+ sta PLIM
+ pla
+ rts
+; ---- auxiliares
+; xpgb: X paginas do quadro (pagina XT) para a pagina A
+xpgb: tay
+ lda XT
+ sta IP+1
+ sty JP+1
+ jmp xpg1
+; xpg: X paginas da pagina A para a pagina Y
+xpg: sta IP+1
+ sty JP+1
+xpg1: lda #0
+ sta IP
+ sta JP
+ txa
+ beq xp9
+ tax
+xp1: ldy #0
+xp2: lda (IP),y
+ sta (JP),y
+ iny
+ bne xp2
+ inc IP+1
+ inc JP+1
+ dex
+ bne xp1
+xp9: rts
+; xcpy: CN bytes de (IP) para (JP); IP e JP andam
+xcpy: ldy #0
+xy1: lda CN
+ ora CN+1
+ beq xy9
+ lda (IP),y
+ sta (JP),y
+ inc IP
+ bne xy2
+ inc IP+1
+xy2: inc JP
+ bne xy3
+ inc JP+1
+xy3: lda CN
+ bne xy4
+ dec CN+1
+xy4: dec CN
+ jmp xy1
+xy9: rts
+; xarg: FP = descritor do argumento XI do chamador (bloco em BP); A = modo
+xarg: lda XI
+ asl a
+ adc XI
+ adc #3
+ tay
+ lda (BP),y
+ sta FP
+ iny
+ lda (BP),y
+ sta FP+1
+ iny
+ lda (BP),y
+ rts
+; xhdr: FP = inicio do chamado (palavra do lgo); BP = cabecalho (palavra em FP+6)
+xhdr: lda X_LGOP
+ sta FP
+ lda X_LGOP+1
+ sta FP+1
+ ldy #6
+ lda (FP),y
+ sta BP
+ iny
+ lda (FP),y
+ sta BP+1
+ rts
+; xpar: FP = descritor do parametro XI do chamado (cabecalho em BP)
+xpar: lda XI
+ asl a
+ adc #4
+ tay
+ lda (BP),y
+ sta FP
+ iny
+ lda (BP),y
+ sta FP+1
+ rts
+; xst0: XI = 0, IP = inicio da passagem no quadro
+xst0: lda #0
+ sta XI
+ sta IP
+ sta XOL
+ ldx XB
+ inx
+ stx IP+1
+ stx XOH
+ rts
+; xnxt: proximo argumento: XI+1, IP = XO + tamanho do chamador
+xnxt: lda XI
+ asl a
+ adc #HCL
+ tay
+ lda (MP),y
+ clc
+ adc XOL
+ sta XOL
+ sta IP
+ iny
+ lda (MP),y
+ adc XOH
+ sta XOH
+ sta IP+1
+ inc XI
+ rts
+; xmin: CN = menor tamanho (chamador, chamado) e guarda em HML; xmin2: CN = o guardado
+xmin: lda XI
+ asl a
+ adc #HCL
+ tay
+ lda (MP),y
+ sta CN
+ iny
+ lda (MP),y
+ sta CN+1
+ ldy #3
+ lda (FP),y
+ cmp CN+1
+ bcc xn5
+ bne xn6
+ dey
+ lda (FP),y
+ cmp CN
+ bcs xn6
+xn5: ldy #2
+ lda (FP),y
+ sta CN
+ iny
+ lda (FP),y
+ sta CN+1
+xn6: lda XI
+ asl a
+ adc #HML
+ tay
+ lda CN
+ sta (MP),y
+ iny
+ lda CN+1
+ sta (MP),y
+ rts
+xmin2: lda XI
+ asl a
+ adc #HML
+ tay
+ lda (MP),y
+ sta CN
+ iny
+ lda (MP),y
+ sta CN+1
+ rts
+xmod: lda XI
+ clc
+ adc #HMD
+ tay
+ lda (MP),y
+ rts
+; xnam: S_FNAME = nome do bloco + .COM
+xnam: ldy #0
+ lda (BP),y
+ sta IP
+ iny
+ lda (BP),y
+ sta IP+1
+ ldy #0
+xa1: lda (IP),y
+ cmp #$A0
+ beq xa2
+ sta S_FNAME,y
+ iny
+ cpy #11
+ bne xa1
+xa2: ldx #0
+xa3: lda xcom,x
+ sta S_FNAME,y
+ iny
+ inx
+ cpx #4
+ bne xa3
+ lda #$A0
+xa4: sta S_FNAME,y
+ iny
+ cpy #20
+ bne xa4
+ rts
+xcom: .asc ".COM"
+; xdir: volta para a pasta atual (igual ao frdir do mod_fst)
+xdir: lda S_CWL
+ cmp S_DESL
+ bne xd4
+ lda S_CWH
+ cmp S_DESH
+ beq xdx
+xd4: lda S_DESL
+ ora S_DESH
+ beq xd5
+ ldy #19
+xd6: lda S_CWN,y
+ sta S_FNAME,y
+ dey
+ bpl xd6
+ lda #1
+ jsr S_fchdir
+ beq xdx
+xd5: lda #0
+ jsr S_fchdir
+ lda #0
+ sta S_DESL
+ sta S_DESH
+ lda #$A0
+ sta S_CWN
+xdx: rts
 poolb:

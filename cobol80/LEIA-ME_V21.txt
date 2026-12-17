@@ -1,0 +1,70 @@
+COBOL-80 V2.1 PARA TK-DOS 4 - CALL DO DISCO (17/12/2026)
+=========================================================
+
+O QUE MUDOU
+- CALL "NOME" agora carrega NOME.COM do disco na hora da chamada.
+  Antes o subprograma precisava estar no mesmo .COM do principal, e
+  programas com varios subprogramas davam PROGRAMA GRANDE DEMAIS.
+- Um subprograma compilado sozinho (PROCEDURE DIVISION USING ...) agora
+  e gravado como NOME.COM:
+    SUBPROGRAMA SEM ERROS: NOME.COM
+     (PARA CALL DO DISCO)
+  Se ele for grande demais para rodar sozinho, aparece:
+    SUBPROGRAMA GRANDE DEMAIS
+    NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA
+  e ele continua entrando no .COM do principal, como na V2.0.
+- Passagem de parametros BY REFERENCE e BY CONTENT, CALL dentro de
+  subprograma, ON EXCEPTION e NOT ON EXCEPTION.
+
+COMO USAR (o exemplo PRIN, SUBA e SUBB esta no DISCO4)
+1. Compile primeiro os subprogramas:  COBOL SUBA   COBOL SUBB
+2. Depois o principal:                COBOL PRIN
+3. Rode o principal:                  PRIN
+Na hora de compilar o principal, para cada CALL "NOME":
+- existe NOME.COM no disco -> CALL do disco (o NOME.COM e lido na hora);
+- nao existe NOME.COM mas existe NOME.CBL -> o subprograma entra no
+  mesmo .COM, como na V2.0;
+- nao existe nenhum dos dois -> CALL do disco (o NOME.COM tem que
+  existir quando o programa rodar).
+O NOME.COM e procurado no drive atual e no PATH.
+
+REGRAS DO CALL DO DISCO
+- A WORKING-STORAGE do subprograma volta ao valor inicial a cada CALL.
+- STOP RUN dentro do subprograma termina o programa inteiro
+  (use GOBACK ou EXIT PROGRAM para voltar ao principal).
+- Rodar o subprograma direto no A> so termina, sem fazer nada.
+- Erros na hora do CALL (sem ON EXCEPTION o programa para com a
+  mensagem; com ON EXCEPTION roda o bloco da excecao):
+    SUBPROGRAMA NAO ACHADO: NOME
+    MEMORIA CHEIA NO CALL DE NOME
+    ERRO DE LEITURA NO CALL DE NOME
+    COBRT.LIB DE OUTRA VERSAO EM NOME
+    NAO E SUBPROGRAMA: NOME
+- O COBFIL.LIB tem que estar no disco (ele faz a carga).
+
+RECOMPILE
+- O COBRT.LIB mudou: programas compilados na V2.0 precisam ser
+  compilados de novo. Os .COM do banco (DISCO6) ja vieram recompilados.
+
+DISCOS
+- Os 6 discos sao os da entrega_m20 (TK-DOS 4 versao q) com o
+  COBOL-80 V2.1 no lugar da V2.0. BASICDOS.SYS e os demos continuam.
+- Novo DISCO7_TRABALHO: igual ao DISCO1, sem os 4 exemplos .CBL, para
+  compilar programas grandes. Tem 20.480 bytes livres.
+- O compilador ficou 2.304 bytes maior (CALL do disco), entao cada disco
+  com o compilador tem 2.304 bytes livres a menos que na V2.0.
+  Exemplo: o PROG045A (8.331 bytes compilado) nao cabe mais no DISCO1;
+  no DISCO7 ele compila e sobram 1.280 bytes.
+- Livres (bytes): DISCO1 16.896, DISCO2 13.312, DISCO3 14.336,
+  DISCO4 13.056, DISCO5 8.704, DISCO6 27.904, DISCO7 20.480.
+- Programas que usam CALL ficaram 530 a 630 bytes maiores.
+- Tudo testado so no simulador.
+
+REGRESSAO (so no simulador, comparada com a V2.0)
+- Coboldicas (80): nenhum perdido; 5 a mais compilam (CALL do disco).
+- Internet (576): 152 -> 163. O 0369 (variadic) dava SUBPROGRAMA SEM ERROS
+  porque a V2.0 nao conferia a PROCEDURE DIVISION do subprograma; a V2.1
+  confere e para em DELIMITED REPEATED (extensao do GnuCOBOL, nunca suportada).
+- Testes do manual Microsoft (70): 67 iguais; M17, M18 e M43 agora compilam
+  (o subprograma chamado nao esta no disco do teste).
+- PROG023A e PROG40, discos 1 a 4 e edicao em ingles: mesma saida.

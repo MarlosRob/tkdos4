@@ -58,7 +58,7 @@ def build(verbose=True):
     ceq=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(cs.items()) if not k.startswith('_LB'))
     sdefs=''.join(l+'\n' for l in pre.split('\n') if re.match(r'S_[A-Za-z0-9_]+\s*=',l))
     for fn,bit,ents in MODS:
-        msrc=ceq+(sdefs if fn=='mod_fst.asm' else '')+rd(fn)
+        msrc=ceq+(sdefs if fn in ('mod_fst.asm','mod_dcl.asm') else '')+rd(fn)
         dupchk(msrc,fn)
         (ia,la,sa),_=longbr(msrc,0xA000); (ib,lb_,sb),_=longbr(msrc,0xA100)
         assert len(ia)==len(ib)
@@ -215,7 +215,10 @@ ent: sta $C05B
     assert 0x9000+len(com)<=libbase or True
     assert len(com)<=0x3000,'COBOL.COM passa de 12K: %d'%len(com)
     # biblioteca de arquivos COBFIL.LIB (RAM sob a ROM, $C200)
-    lsrc=pre+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
+    # V2.1: CALL do disco (fxcal no COBFIL.LIB): enderecos do carregador e da biblioteca
+    xeq='X_LMVS = $%04X\nX_LMVN = $%04X\nX_LGOP = $%04X\nX_LSIG = $%04X\nX_PVEC = $%04X\nX_NV3 = %d\nX_LIBVEC = $%04X\nX_LIBPG = $%02X\nX_LIBSIG = $%04X\nX_XTR = $%04X\nX_XJV = $%04X\nX_RSTOP = $%04X\n'%(
+        lds['lmvs'],lds['lmvn'],lds['lgo']+1,lds['lsig'],lds['pvec'],NV3,vbase,libpg,libbase,cs['xtr'],cs['xjv'],cs['r_stop'])
+    lsrc=pre+xeq+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
     (lib,llo,ls),nll=longbr(lsrc,0xC200); assert llo==0xC200 and ls['poolb']<0xF000
     info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)
     if verbose: print('livre: parte A %d, comum %d, fase 2b $%04X-$%04X (livre %d); janela $%04X: bancos %s (livre %s)'%(bs['OVLBEG']-bs['ENDA'],bs['PHBEG']-bs['ENDC'],libbase,libbase+len(p3)-1,winb-libbase-len(p3),winb,[len(b) for b in bimg],[0xC000-winb-len(b) for b in bimg]))

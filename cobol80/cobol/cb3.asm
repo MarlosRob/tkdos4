@@ -522,11 +522,12 @@ finish: lda #K_PROGRAM
  lda #<msubb
  ldx #>msubb
  jsr pstr
- jmp pcr
+ jsr pcr
+ jmp fin0
 SUBAL: .byte 0
 msuba: .asc "SUBPROGRAMA SEM ERROS: "
  .byte 0
-msubb: .asc "NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA"
+msubb: .asc " (PARA CALL DO DISCO)"
  .byte 0
 fin0:
  jsr cpnome
