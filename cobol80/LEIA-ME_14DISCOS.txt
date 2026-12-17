@@ -1,0 +1,42 @@
+COBOL-80 V2.2 PARA TK-DOS 4 - 14 DISCOS COM 40 KB LIVRES (17/12/2026)
+====================================================================
+
+O QUE MUDOU
+- O compilador e o mesmo da V2.2 (COBOL.COM, COBOL.OVL, COBFIL.LIB e
+  COBRT.LIB iguais). So mudou a arrumacao dos discos.
+- Discos com o compilador ficam com: TKDOS4.SYS, BASICDOS.SYS, EDIT,
+  XCOPY, WILD, DATE, TIME, AUTOEXEC.BAT, o compilador e os exemplos.
+  EDIT, DATE e TIME ficam na raiz; esses discos nao tem pasta DOS.
+  O AUTOEXEC.BAT e o mesmo (PATH DOS, DATE, TIME).
+- FORMAT, SCANDISK, DISKCOPY, CHKDSK, LABEL, FREE e MEM, mais os
+  arquivos de teste do DOS (LOTE.BAT, TESTE.BAT, LEIA.TXT, DADOS.BIN,
+  HELLO.COM, LONGO.COM), ficam no disco 14 UTILITARIOS, que nao tem
+  o compilador.
+- O disco proprio do TK-DOS 4 nao mudou.
+
+DISCOS E ESPACO LIVRE (medido com o tk4cli; o DIR no simulador mostra o mesmo)
+  01 BASICO       OLA, CALC, TABUADA, TELA              41.472
+  02 ARQUIVOS_A   AGENDA, ESTOQUE                       41.728
+  03 ARQUIVOS_B   CLIENTES, RELAT                       41.216
+  04 V20_A        NOTAS, DATAS, TEXTO, MODERNO          41.472
+  05 V20_B        NOVOS16, CHAMADA, SOMAR               42.496
+  06 V20_C        NOVOS18, NOVOS20                      41.472
+  07 V20_D        NOVOS17, SUBA, SUBB, PRIN             41.216
+  08 CURSO_A      LICOES 1 A 3                          40.960
+  09 CURSO_B      LICOES 4 E 5                          41.472
+  10 CURSO_C      LICOES 6 E 8 (EX8 + TARIFA)           40.960
+  11 CURSO_D      LICAO 7                               41.984
+  12 BANCO        banco simples (sem compilador)        52.480
+  13 TRABALHO     so o compilador                       45.056
+  14 UTILITARIOS  ferramentas do DOS e testes           79.616
+- O CURSO.TXT de cada disco do curso diz em que disco esta cada licao.
+- Espaco livre de cada disco antes de compilar. Cada .COM gerado ocupa
+  espaco ate ser apagado (DEL).
+
+TESTES (SO NO SIMULADOR, NAO NO TK REAL)
+- Em cada disco: boot (AUTOEXEC com DATE e TIME), EDIT abre e sai,
+  compilar e rodar os exemplos, DIR.
+- Saida dos exemplos dos discos 01 a 07 igual a dos discos 1 a 4 da
+  V2.2. PRIN com SUBA e SUBB compila e roda no disco 07.
+- Os 8 exemplos do curso compilam. O banco abre o menu do CLIENTES.
+- Pede TK 64K.
