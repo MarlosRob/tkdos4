@@ -46,7 +46,7 @@ com arquivos sequenciais, relativos e indexados, tabelas, `INSPECT`/`STRING`/`UN
 controle de tela. Aceita fonte em formato fixo e em formato livre trazido da internet.
 O compilador chama o DOS em endereços fixos, por isso use o compilador e o DOS da mesma entrega.
 
-- Edição em português: programas e guia em `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notas em `cobol80/LEIAME.txt`, `cobol80/LEIA-ME_V22.txt` e `cobol80/LEIA-ME_14DISCOS.txt` (14 discos: exemplos, curso de COBOL em 8 lições, banco simples, disco de trabalho e ferramentas do DOS; cerca de 40 KB livres em cada disco do compilador). Testado no simulador.
+- Edição em português: programas e guia em `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notas em `cobol80/LEIAME.txt`, `cobol80/LEIA-ME_V22.txt` e `cobol80/LEIA-ME_14DISCOS.txt` (14 discos: exemplos, curso de COBOL em 8 lições, banco simples, disco de trabalho e ferramentas do DOS; cerca de 40 KB livres em cada disco do compilador). Os 14 discos prontos (.dsk) estão em `cobol80/discos/`. Testado no simulador.
 - Edição em inglês: mensagens do compilador e da execução em inglês em `cobol80/bin/EN/`, guia `cobol80/bin/COBOL80_TKDOS4_guide_EN.pdf`, notas em `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt` e `cobol80/README_14DISKS_EN.txt`. Monta-se com `LANG_CB=EN` (tabela `cobol80/cobol/lang_en_cb.py`, saída em `cobol80/cobol/en/`). Programa compilado por uma edição precisa do `COBRT.LIB` da mesma edição. Os programas de exemplo mostram os textos em português nas duas edições.
 - Fontes em `cobol80/cobol/`, geradores dos guias em `cobol80/ferramentas/` (`guia_pdf.py`, `guia_pdf_en.py`).
 
