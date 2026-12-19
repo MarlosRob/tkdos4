@@ -45,7 +45,7 @@ sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING`, `
 `SORT`/`MERGE`, `DECLARATIVES`, functions and screen handling. Fixed-format and free-format sources from the internet are accepted.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
 Binaries and guides in `cobol80/bin/` (English edition in `cobol80/bin/EN/`, guide `COBOL80_TKDOS4_guide_EN.pdf`),
-sources in `cobol80/cobol/`, notes in `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt` and `cobol80/README_14DISKS_EN.txt` (14 disks: examples, an 8-lesson COBOL course, a simple bank, a work disk and the DOS tools; about 40 KB free on each compiler disk). The 14 ready-made disk images (.dsk) are in `cobol80/discos/`.
+sources in `cobol80/cobol/`, notes in `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt` and `cobol80/README_14DISKS_EN.txt` (14 disks: examples, an 8-lesson COBOL course, a simple bank, a work disk and the DOS tools; about 40 KB free on each compiler disk). The 14 ready-made disk images (.dsk) are in `cobol80/discos/`; the plain TK-DOS 4 disks (Portuguese and English) are in `discos/`.
 Tested in the simulator; real-TK2000 testing is in progress.
 
 ## TK4DISCO: TK4FS disk images on Windows

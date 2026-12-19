@@ -1,0 +1,13 @@
+TK-DOS 4 (versão q, 16/12/2026) - discos prontos para o TK2000 64K
+
+TKDOS4_2drives.dsk         disco do sistema em português (ferramentas na pasta DOS)
+TKDOS4_2drives_TESTE.dsk   o mesmo disco com arquivos grandes para testes
+TKDOS4_2drives_EN.dsk      disco do sistema em inglês
+TKDOS4_2drives_EN_TEST.dsk disco em inglês com arquivos grandes para testes
+
+Os discos do compilador COBOL-80 estão em cobol80/discos.
+Testado no simulador. MD5 dos discos em MD5SUMS.txt.
+
+TK-DOS 4 (version q, 2026-12-16) - ready-made disk images for the TK2000 64K.
+Portuguese and English system disks, plus test disks with large files.
+The COBOL-80 compiler disks are in cobol80/discos. Tested in the simulator.
