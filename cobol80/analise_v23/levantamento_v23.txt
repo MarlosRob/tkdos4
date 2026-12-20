@@ -1,0 +1,38 @@
+LEVANTAMENTO DO QUE FALTA NA V2.3 (20/12/2026, simulador, so o 1o erro de cada programa)
+687 programas de projetos grandes: 399 compilam, 288 nao.
+
+FORA DO ALCANCE DO TK (37)
+- Fonte maior que o disco do TK: 16
+- COBOL orientado a objeto (CLASS-ID, OBJECT REFERENCE): 8 (todos do livro, cap. 19)
+- Copybook que nao veio com o projeto: 5
+- Chamadas a bibliotecas em C (raylib, SQLite) e POINTER: 5
+- Texto do livro dentro do fonte (cap. 7, listagens 7-1, 7-4, 7-5): 3
+
+MEMORIA DO TK (97): GRANDE DEMAIS 66, TABELA DE NOMES CHEIA 24, COMANDO GRANDE 4,
+SUBPROGRAMAS DEMAIS 3. Exige compilar em partes pelo disco (reprojeto do compilador, 300 mil
+ou mais, risco alto). Nao recomendado agora.
+
+TEM CONSERTO (98 em grupos + 56 casos de 1 programa)
+- Funcao do usuario em conta, EXIT FUNCTION, CALL nome-variavel: 25 .... 35-50 mil
+- Sintaxe pequena (SELECT OPTIONAL, RECORD DELIMITER, COPY "x.cbl", ACCEPT FROM TIME STAMP,
+  START ... OF registro, INITIALIZE REPLACING ... BY ALL, IS GLOBAL, constante 78 em OCCURS/PIC): 25 .. 30-40 mil
+- 88 com VALUE x FALSE y / WHEN SET TO FALSE e nome de condicao com indice: 11 .. 12-18 mil
+- Numeros de sequencia nas colunas 1-6 em formato livre: 8 ...................... 8-12 mil
+- ALTERNATE RECORD KEY (segundo indice no COBFIL, sob a ROM): 8 ................. 40-60 mil
+- typedef (Micro Focus): 7 ...................................................... 15-20 mil
+- Funcoes novas (SUM(ALL), MAX, CHAR, DATE-OF-INTEGER, INTEGER-OF-DATE, SECONDS-PAST-MIDNIGHT): 7 .. 15-25 mil
+- SORT de tabela da WORKING-STORAGE: 4 ........................................... 15-20 mil
+- Programa dentro de programa: 3 ................................................ 25-35 mil
+- Regressao completa + entrega + GitHub/Drive: ................................... 30-40 mil
+Detalhe que pesa no custo: a fase 1 tem 4 bytes livres e a fase 2 tem 24; cada item novo
+precisa antes mover codigo para os bancos (livres 305 a 1.319 bytes cada). Ja esta na conta.
+
+LIVRO DA APRESS (Coughlan): 113 programas, 77 compilam, 36 nao
+- Fora do alcance: 11 (8 orientado a objeto, 3 com texto do livro no fonte)
+- Memoria: 4 (cap. 13 tabelas grandes; 15-3 comando grande demais)
+- Com conserto: 21 (ALTERNATE 6, programa dentro de programa 3, cap. 18 FD a conferir 3,
+  SORT de tabela 2, constante 78 em OCCURS/PIC 2, CHAR e datas 2, 88 com indice 1, GLOBAL 1, CALL variavel 1)
+
+PREVISAO (so o 1o erro foi contado; nas versoes anteriores 35 a 50% dos consertaveis viraram compilaveis)
+- Pacote do livro (21 da Apress): 140-170 mil; Apress de 77 para 85-95.
+- Tudo que tem conserto: 220-280 mil; 687 de 399 para 435-450 e a Apress de 77 para 85-95.
