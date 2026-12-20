@@ -10,9 +10,25 @@ r_fn: jsr nxb
  bne rfn1
  jmp fnrnd
 rfn1: cmp #4
- bne rfn2
+ bne rfn3
  jmp fnord
+rfn3: cmp #11
+ beq fnrem
+ cmp #12
+ bne rfn4
+ jmp fnnum
+rfn4: cmp #13
+ bne rfn2
+ jmp fnrsd
 rfn2: jmp fniod
+; V2.3: REM (a b -> a - b*trunc(a/b), sinal do dividendo)
+fnrem: jsr fndup
+ jsr fndup
+ jsr cdiv
+ jsr setp
+ jsr fni2
+ jsr cmul
+ jmp csub
 ; piso do topo: zera a fracao; negativo com fracao soma 1 ao modulo
 fnint: jsr setp
  ldy #0
@@ -400,3 +416,112 @@ fdv1: lda FNL
 fdv9: lda FNL
  sta FR
  rts
+; V2.3: RANDOM(semente): a semente vira o estado do gerador; tira a semente da pilha e empilha o sorteio
+fnrsd: jsr setp
+ lda #0
+ sta FSDL
+ sta FSDH
+ ldy #36
+frs1: lda (Q1),y
+ eor FSDL
+ asl a
+ sta FSDL
+ lda FSDH
+ rol a
+ adc (Q1),y
+ sta FSDH
+ dey
+ bne frs1
+ lda FSDL
+ ora FSDH
+ bne frs2
+ inc FSDL
+frs2: lda #1
+ sta FSDK
+ ldy #36
+ lda #0
+frs3: sta (Q1),y
+ dey
+ bpl frs3
+ jsr fnrnd
+ jmp cadd
+; V2.3: NUMVAL(campo): espacos, sinal (- ou CR/DB), digitos com ponto decimal -> numero
+NVN: .byte 0
+NVI: .byte 0
+NVD: .byte 0
+NVF: .byte 0
+NVY: .byte 0
+fnnum: jsr nxw
+ sta D1
+ stx D1+1
+ jsr ld1
+ jsr fnpsh
+ lda #0
+ sta NVN
+ sta NVI
+ sta NVF
+ ldy #0
+nva1: cpy LN
+ beq nva3
+ lda (P1),y
+ and #$7F
+ cmp #$2E
+ beq nva3
+ cmp #$30
+ bcc nva2
+ cmp #$3A
+ bcs nva2
+ inc NVI
+nva2: iny
+ bne nva1
+nva3: lda NVI
+ cmp #19
+ bcc nvb0
+ lda #18
+ sta NVI
+nvb0: lda #19
+ sec
+ sbc NVI
+ sta NVD
+ ldy #0
+nvb1: cpy LN
+ beq nvb9
+ lda (P1),y
+ and #$7F
+ cmp #$2D
+ beq nvng
+ cmp #$43
+ beq nvng
+ cmp #$44
+ beq nvng
+ cmp #$2E
+ bne nvb2
+ lda #19
+ sta NVD
+ sta NVF
+ bne nvb5
+nvb2: cmp #$30
+ bcc nvb5
+ cmp #$3A
+ bcs nvb5
+ and #$0F
+ sty NVY
+ ldy NVD
+ cpy #37
+ bcs nvb4
+ ldx NVF
+ bne nvb3
+ cpy #19
+ bcs nvb4
+nvb3: sta (Q1),y
+ inc NVD
+nvb4: ldy NVY
+ jmp nvb5
+nvng: lda #$FF
+ sta NVN
+nvb5: iny
+ bne nvb1
+nvb9: ldy #0
+ lda NVN
+ sta (Q1),y
+ jmp nzs1

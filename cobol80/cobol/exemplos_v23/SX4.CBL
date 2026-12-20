@@ -1,0 +1,21 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SX4.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 PESSOA.
+          05 NOME     PIC X(5) VALUE "MARIA".
+          05 SOBRE    PIC X(4) VALUE "LIMA".
+          05 FONE     PIC X(3) VALUE "999".
+          05 IDADE    PIC 99   VALUE 42.
+       66 NOMECOMP RENAMES NOME THRU SOBRE.
+       66 CONTATO  RENAMES FONE.
+       01 WS_TOTAL#  PIC 9(3) VALUE 7.
+       01 CONTA_2    PIC 9(3) VALUE 5.
+       PROCEDURE DIVISION.
+           DISPLAY "[" NOMECOMP "]".
+           DISPLAY "[" CONTATO "]".
+           MOVE "JOSE SILV" TO NOMECOMP.
+           DISPLAY "[" PESSOA "]".
+           ADD CONTA_2 TO WS_TOTAL#.
+           DISPLAY WS_TOTAL#.
+           STOP RUN.

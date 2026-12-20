@@ -1,0 +1,51 @@
+COBOL-80 V2.3 PARA TK-DOS 4 (20/12/2026)
+========================================
+
+O QUE MUDOU
+- Funcoes em conta: FUNCTION NUMVAL, REM e RANDOM(semente) no meio de
+  COMPUTE, IF e MOVE (ex.: MOVE FUNCTION NUMVAL(X) TO Y). TRIM/UPPER-CASE/LOWER-CASE/REVERSE de nome com indice
+  ou de literal. LENGTH de funcao e de item com indice.
+- RETURN-CODE existe em todo programa (77 RETURN-CODE PIC S9(4) COMP).
+- FUNCTION-ID nome. / PROCEDURE DIVISION ... RETURNING nome. /
+  END FUNCTION nome.: a funcao vira subprograma; o resultado e o
+  ultimo parametro. Quem chama usa CALL "NOME" USING a RETURNING r.
+  A forma r = NOME(a) dentro de conta ainda NAO e aceita (o TK compila
+  cada fonte sozinho e nao conhece o tipo do resultado).
+- FD sem VALUE OF FILE-ID nem ASSIGN 'nome': o arquivo no disco tem o
+  nome do FD (ate 15 letras).
+- START ... KEY >= e GREATER THAN OR EQUAL TO.
+- Pedaco de campo com tamanho em variavel: NOME(1:TAM).
+- INSPECT x CONVERTING "abc" TO "xyz" (so literais, ate 12 letras).
+- EQUALS nas condicoes; CANCEL (aceito e ignorado); ACCEPT x FROM
+  SYSIN/CONSOLE; CALL ... RETURNING.
+- 66 nome RENAMES a [THRU b].
+- # e _ em nomes (WS_TOTAL, CONTA#).
+- COMP/BINARY/COMP-5 com 10 a 18 digitos (guardado como COMP-3; os
+  valores sao os mesmos, so muda o formato na memoria).
+- PROGRAM-ID sem ponto; ADD a TO literal GIVING b; OCCURS m TO n
+  [TIMES] DEPENDING ON x (a tabela fica sempre com o tamanho maximo).
+- Conserto de defeito antigo (V2.2 e antes): campo maior que a memoria
+  (ex.: PIC X(20000)) dava ERRO INTERNO DO COMPILADOR, porque o
+  compilador enchia o campo por cima da COBRT.LIB antes de conferir o
+  tamanho. Agora confere antes e da PROGRAMA GRANDE DEMAIS.
+- COBRT.LIB e COBFIL.LIB sao iguais as da V2.2: programas da V2.2 nao
+  precisam ser recompilados.
+
+TESTES (SO NO SIMULADOR, NAO NO TK REAL)
+- Ver o relatorio da entrega (687 programas de projetos grandes, 576 da
+  internet, Coboldicas, testes MS, PROG023A/PROG40, 14 discos).
+
+O QUE FICOU DE FORA (COM O MOTIVO)
+- ALTERNATE RECORD KEY (8 programas): precisa de um segundo indice por
+  arquivo; os indices ja ocupam a RAM sob a ROM com o COBFIL.
+- Programas grandes demais (62) e TABELA DE NOMES CHEIA (22): a memoria
+  do TK durante a compilacao esta toda ocupada. Dos 62, 36 tem mais de
+  4 KB so de dados (estimado pelo fonte) e 26 nao usam arquivos.
+
+DISCOS (14, MESMA ARRUMACAO DA V2.2)
+- COBOL.COM e COBOL.OVL novos nos discos com o compilador (01 a 11 e
+  13); exemplo novo NOVOS23.CBL no disco 06.
+- O COBOL.OVL cresceu 9 setores; com ele os discos ficariam com 37,6 a
+  40,2 KB livres. Para manter 40 KB ou mais, o XCOPY.COM saiu dos discos
+  com o compilador (continua no disco 14, de utilitarios, e no disco do
+  TK-DOS 4 puro). Livres agora: 43 a 46 KB.

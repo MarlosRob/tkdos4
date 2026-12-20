@@ -1,0 +1,13 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SX5.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 A PIC S9(12) COMP-5 VALUE 123456789012.
+       01 B PIC S9(10)V99 COMP VALUE -1500.25.
+       01 C PIC -(12)9.99.
+       PROCEDURE DIVISION.
+           ADD 1 TO A.
+           DISPLAY A.
+           COMPUTE C = A + B.
+           DISPLAY C.
+           STOP RUN.

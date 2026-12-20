@@ -1,0 +1,19 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. FN2.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 K PIC X(20) VALUE "  12345678901  ".
+       01 TB.
+          05 IT PIC X(6) OCCURS 3 TIMES.
+       01 N PIC 999.
+       PROCEDURE DIVISION.
+           IF FUNCTION LENGTH(FUNCTION TRIM(K)) = 11
+              DISPLAY "ONZE"
+           ELSE
+              DISPLAY "ERRADO"
+           END-IF.
+           MOVE FUNCTION LENGTH(FUNCTION TRIM(K)) TO N.
+           DISPLAY N.
+           MOVE FUNCTION LENGTH(IT(2)) TO N.
+           DISPLAY N.
+           STOP RUN.

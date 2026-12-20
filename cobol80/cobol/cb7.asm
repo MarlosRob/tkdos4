@@ -230,6 +230,11 @@ RFLL: .byte 0
 RFLH: .byte 0
 RFDL: .byte 0
 RFDH: .byte 0
+RFW: .byte 0
+RFWL: .byte 0
+RFWH: .byte 0
+RFQL: .byte 0
+RFQH: .byte 0
 mrfm: .asc "PEDACO DE CAMPO INVALIDO"
  .byte 0
 refmod: lda SP_
@@ -238,6 +243,7 @@ refmod: lda SP_
  sta RFEH
  lda #0
  sta RFV
+ sta RFW
  jsr next
  lda TT
  cmp #T_NUM
@@ -304,8 +310,28 @@ rf3: lda #K_LENGTH
  jsr iskw
  bne rf3a
  jsr lenof
+ ; V2.3: tamanho em nome numerico: o comando grava o valor no descritor (JSR r_calc)
 rf3a: lda TT
- cmp #T_NUM
+ cmp #T_ID
+ bne rf3b
+ jsr symfind
+ bcs rferr
+ ldy #2
+ lda (SP_),y
+ and #7
+ cmp #C_NUM
+ bne rferr
+ inc RFW
+ lda SP_
+ sta RFWL
+ lda SP_+1
+ sta RFWH
+ lda #1
+ sta RFLL
+ lda #0
+ sta RFLH
+ beq rf4
+rf3b: cmp #T_NUM
  bne rferr
  jsr numv16
  bcs rferr
@@ -315,7 +341,7 @@ rf3a: lda TT
  sta RFLH
  ora X0
  beq rferr
- jsr next
+rf4: jsr next
  lda TT
  cmp #T_RP
  bne rferr
@@ -374,7 +400,39 @@ rf6: dec X2
  jsr emit
  lda #0
  jsr emit
- lda RFV
+ lda RFW
+ beq rf7
+ lda OP
+ sta RFQL
+ lda OP+1
+ sta RFQH
+ lda RFDL
+ clc
+ adc #2
+ tay
+ lda RFDH
+ adc #0
+ tax
+ tya
+ jsr emitw
+ lda #2
+ ldx #0
+ jsr emitw
+ lda #C_NUM+$80
+ jsr emit
+ lda #0
+ jsr emit
+ lda #4
+ ldx #0
+ jsr emitw
+ lda RFWL
+ sta W2
+ lda RFWH
+ sta W2+1
+ jsr mkdesc
+ sta RFWL
+ stx RFWH
+rf7: lda RFV
  beq rf8
  lda RFVL
  sta W2
@@ -411,7 +469,27 @@ rf6: dec X2
  ldy #6
  jsr em2
 rf8: jsr rfclo
- lda #2
+ lda RFW
+ beq rf9
+ lda #$20
+ jsr emit
+ lda #<R_r_calc
+ ldx #>R_r_calc
+ jsr emitw
+ lda #1
+ jsr emit
+ lda RFWL
+ ldx RFWH
+ jsr emitw
+ lda #8
+ jsr emit
+ lda RFQL
+ ldx RFQH
+ jsr emitw
+ lda #0
+ tax
+ jsr emitw
+rf9: lda #2
  ldx RFDL
  ldy RFDH
  jmp addop
@@ -527,6 +605,8 @@ bcx: stx EI
  lda EXPB,x
  cmp #12
  beq bcxo
+ cmp #13
+ beq bcxn
  jsr emit
  ldx EI
  lda EXPB,x
@@ -537,10 +617,14 @@ bcx: stx EI
  lda EXPB+1,x
  jsr emit
  jmp bcx9
+bcxn: lda #11
+ jsr emit
+ lda #12
+ bne bcxq
 bcxo: lda #11
  jsr emit
  lda #4
- jsr emit
+bcxq: jsr emit
  ldx EI
 bcxw: lda EXPB+1,x
  tax
@@ -569,6 +653,9 @@ fntab: .byte 7,$49,$4E,$54,$45,$47,$45,$52,1
  .byte 10,$55,$50,$50,$45,$52,$2D,$43,$41,$53,$45,8
  .byte 10,$4C,$4F,$57,$45,$52,$2D,$43,$41,$53,$45,9
  .byte 4,$54,$52,$49,$4D,10
+ .byte 3,$52,$45,$4D,11
+ .byte 6,$4E,$55,$4D,$56,$41,$4C,12
+ .byte 8,$4E,$55,$4D,$56,$41,$4C,$2D,$43,12
  .byte 0
 mfnv: .asc "FUNCTION INVALIDA"
  .byte 0
@@ -650,9 +737,11 @@ fnex: jsr isfn
  rts
 fe0: jsr next
  jsr fnname
+ cmp #11
+ bcs fe1
  cmp #6
  bcs feop
- sta FNI
+fe1: sta FNI
  lda #16
  jsr usem
  lda FNI
@@ -660,8 +749,10 @@ fe0: jsr next
  beq fer
  cmp #4
  beq feo
- ; INTEGER, MOD, INTEGER-OF-DATE: ( argumentos ) ; a funcao sai no )
- jsr fnlp
+ cmp #12
+ beq feo
+ ; INTEGER, MOD, INTEGER-OF-DATE, REM, RANDOM(semente): ( argumentos ) ; a funcao sai no )
+fe2: jsr fnlp
  lda FNI
  ora #$80
  jsr expush
@@ -671,7 +762,17 @@ fe0: jsr next
  sta X7
  clc
  rts
-fer: lda #11
+fer: jsr next
+ lda TT
+ cmp #T_LP
+ php
+ jsr unget
+ plp
+ bne fer1
+ lda #13
+ sta FNI
+ jmp fe2
+fer1: lda #11
  ldx #3
  jsr exout
  jmp fee
@@ -681,7 +782,12 @@ feo: jsr fnlp
  bcc feo1
  jmp fnerr
 feo1: jsr fnrq
+ lda FNI
+ cmp #12
+ beq feo2
  lda #12
+ .byte $2C
+feo2: lda #13
  ldx NOPS
  dex
  jsr exout
@@ -739,315 +845,31 @@ fna4: jsr unget
  rts
 fna9: sec
  rts
-; operando comum que nao e nome definido: FUNCTION REVERSE / LENGTH
+; V2.3: FUNCTION em operando (REVERSE, LENGTH, UPPER-CASE, LOWER-CASE, TRIM) mora no banco 6 (cb13.asm)
 opfn: jsr isfn
  bcc of1
  lda #<mndef
  ldx #>mndef
  jmp cerr
-of1: jsr next
- jsr fnname
- cmp #6
- bcs fnop2
- lda #<mfnx
- ldx #>mfnx
- jmp cerr
-fnop2: cmp #7
- bne fnrev
- ; FUNCTION LENGTH(nome): igual a LENGTH OF nome
- jsr fnlp
- jsr next
- lda TT
- cmp #T_ID
- bne fnerr2
- jsr symfind
- bcs fnerr2
- lda SP_
- pha
- lda SP_+1
- pha
- jsr fnrq
- pla
- sta SP_+1
- pla
- sta SP_
- jsr lo1
- jmp op2a
-fnerr2: jmp fnerr
-; FUNCTION REVERSE(nome): copia invertida num campo de trabalho (ate 255 bytes, sem OCCURS)
-fnrev: sta FNC
- jsr fnlp
- jsr next
- lda TT
- cmp #T_STR
- bne frid
- ; V1.8: TRIM("literal" [LEADING|TRAILING]) feito na compilacao
- lda FNC
- cmp #10
- bne fnerr2
- jsr litval
- jsr fnmd
- jsr fnrq
- lda FNMD
+of1: lda #0
+fnop2: sta FNA
+ lda #K_PROMPT
+ sta TK
+ jsr bkfind
+ jsr bkst2
+ lda FNRC
+ beq of4
  cmp #1
- beq ftl0
-ftt: ldx EVLEN
- cpx #2
- bcc ftl0
- lda EVBUF-1,x
- cmp #$20
- bne ftl0
- dec EVLEN
- bne ftt
-ftl0: lda FNMD
- cmp #2
- beq ftl9
-fls: lda EVLEN
- cmp #2
- bcc ftl9
- lda EVBUF
- cmp #$20
- bne ftl9
- ldx #0
-fls1: lda EVBUF+1,x
- sta EVBUF,x
- inx
- cpx EVLEN
- bne fls1
- dec EVLEN
- bne fls
-ftl9: jmp op4
-frid: cmp #T_ID
- bne fnerr2
- jsr symfind
- bcs fnerr2
- ldy #1
- lda (SP_),y
- cmp #88
- beq fnerr2
- cmp #$FC
- bcs fnerr2
- lda SP_
- sta W2
- lda SP_+1
- sta W2+1
- jsr gext
- bne fnerr2
- ldy #7
- lda (SP_),y
- bne fnerr2
- dey
- lda (SP_),y
- beq fnerr2
- sta FNLN
- ldy #4
- lda (SP_),y
- sta FNSL
- iny
- lda (SP_),y
- sta FNSH
- lda #0
- sta FNMD
- lda FNC
- cmp #10
- bne frq
- jsr fnmd
-frq: jsr fnrq
- lda #0
- sta BLKO
- jsr openblk
- lda OP
- sta FNBL
- lda OP+1
- sta FNBH
- ldx FNLN
-frv1: lda #$20
- jsr emit
- dex
- bne frv1
- lda OP
- sta FNDL
- lda OP+1
- sta FNDH
- lda FNBL
- ldx FNBH
- jsr emitw
- lda FNLN
- ldx #0
- jsr emitw
- lda #C_ALN
- jsr emit
- lda #0
- jsr emit
- lda #0
- tax
- jsr emitw
- jsr rfclo
- lda FNC
- cmp #6
- beq frv
- jsr fntx
- jmp frv9
-frv: ; LDX #0 / LDY #n-1 / LDA orig,Y / STA trab,X / INX / DEY / CPX #n / BNE -12
- lda #$A2
- jsr emit
- lda #0
- jsr emit
- lda #$A0
- jsr emit
- ldx FNLN
- dex
- txa
- jsr emit
- lda #$B9
- jsr emit
- lda FNSL
- ldx FNSH
- jsr emitw
- lda #$9D
- jsr emit
- lda FNBL
- ldx FNBH
- jsr emitw
- lda #$E8
- jsr emit
- lda #$88
- jsr emit
- lda #$E0
- jsr emit
- lda FNLN
- jsr emit
- lda #$D0
- jsr emit
- lda #$F4
- jsr emit
-frv9: lda #2
+ beq of5
+ lda #2
  ldx FNDL
  ldy FNDH
  jmp addop
-fnmd: lda #0
- sta FNMD
- jsr next
- inc FNMD
- lda #K_LEADING
- jsr iskw
- beq frq0
- inc FNMD
- lda #K_TRAILING
- jsr iskw
- beq frq0
- lda #0
- sta FNMD
- jsr unget
-frq0: lda #$22
- ldx FNMD
- beq frq1
- lda #$18
-frq1: sta FNOF
- rts
-; V1.6: UPPER-CASE, LOWER-CASE, TRIM [LEADING|TRAILING]: codigo em linha a partir de modelos
-; ($FF k: 1 S-1, 2 B-1, 3 D+2, 4 n, 5 S, 6 B, 7 n-1, 8 desvio do TRIM; $FF 0 = fim)
-FNC: .byte 0
-FNMD: .byte 0
-FNOF: .byte 0
-tup: .byte $A0,$FF,4,$B9,$FF,1,$C9,$61,$90,6,$C9,$7B,$B0,2,$29,$DF,$99,$FF,2,$88,$D0,$ED,$FF,0
-tlo: .byte $A0,$FF,4,$B9,$FF,1,$C9,$41,$90,6,$C9,$5B,$B0,2,$09,$20,$99,$FF,2,$88,$D0,$ED,$FF,0
-ttA: .byte $A2,0,$BD,$FF,5,$C9,$20,$D0,$11,$E8,$E0,$FF,4,$D0,$F4
- .byte $A9,1,$8D,$FF,3,$A9,$20,$8D,$FF,6,$D0,$FF,8,$FF,0
-ttX: .byte $A2,0,$FF,0
-ttY: .byte $A0,$FF,7,$FF,0
-ttL: .byte $A0,$FF,7,$B9,$FF,5,$C9,$20,$D0,3,$88,$D0,$F6,$FF,0
-ttC: .byte $C8,$8C,$FF,3,$A0,0,$BD,$FF,5,$99,$FF,6,$E8,$C8,$EC,$FF,3,$D0,$F3,$8C,$FF,3,$FF,0
-fntx: lda FNC
- cmp #8
- bne ftx1
- lda #<tup
- ldx #>tup
- jmp fntp
-ftx1: cmp #9
- bne ftx2
- lda #<tlo
- ldx #>tlo
- jmp fntp
-ftx2: lda FNMD
- cmp #2
- beq ftx3
- lda #<ttA
- ldx #>ttA
- jsr fntp
- lda FNMD
- beq ftx4
- lda #<ttY
- ldx #>ttY
- jsr fntp
- jmp ftx5
-ftx3: lda #<ttX
- ldx #>ttX
- jsr fntp
-ftx4: lda #<ttL
- ldx #>ttL
- jsr fntp
-ftx5: lda #<ttC
- ldx #>ttC
-fntp: sta ftl+1
- stx ftl+2
-ft1: jsr ftg
- cmp #$FF
- bne ftem
- jsr ftg
- bne fs0
- rts
-fs0: cmp #4
- bne fs1
- lda FNLN
- jmp ftem
-fs1: cmp #8
- bne fs1b
- lda FNOF
- jmp ftem
-fs1b: cmp #7
- bne fs2
- ldx FNLN
- dex
- txa
- jmp ftem
-fs2: cmp #3
- bne fs3
- lda FNDL
- clc
- adc #2
- pha
- lda FNDH
- adc #0
- tax
- pla
- jmp ftw
-fs3: tay
- and #3
- cmp #1
- bne fs4
- lda FNSL
- ldx FNSH
- jmp fs5
-fs4: lda FNBL
- ldx FNBH
-fs5: cpy #4
- bcs ftw
- sec
- sbc #1
- bcs ftw
- dex
-ftw: jsr emitw
- jmp ft1
-ftem: jsr emit
- jmp ft1
-ftg:
-ftl: lda $FFFF
- inc ftl+1
- bne ftg9
- inc ftl+2
-ftg9: ora #0
- rts
+of4: jmp op4
+of5: jsr lo1
+ jmp op2a
+FNA: .byte 0
+FNRC: .byte 0
 ; C=0 se ha ( aberto na pilha da conta
 hasgp: ldx ESP
 hg1: beq hg9
@@ -1096,3 +918,52 @@ settr: jsr next
  jmp opw
 st8: jmp unget
 
+
+;================= V2.3: palavras fora da tabela na PROCEDURE DIVISION (gancho do lexico, depois de END-x)
+; EQUALS = EQUAL; CANCEL vira Q-RW-Q, comando do banco 3 que aceita e ignora os nomes
+walias: ldx #0
+wal1: lda waltb,x
+ beq wal9
+ stx WALX
+ cmp TL
+ bne wal5
+ ldy #0
+wal2: lda waltb+1,x
+ cmp TB,y
+ bne wal5
+ inx
+ iny
+ cpy TL
+ bne wal2
+ lda waltb+1,x
+ sta TK
+ lda #T_KW
+ sta TT
+wal9: rts
+wal5: ldx WALX
+ lda waltb,x
+ sec
+ adc WALX
+ tax
+ inx
+ jmp wal1
+WALX: .byte 0
+waltb: .byte 6,$45,$51,$55,$41,$4C,$53,K_EQUAL
+ .byte 6,$43,$41,$4E,$43,$45,$4C,K_Q_RW_Q
+ .byte 0
+
+; V2.3: mensagens so da fase 2, tiradas da parte A (abre lugar para # e _ nos nomes)
+mpars: .asc "PARAGRAFOS OU LACOS DEMAIS"
+ .byte 0
+mpar: .asc "ESPERAVA NOME DE PARAGRAFO"
+ .byte 0
+mcond: .asc "CONDICAO INVALIDA"
+ .byte 0
+mexpr: .asc "EXPRESSAO INVALIDA"
+ .byte 0
+
+; V2.3: palavra RETURNING (PROCEDURE DIVISION ... RETURNING nome); Z=1 se o simbolo atual e RETURNING
+isret: lda #<wret
+ ldx #>wret
+ jmp tcmpi
+wret: .byte 9,$52,$45,$54,$55,$52,$4E,$49,$4E,$47

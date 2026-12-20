@@ -81,6 +81,7 @@ cpn8:
  lda #0
  sta SDN
  sta SDIJ
+ sta RCIJ
  jsr next
  lda #<sid
  ldx #>sid
@@ -95,6 +96,11 @@ cpid: lda #K_DIVISION
  jsr next
 cp0: lda #K_PROGRAM_ID
  jsr iskw
+ beq cp00
+ ; V2.3: FUNCTION-ID nome = PROGRAM-ID (funcao do usuario vira subprograma; RETURNING e mais um parametro)
+ lda #<wfid
+ ldx #>wfid
+ jsr tcmpid
  beq cp00
 ; V1.8: AUTHOR/DATE-WRITTEN etc. antes do PROGRAM-ID
  lda TT
@@ -121,10 +127,14 @@ cp0x: jsr nohdr
  jsr unget
  lda #K_PROGRAM_ID
  jsr expkw
-cp00: jsr expper
+; V2.3: ponto depois de PROGRAM-ID opcional (PROGRAM-ID NOME.)
+cp00: jsr next
+ lda TT
+ cmp #T_PER
+ bne cp0a
  jsr next
  lda TT
- cmp #T_ID
+cp0a: cmp #T_ID
  beq cp1
  cmp #T_STR
  beq cp1
@@ -472,11 +482,76 @@ dd2f: cmp #K_LINKAGE
  bne dd3
  jsr sdpr
  bcs dd1j
+ lda #1
+ sta RCIJ
  jmp dws
 dd3: lda #<msec
  ldx #>msec
  jmp cerr
 dnsup: jmp nsup
+; V2.3: 66 nome RENAMES a [THRU b]. = campo alfanumerico do inicio de a ao fim de b (registro ja fechado)
+dren: lda #1
+ jsr dclose
+ jsr next
+ lda TT
+ cmp #T_ID
+ bne drnx
+ jsr symadh
+ lda SP_
+ sta ESYML
+ lda SP_+1
+ sta ESYMH
+ jsr next
+ jsr next
+ jsr rnsym
+ bcs drnx
+ ldy #4
+ jsr drput
+ jsr next
+ lda #K_THRU
+ jsr iskw
+ beq drn1
+ lda #K_THROUGH
+ jsr iskw
+ bne drn2
+drn1: jsr next
+ jsr rnsym
+ bcs drnx
+ jmp drn3
+drn2: jsr unget
+drn3: lda ESYML
+ sta W
+ lda ESYMH
+ sta W+1
+ ldy #4
+ lda X4
+ sec
+ sbc (W),y
+ pha
+ iny
+ lda X5
+ sbc (W),y
+ tax
+ pla
+ ldy #6
+ jsr drput
+ lda #66
+ ldy #1
+ sta (W),y
+ jmp expper
+; grava A/X no simbolo novo (ESYM), bytes Y e Y+1; deixa W apontando para ele
+drput: pha
+ lda ESYML
+ sta W
+ lda ESYMH
+ sta W+1
+ pla
+ sta (W),y
+ iny
+ txa
+ sta (W),y
+ rts
+drnx: jmp dcerr
 dws: lda #1
  sta HSON
  lda #K_SECTION
@@ -512,7 +587,7 @@ de0:
  cmp #50
  bcc de1
  cmp #66
- beq dnsup
+ beq dren
  cmp #88
  bne delv
  jmp s88
@@ -940,6 +1015,7 @@ usg0: ldx #$80
  rts
 usg9: sec
  rts
+wfid: .byte 11,$46,$55,$4E,$43,$54,$49,$4F,$4E,$2D,$49,$44
 tcmpp: sta W
  stx W+1
  ldy #0
@@ -1047,7 +1123,7 @@ dn3c: lda N9
  lda EUSG
  bmi dn3bin
  ; COMP-3: n/2+1 bytes
- lda #64
+dn3p: lda #64
  ora MODX
  sta MODX
  lda N9
@@ -1058,9 +1134,10 @@ dn3c: lda N9
 dn3bin: lda N9
  cmp #10
  bcc dn3b2
- lda #<mcomp9
- ldx #>mcomp9
- jmp cerrn
+ ; V2.3: COMP com 10 a 18 digitos e guardado como COMP-3 (mesmos valores; so o formato na memoria muda)
+ lda #$20
+ sta EUSG
+ bne dn3p
 dn3b2: cmp #5
  lda #2
  bcc dn3l
@@ -1148,7 +1225,17 @@ dn3s9: jsr fdbin
 dn3e: lda #C_ALN
  sta TDD+4
 dn3f:
- lda EVTY
+ ; V2.3: confere o tamanho antes de encher o campo (encher primeiro passava por cima da COBRT.LIB: ERRO INTERNO)
+ lda OP
+ clc
+ adc PLENL
+ lda OP+1
+ adc PLENH
+ bcs dn3g
+ cmp ELIM
+ bcc dn3h
+dn3g: jmp dngrd
+dn3h: lda EVTY
  bne dn4
  lda RDSP
  beq dn3n
@@ -1220,6 +1307,8 @@ dn5x: lda OP
  lda OP+1
  sta W+1
  adc PLENH
+ ; V2.3: campo que passa de $FFFF dava volta no endereco e ERRO INTERNO (PIC X(32760)); agora PROGRAMA GRANDE DEMAIS
+ bcs dngrd
  sta OP+1
  cmp ELIM
  bcc dn6
@@ -2138,14 +2227,25 @@ docc: lda ELVL
  bne docer
  jsr numv16
  bcs docer
- lda X0
+ ; V2.3: OCCURS m TO n [TIMES] [DEPENDING ON nome]: reserva o maximo n
+ jsr next
+ lda #K_TO
+ jsr iskw
+ bne doc0
+ jsr next
+ lda TT
+ cmp #T_NUM
+ bne docer
+ jsr numv16
+ bcs docer
+ jsr next
+doc0: lda X0
  ora X1
  beq docer
  lda X0
  sta EOCCL
  lda X1
  sta EOCCH
- jsr next
  lda #K_TIMES
  jsr iskw
  beq doc1
@@ -2161,6 +2261,16 @@ doc1x: lda TT
  beq doc2
  cmp #K_INDEXED
  beq doc5
+ cmp #K_DEPENDING
+ bne doc9
+dcdp: jsr next
+ lda #K_ON
+ jsr iskw
+ beq dcdp
+ lda TT
+ cmp #T_ID
+ bne docer
+ jmp doc1
 doc9: jsr unget
  jmp dc0
 doc2: jsr next

@@ -374,10 +374,93 @@ ksi12: jsr unget
  jmp opinv
 ksi19: jmp siend
 ; tem de ser REPLACING
-ksi20: lda #K_REPLACING
+ksi20: lda TT
+ cmp #T_ID
+ bne ksi20r
+ lda TL
+ cmp #10
+ bne ksi20r
+ ldx #9
+kcv0: lda TB,x
+ cmp mcnv,x
+ bne ksi20r
+ dex
+ bpl kcv0
+ jmp sconv
+ksi20r: lda #K_REPLACING
  jsr iskw
  beq ksi21
  jmp opinv
+; V2.3: INSPECT campo CONVERTING "abc" TO "xyz" [BEFORE|AFTER ...] = REPLACING ALL "a" BY "x", ALL "b" BY "y"...
+; (uma passada, cada posicao troca no maximo uma vez: igual ao CONVERTING). Ate 12 letras, so literais.
+mcnv: .byte $43,$4F,$4E,$56,$45,$52,$54,$49,$4E,$47
+CVN: .byte 0
+CVI: .byte 0
+CVA: .fill 12,0
+CVB: .fill 12,0
+sconv: jsr next
+ jsr litval
+ bcs cverr
+ lda EVTY
+ cmp #1
+ bne cverr
+ lda EVLEN
+ beq cverr
+ cmp #13
+ bcs cverr
+ sta CVN
+ ldx #0
+cv1: lda EVBUF,x
+ sta CVA,x
+ inx
+ cpx CVN
+ bne cv1
+ lda #K_TO
+ jsr expkw
+ jsr next
+ jsr litval
+ bcs cverr
+ lda EVTY
+ cmp #1
+ bne cverr
+ lda EVLEN
+ cmp CVN
+ bne cverr
+ ldx #0
+cv2: lda EVBUF,x
+ sta CVB,x
+ inx
+ cpx CVN
+ bne cv2
+ jsr baopt
+ lda #0
+ sta CVI
+cv3: ldx CVI
+ lda CVA,x
+ jsr cvlit
+ jsr tpat
+ ldx CVI
+ lda CVB,x
+ jsr cvlit
+ lda NOPS
+ sec
+ sbc #1
+ sta BYI
+ lda #5
+ sta CKND
+ jsr iemc
+ inc CVI
+ lda CVI
+ cmp CVN
+ bne cv3
+ jsr next
+ jmp siend
+cvlit: sta EVBUF
+ lda #1
+ sta EVLEN
+ sta EVTY
+ jmp op4
+cverr: jmp opinv
 ksi21: jsr next
 ksi22: lda #K_CHARACTERS
  jsr iskw

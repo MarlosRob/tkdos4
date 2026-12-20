@@ -22,7 +22,8 @@ bkf2: lda bkno,x
 bkf9: sec
  rts
 bkst: jsr resetops
- lda BANK
+; V2.3: bkst2 = sem zerar a lista de operandos (FUNCTION no meio de um comando)
+bkst2: lda BANK
  pha
  lda BKW
  jsr bkld

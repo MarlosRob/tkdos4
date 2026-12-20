@@ -106,9 +106,10 @@ def build(verbose=True):
     PH3=['cb7.asm','bank.asm']
     BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit'),('DECLARATIVES','sdecl'),('USE','suse')]),
            ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')]),
-           ('cb10.asm',[('STOP','sstop'),('CALL','scall'),('USING','dpsub'),('PROGRAM','dnxu')]),
+           ('cb10.asm',[('STOP','sstop'),('CALL','scall'),('Q_RW_Q','scanc'),('USING','dpsub'),('PROGRAM','dnxu')]),
            ('cb11.asm',[('EVALUATE','seval'),('ALTER','salter'),('DISPLAY','sdispx'),('ACCEPT','sacc')]),
-           ('cb12.asm inj.asm',[('SORT','ssort'),('MERGE','ssort'),('RELEASE','srelz'),('RETURN','sretz')])]
+           ('cb12.asm inj.asm',[('SORT','ssort'),('MERGE','ssort'),('RELEASE','srelz'),('RETURN','sretz')]),
+           ('cb13.asm',[('PROMPT','bfn')])]
     def pooled(t,base):
         lines=t.split('\n'); st=set(m for l in lines for m in re.findall(r'\bst[axy]\s+(\w+)',re.sub(r';.*','',l))); out=[]; n=base
         for l in lines:

@@ -1,0 +1,25 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. FN3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 V PIC X(12) VALUE "  -123.45   ".
+       01 W PIC X(8) VALUE "20261220".
+       01 N PIC S9(5)V99.
+       01 E PIC -(5)9.99.
+       01 S PIC 9(4) VALUE 77.
+       01 R1 PIC 9V9(6).
+       01 R2 PIC 9V9(6).
+       01 C PIC 99 VALUE 17.
+       PROCEDURE DIVISION.
+           COMPUTE N = FUNCTION NUMVAL(V).
+           MOVE N TO E. DISPLAY E.
+           COMPUTE N = FUNCTION NUMVAL(W(7:2)) * 3600.
+           MOVE N TO E. DISPLAY E.
+           COMPUTE N = FUNCTION REM(-17, 5).
+           MOVE N TO E. DISPLAY E.
+           IF FUNCTION REM(C, 2) = 1 DISPLAY "IMPAR" END-IF.
+           COMPUTE R1 = FUNCTION RANDOM(S).
+           COMPUTE R2 = FUNCTION RANDOM(S).
+           IF R1 = R2 DISPLAY "MESMA SEMENTE IGUAL" END-IF.
+           DISPLAY R1.
+           STOP RUN.

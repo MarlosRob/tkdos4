@@ -1,0 +1,16 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. FN4.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 V PIC X(10) VALUE " 42.5".
+       01 N PIC 999V9.
+       01 S PIC 9(4) VALUE 9.
+       01 T PIC 9V9(4).
+       PROCEDURE DIVISION.
+           MOVE FUNCTION NUMVAL(V) TO N.
+           DISPLAY N.
+           MOVE FUNCTION RANDOM(S) TO T.
+           DISPLAY T.
+           MOVE FUNCTION REM(17 5) TO N.
+           DISPLAY N.
+           STOP RUN.

@@ -72,7 +72,7 @@ SUBA2: .byte 0
 msgr2: .byte $8D
  .asc "NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA"
  .byte $8D,0
-mban: .asc "COBOL-80 PARA TK-DOS 4  V2.2"
+mban: .asc "COBOL-80 PARA TK-DOS 4  V2.3"
  .byte $8D,0
 mcomp: .asc "COMPILANDO "
  .byte 0
@@ -98,15 +98,7 @@ mgrd: .asc "PROGRAMA GRANDE DEMAIS"
  .byte 0
 mnum: .asc "LITERAL NUMERICO INVALIDO"
  .byte 0
-mpars: .asc "PARAGRAFOS OU LACOS DEMAIS"
- .byte 0
-mpar: .asc "ESPERAVA NOME DE PARAGRAFO"
- .byte 0
 mpndef: .asc "PARAGRAFO NAO DEFINIDO"
- .byte 0
-mcond: .asc "CONDICAO INVALIDA"
- .byte 0
-mexpr: .asc "EXPRESSAO INVALIDA"
  .byte 0
 mnsup: .asc "AINDA NAO SUPORTADO"
  .byte 0

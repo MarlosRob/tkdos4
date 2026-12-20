@@ -1,0 +1,33 @@
+      * NOVOS23: o que a V2.3 aceita a mais
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID NOVOS23.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 PESSOA.
+          05 NOME     PIC X(5) VALUE "MARIA".
+          05 SOBRE    PIC X(4) VALUE "LIMA".
+          05 IDADE    PIC 99   VALUE 42.
+       66 NOMECOMP RENAMES NOME THRU SOBRE.
+       01 WS_TOTAL   PIC 9(3) VALUE 7.
+       01 GRANDE     PIC S9(12) COMP VALUE 123456789012.
+       01 TXT        PIC X(12) VALUE "BANANA SPLIT".
+       01 TAM        PIC 99 VALUE 6.
+       01 VALOR      PIC X(8) VALUE "-123.45".
+       01 NUM        PIC -(5)9.99.
+       01 RESTO      PIC 99.
+       PROCEDURE DIVISION.
+           DISPLAY "RENAMES: " NOMECOMP.
+           ADD 5 TO WS_TOTAL.
+           DISPLAY "NOME COM _: " WS_TOTAL.
+           ADD 1 TO GRANDE.
+           DISPLAY "COMP 12 DIGITOS: " GRANDE.
+           DISPLAY "PEDACO (1:TAM): " TXT(1:TAM).
+           INSPECT TXT CONVERTING "AN" TO "EM".
+           DISPLAY "CONVERTING: " TXT.
+           COMPUTE NUM = FUNCTION NUMVAL(VALOR) * 2.
+           DISPLAY "NUMVAL X 2: " NUM.
+           COMPUTE RESTO = FUNCTION REM(17 5).
+           IF RESTO EQUALS 2 DISPLAY "REM(17 5) = 2".
+           MOVE 3 TO RETURN-CODE.
+           DISPLAY "RETURN-CODE: " RETURN-CODE.
+           STOP RUN.

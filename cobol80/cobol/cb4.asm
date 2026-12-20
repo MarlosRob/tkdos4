@@ -41,8 +41,10 @@ dpm: jsr next
  ; lgo -> JSR r_init / JMP r_stop (rodar sozinho so para) / .word cabecalho de entrada (JMP corpo / np / descritores)
  lda #K_USING
  jsr iskw
+ beq dpmu
+ jsr isret
  bne dpm0
- inc SUBAL
+dpmu: inc SUBAL
  inc SUBA2
  lda OP
  sta LGOP
@@ -151,6 +153,8 @@ pl2: lda #K_END
 pl2q: lda #K_PROGRAM
  jsr iskw
  beq pl2p
+ jsr isfn
+ bcc pl2p
  jmp slerr
 pl2p: jmp pend
 pl2e: jsr unget
@@ -729,7 +733,7 @@ ecl5: lda ENCK
  beq ecl6
  dex
  bpl ecl5
-ecl9: rts
+ecl9: jmp walias
 ecl6: sta TK
  lda #T_ENDX
  sta TT
@@ -1638,7 +1642,10 @@ sadd: jsr srcs
  jsr iskw
  beq adg
  jmp opinv
-add1: jsr tgts
+; V2.3: ADD a TO literal/ZERO GIVING b
+add1: jsr litb
+ bcc ad2
+ jsr tgts
  jsr next
  lda #K_GIVING
  jsr iskw

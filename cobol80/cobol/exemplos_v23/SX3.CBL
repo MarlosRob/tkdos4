@@ -1,0 +1,19 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SX3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 A PIC 99 VALUE 7.
+       01 B PIC 99 VALUE 7.
+       01 S PIC X(12) VALUE "BANANA NOYES".
+       01 T PIC X(5).
+       PROCEDURE DIVISION.
+           IF A EQUALS B DISPLAY "IGUAL" END-IF.
+           IF S(1:6) EQUALS "BANANA" DISPLAY "IGUAL2".
+           INSPECT S CONVERTING "ABN" TO "xyz".
+           DISPLAY "[" S "]".
+           INSPECT S CONVERTING 'NOYES' TO 'noyes' AFTER INITIAL " ".
+           DISPLAY "[" S "]".
+           CANCEL "SUBPROG" "OUTRO".
+           ACCEPT T FROM SYSIN.
+           DISPLAY "LIDO " T.
+           STOP RUN.

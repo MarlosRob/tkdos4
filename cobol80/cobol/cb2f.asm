@@ -13,6 +13,7 @@ FDML: .byte 0
 FDMH: .byte 0
 FDLB: .byte 0
 FDID: .byte 0
+FDSP: .word 0
 PNDL: .byte 0
 PNDH: .byte 0
 PNDB: .fill 320,0
@@ -21,7 +22,6 @@ mfsel: .asc "SELECT INVALIDO"
  .byte 0
 mfarq: .asc "ARQUIVO SEM SELECT"
  .byte 0
-mfid: .asc "VALUE OF FILE-ID REQUIRED"
  .byte 0
 mfdsk: .asc "INDEXED/RELATIVE REQUIRES DISK ASSIGNMENT"
  .byte 0
@@ -543,7 +543,11 @@ fdent: jsr fdend
 fde1: lda #<mfarq
  ldx #>mfarq
  jmp cerr
-fde2: ldy #4
+fde2: lda SP_
+ sta FDSP
+ lda SP_+1
+ sta FDSP+1
+ ldy #4
  lda (SP_),y
  sta FCBL
  iny
@@ -646,9 +650,26 @@ fdc9: lda SDFL
  ldy #22
  lda (W2),y
  bne fdc9a
- lda #<mfid
- ldx #>mfid
- jmp cerr
+ ; V2.3: sem VALUE OF FILE-ID nem ASSIGN 'nome': o arquivo no disco tem o nome do FD (ate 15 letras)
+ lda FDSP
+ sta W
+ lda FDSP+1
+ sta W+1
+ ldy #12
+ lda (W),y
+ cmp #16
+ bcc fdcn1
+ lda #15
+fdcn1: sta EVLEN
+ ldx #0
+fdcn2: cpx EVLEN
+ beq fdcn3
+ iny
+ lda (W),y
+ sta EVBUF,x
+ inx
+ bne fdcn2
+fdcn3: jsr fidst
 fdc9a:
  ; V2.0: LABEL RECORDS OMITTED num arquivo de disco e aceito (COBOL-85 trata como STANDARD)
 fdc9b: lda OP

@@ -19,8 +19,6 @@ mpic77: .asc "FALTA A PICTURE"
  .byte 0
 musg: .asc "COMP SO EM ITEM NUMERICO"
  .byte 0
-mcomp9: .asc "COMP: NO MAXIMO 9 DIGITOS"
- .byte 0
 mdig: .asc "MAIS DE 18 DIGITOS"
  .byte 0
 mocc: .asc "OCCURS INVALIDO"
@@ -152,11 +150,12 @@ is9: lda #1
  rts
 ; primeira secao de dados depois dos SD: gera os itens escondidos de cada SD
 sdws: lda SDN
- beq sw9
+ beq swr
  lda SDIJ
- bne sw9
+ bne swr
  inc SDIJ
  jsr minit
+ jsr swrc
 sw0: lda #0
  sta MDIG
 sw1: inc MDIG
@@ -172,7 +171,22 @@ sw1: inc MDIG
  cmp SDN
  bcc sw1
  jmp mgo
+; V2.3: RETURN-CODE (77 S9(4) COMP) gerado no inicio da primeira WORKING-STORAGE/LOCAL-STORAGE
+swr: lda RCIJ
+ bne sw9
+ jsr minit
+ jsr swrc
+ jmp mgo
+swrc: lda RCIJ
+ bne sw9
+ inc RCIJ
+ lda #<trcw
+ ldx #>trcw
+ jmp mstr
 sw9: rts
+RCIJ: .byte 0
+trcw: .asc "77 RETURN-CODE PIC S9(4) COMP.|"
+ .byte 0
 ; V2.0: SD sem WORKING-STORAGE (o fonte vai da FILE SECTION para a PROCEDURE ou LINKAGE):
 ; gera "WORKING-STORAGE SECTION." com os itens escondidos antes da palavra atual. C=1 se gerou
 sdpr: lda SDN
@@ -185,6 +199,7 @@ sdpr: lda SDN
  lda #<twsh
  ldx #>twsh
  jsr mstr
+ jsr swrc
  jsr sw0
  sec
  rts

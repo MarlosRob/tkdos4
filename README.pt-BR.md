@@ -40,13 +40,13 @@ O TK-DOS 4 usa um sistema de arquivos próprio, chamado **TK4FS**, no formato pa
 
 ## COBOL-80 para TK-DOS 4
 
-A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **2.2**, 17/12/2026,
+A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **2.3**, 20/12/2026,
 montado com o TK-DOS 4 versão p; precisa de TK2000 com 64K). Ele compila fontes `.CBL` no próprio TK e gera programas `.COM`,
 com arquivos sequenciais, relativos e indexados, tabelas, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, subprogramas com `CALL`, `SORT`/`MERGE`, `DECLARATIVES`, funções e
 controle de tela. Aceita fonte em formato fixo e em formato livre trazido da internet.
 O compilador chama o DOS em endereços fixos, por isso use o compilador e o DOS da mesma entrega.
 
-- Edição em português: programas e guia em `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notas em `cobol80/LEIAME.txt`, `cobol80/LEIA-ME_V22.txt` e `cobol80/LEIA-ME_14DISCOS.txt` (14 discos: exemplos, curso de COBOL em 8 lições, banco simples, disco de trabalho e ferramentas do DOS; cerca de 40 KB livres em cada disco do compilador). Os 14 discos prontos (.dsk) estão em `cobol80/discos/`; os discos do TK-DOS 4 puro (português e inglês) estão em `discos/`. Testado no simulador.
+- Edição em português: programas e guia em `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notas em `cobol80/LEIAME.txt`, `cobol80/LEIA-ME_V22.txt`, `cobol80/LEIA-ME_V23.txt` e `cobol80/LEIA-ME_14DISCOS.txt` (14 discos: exemplos, curso de COBOL em 8 lições, banco simples, disco de trabalho e ferramentas do DOS; 43 a 46 KB livres em cada disco do compilador; na V2.3 o XCOPY fica só no disco 14). Os 14 discos prontos (.dsk) estão em `cobol80/discos/`; os discos do TK-DOS 4 puro (português e inglês) estão em `discos/`. Testado no simulador.
 - Edição em inglês: mensagens do compilador e da execução em inglês em `cobol80/bin/EN/`, guia `cobol80/bin/COBOL80_TKDOS4_guide_EN.pdf`, notas em `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt` e `cobol80/README_14DISKS_EN.txt`. Monta-se com `LANG_CB=EN` (tabela `cobol80/cobol/lang_en_cb.py`, saída em `cobol80/cobol/en/`). Programa compilado por uma edição precisa do `COBRT.LIB` da mesma edição. Os programas de exemplo mostram os textos em português nas duas edições.
 - Fontes em `cobol80/cobol/`, geradores dos guias em `cobol80/ferramentas/` (`guia_pdf.py`, `guia_pdf_en.py`).
 

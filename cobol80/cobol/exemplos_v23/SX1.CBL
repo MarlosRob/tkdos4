@@ -1,0 +1,14 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID SX1.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N PIC 9(3) VALUE 3.
+       01 R PIC 9(4).
+       01 TB.
+          05 IT PIC X(4) OCCURS 1 TO 10 TIMES DEPENDING ON N.
+       PROCEDURE DIVISION.
+           ADD 8 TO ZERO GIVING R.
+           DISPLAY R.
+           MOVE "ABCD" TO IT(10).
+           DISPLAY IT(10).
+           STOP RUN.

@@ -415,14 +415,30 @@ qst1: lda TT
  bne qst3
 qst2: lda #1
  sta FOPM
-qst3: lda #<fthan
- ldx #>fthan
- jsr fskip
- jsr next
- jmp qst10
+; V2.3: aceita tambem >= e GREATER THAN OR EQUAL TO (= NOT LESS THAN)
+qst3: jsr next
+ lda TT
+ cmp #T_EQ
+ beq qst4
+ cmp #T_KW
+ bne qst8
+ lda TK
+ cmp #K_EQUAL
+ beq qst4
+ ldx #3
+qst5: cmp fthan,x
+ beq qst3
+ dex
+ bpl qst5
+qst8: jmp qst10
+qst4: lda FOPM
+ cmp #1
+ bne qst3
+ inc FOPM
+ bne qst3
 qst9: jsr unget
 qst10: lda FOPM
  jsr tpb
  jsr fphrase
  jmp femit
-fthan: .byte K_THAN,K_TO,K_EQUAL,0
+fthan: .byte K_THAN,K_TO,K_OR,K_IS,0

@@ -82,6 +82,9 @@ scf6: lda W2
  jsr next
  lda #K_USING
  jsr iskw
+ beq sc4
+ ; V2.3: CALL ... [USING ...] RETURNING nome: o resultado vai como ultimo parametro (por referencia), como no FUNCTION-ID
+ jsr isret
  bne sc8
 sc4: jsr next
  lda #K_BY
@@ -91,7 +94,12 @@ sc4: jsr next
 sc5: lda TT
  cmp #T_ID
  bne sc6
- lda #<wref
+ jsr isret
+ bne sc5a
+ lda #0
+ sta SCMD
+ jmp sc4
+sc5a: lda #<wref
  ldx #>wref
  jsr tcmp
  bne sc5b
@@ -350,8 +358,13 @@ dpsub: jsr resetops
  jsr next
  lda #K_USING
  jsr iskw
+ beq dps1
+ jsr isret
  bne dps3
 dps1: jsr next
+ ; V2.3: RETURNING nome (FUNCTION-ID): o resultado e mais um parametro por referencia, o ultimo
+ jsr isret
+ beq dps1
  ; V2.2: USING BY REFERENCE / BY CONTENT no cabecalho do subprograma (a V2.1 dava FALTA O PONTO (BY))
  lda #K_BY
  jsr iskw
@@ -511,6 +524,15 @@ xf4: sta S_FNAME,y
  rts
 xmcom: .asc ".COM"
 ; V2.2: STOP veio da fase 2 para este banco (abriu espaco para a chave dos nomes)
+; V2.3: CANCEL nome|"literal"... (o lexico troca CANCEL por Q-RW-Q): aceito e ignorado
+; (os subprogramas do TK ficam no .COM ou sao lidos do disco a cada CALL; nao ha o que liberar)
+scanc: jsr next
+ lda TT
+ cmp #T_STR
+ beq scanc
+ cmp #T_ID
+ beq scanc
+ jmp unget
 sstop: lda GBF
  beq sst1
  lda #0

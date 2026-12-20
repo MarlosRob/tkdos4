@@ -1070,6 +1070,11 @@ wchr: cmp #$61
  rts
 wc1: cmp #$2D
  beq wcok
+ ; V2.3: # e _ tambem fazem parte de nomes (GnuCOBOL, Micro Focus)
+ cmp #$5F
+ beq wcok
+ cmp #$23
+ beq wcok
  cmp #$30
  bcc wcno
  cmp #$3A
@@ -1184,6 +1189,32 @@ wdi3: lda #T_ID
  sta TT
  rts
 mgob: .byte $47,$4F,$42,$41,$43,$4B
+; V2.3 RENAMES (usado pela fase 1): nome atual -> SP_; A/X = endereco, X4/X5 = fim; C=1 se nao e nome definido
+rnsym: lda TT
+ cmp #T_ID
+ bne rns9
+ jsr symfind
+ bcs rns9
+ ldy #4
+ lda (SP_),y
+ ldy #6
+ clc
+ adc (SP_),y
+ sta X4
+ ldy #5
+ lda (SP_),y
+ ldy #7
+ adc (SP_),y
+ sta X5
+ ldy #5
+ lda (SP_),y
+ tax
+ dey
+ lda (SP_),y
+ clc
+ rts
+rns9: sec
+ rts
 GBF: .byte 0
 ; numero: X em LB, Y em TB: digitos [. digitos]
 numsc: lda #0

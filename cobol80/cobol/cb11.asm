@@ -296,7 +296,18 @@ ksa5: jsr operand
  ldx #>sdow
  jsr tcmpi
  beq ksadw
+ ; V2.3: ACCEPT x FROM SYSIN / CONSOLE = ACCEPT x (teclado)
+ lda #<ssysi
+ ldx #>ssysi
+ jsr tcmpi
+ beq ksa6a
+ lda #<scons
+ ldx #>scons
+ jsr tcmpi
+ beq ksa6a
  jmp opinv
+ssysi: .byte 5,$53,$59,$53,$49,$4E
+scons: .byte 7,$43,$4F,$4E,$53,$4F,$4C,$45
 ksadw: lda #5
  sta ADK
 ksa7: jsr adyy
@@ -327,7 +338,7 @@ ksaw: lda OPL,x
  bpl ksaw
  jmp sm4
 ksa6: jsr unget
- lda #0
+ksa6a: lda #0
  sta AOP
  jsr pclau
  lda CLF
