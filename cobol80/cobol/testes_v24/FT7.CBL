@@ -1,0 +1,16 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. FT7.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 TAB VALUE "FAFFF".
+          05 PORTA PIC X OCCURS 5.
+             88 ABERTA VALUE "A".
+       01 I PIC 9 VALUE 2.
+       PROCEDURE DIVISION.
+           IF ABERTA(2) DISPLAY "IF LIT OK".
+           IF ABERTA(I) DISPLAY "IF VAR OK".
+           SET ABERTA(4) TO TRUE.
+           DISPLAY "TAB " TAB.
+           SET ABERTA(I) TO TRUE.
+           DISPLAY "TAB " TAB.
+           STOP RUN.

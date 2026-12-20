@@ -24,7 +24,9 @@ QL = $0E2D
 QH = $0E2E
 R_SZF = $0FA1
 ; ================= Fase 2 (PROCEDURE DIVISION): carregada em PHBEG por gproc
-dproc: lda #<endcls
+dproc: lda #0
+ sta UFRD+1
+ lda #<endcls
  sta WHOOK
  lda #>endcls
  sta WHOOK+1
@@ -44,55 +46,9 @@ dpm: jsr next
  beq dpmu
  jsr isret
  bne dpm0
-dpmu: inc SUBAL
- inc SUBA2
- lda OP
- sta LGOP
- lda OP+1
- sta LGOP+1
- lda #$03
- sta $9001
- lda #$90
- sta $9002
- lda #$20
- jsr emit
- lda #<R_r_init
- ldx #>R_r_init
- jsr emitw
- lda #$4C
- jsr emit
- lda #<R_r_stop
- ldx #>R_r_stop
- jsr emitw
- lda #0
- tax
- jsr emitw
- lda #128
- jsr usem
- lda #<dpdum
- sta CTE
- lda #>dpdum
- sta CTE+1
- lda #0
- sta dpdum+11
- sta dpdum+12
- jsr unget
- lda #K_USING
+; V2.4: cabecalho do subprograma sozinho foi para o banco 3 (cb10, dpsa)
+dpmu: lda #K_LINKAGE
  jsr bkcall
- ; o cabecalho fica depois dos descritores dos parametros: o endereco dele vai na palavra do lgo + 6
- lda LGOP
- clc
- adc #6
- sta W
- lda LGOP+1
- adc #0
- sta W+1
- ldy #0
- lda dpdum+11
- sta (W),y
- iny
- lda dpdum+12
- sta (W),y
  jmp dpc
 dpdum: .fill 14,0
 dpm0: jsr unget
@@ -164,7 +120,12 @@ pl2e: jsr unget
  beq pl3
  cmp #T_PER
  beq pl3
- lda #<melse
+ ; V2.4: END-IF solto (IF ja fechado pelo ponto) e ignorado
+ lda #K_END_IF
+ jsr iskw
+ bne pl3e
+ jmp pl
+pl3e: lda #<melse
  ldx #>melse
  jmp cerr
 pl3: jsr unget
@@ -229,11 +190,42 @@ pend: lda #<wdi3
 eret: lda CTU
  ora SUBAL
  beq estop
+ jsr ufret
  lda #$4C
  jsr emit
  lda #<R_r_ret
  ldx #>R_r_ret
  jmp emitw
+; V2.4: FUNCTION-ID (e todo subprograma com RETURNING): antes de voltar, copia tamanho/tipo/escala do
+; descritor do resultado para $0ED0-$0ED5 (livre no COBRT; $6000-$67FF sao buffers dos arquivos); quem chamou f(x) copia dali para o descritor do campo do resultado
+UFRD: .word 0
+ufret: lda UFRD+1
+ beq ufr9
+ lda #$A2
+ ldx #5
+ jsr emitw
+ lda #$BD
+ jsr emit
+ lda UFRD
+ clc
+ adc #2
+ pha
+ lda UFRD+1
+ adc #0
+ tax
+ pla
+ jsr emitw
+ lda #$9D
+ jsr emit
+ lda #$D0
+ ldx #$0E
+ jsr emitw
+ lda #$CA
+ ldx #$10
+ jsr emitw
+ lda #$F7
+ jmp emit
+ufr9: rts
 estop: lda #$4C
  jsr emit
  lda #<R_r_stop
@@ -818,8 +810,6 @@ sttab: .byte K_MOVE
  .word sgo
  .byte K_NEXT
  .word snext
- .byte K_SET
- .word sset
  .byte K_CONTINUE
  .word sexit
  .byte 0
@@ -1177,7 +1167,12 @@ roge: stx RELM
  bne ro8
 ; condicao simples
 simple: jsr next
- jsr isrelop
+ ; V2.4: AND IS <= y (abreviada com IS)
+ lda #K_IS
+ jsr iskw
+ bne sim0
+ jsr next
+sim0: jsr isrelop
  bcs si1
  jsr unget
 simpab: lda SUBJT
@@ -1397,6 +1392,13 @@ cname: lda SP_
  sta C8EH
  jsr dofs
  sta C8O
+ ; V2.4: nome de condicao com indice (banco 6); o banco devolve o TK (pode haver palavra devolvida)
+ lda TK
+ sta C8TK
+ lda #K_NATIVE
+ sta TK
+ jsr bkfind
+ jsr bkst2
  jsr c8rd
  sta C8N
  lda CURFL
@@ -1471,8 +1473,19 @@ c8rd: lda C8EL
  ora #0
  rts
 ; operandos: OPL[0] = item pai, OPL[1] = valor gravado
+; V2.4: com indice, o operando 0 e o campo pai com o indice guardado no inicio do LSTASH
+C8SF: .byte 0
+C8SL: .byte 0
+C8TK: .byte 0
 c8rec: jsr resetops
- lda C8EL
+ lda C8SF
+ beq c8r0
+ lda #K_STANDARD
+ sta TK
+ jsr bkfind
+ jsr bkst2
+ jmp c8r00
+c8r0: lda C8EL
  sta W
  lda C8EH
  sta W+1
@@ -1484,7 +1497,7 @@ c8rec: jsr resetops
  tay
  lda #0
  jsr addop
- jsr c8rd
+c8r00: jsr c8rd
  sta EVTY
  jsr c8rd
  sta EVLEN
@@ -1576,6 +1589,38 @@ szi1: lda #$AD
  txa
  pha
  jsr stlist
+ ; V2.4: NOT [ON] SIZE ERROR comandos: JMP por cima deles no fim dos comandos do erro
+ jsr next
+ lda #K_NOT
+ jsr iskw
+ bne szn
+ jsr next
+ lda #K_ON
+ jsr iskw
+ bne szn1
+ jsr next
+szn1: jsr next
+ lda #0
+ tax
+ jsr ejch
+ sta X6
+ stx X7
+ pla
+ tax
+ pla
+ jsr patch
+ lda X7
+ pha
+ lda X6
+ pha
+ jsr stlist
+ pla
+ tay
+ pla
+ tax
+ tya
+ jmp patch
+szn: jsr unget
  pla
  tax
  pla
@@ -2316,7 +2361,7 @@ puntil: lda OP
  lda #0
  sta CURFL
  sta CURFH
- jsr cond
+ jsr cndx
  lda #0
  tax
  jsr ejch
@@ -2624,72 +2669,6 @@ go7: stx EI
  rts
 
 ; ---- SET indices TO valor | SET indices UP|DOWN BY valor (marco 3)
-sset: jsr settr
- jsr srcs
- lda #K_TO
- jsr iskw
- beq sseto
- lda #2
- sta AMOD
- lda #K_UP
- jsr iskw
- beq sse3
- inc AMOD
- lda #K_DOWN
- jsr iskw
- beq sse3
- jmp opinv
-sse3:
- lda #K_BY
- jsr expkw
- jsr next
- jsr operand
- bcc sse3b
- jmp opinv
-sse3b: lda #0
- sta SEFL
- ldx #0
-sse4: sta TFLG,x
- inx
- cpx NOPS
- bne sse4
- jsr bcbeg
- ldx #0
-sse5: stx EI
- jsr bcpush
- ldx NSRC
- jsr bcpush
- lda AMOD
- jsr emit
- ldx EI
- jsr bcst
- ldx EI
- inx
- cpx NSRC
- bne sse5
- lda #0
- jmp emit
-sseto: jsr next
- jsr operand
- bcc sse6a
- jmp opinv
-sse6a: jsr fixops
- ldx #0
-sse6: stx OPI
- lda #$20
- jsr emit
- lda #<R_r_move
- ldx #>R_r_move
- jsr emitw
- ldx NSRC
- jsr opw
- ldx OPI
- jsr opw
- ldx OPI
- inx
- cpx NSRC
- bne sse6
- rts
 
 ; V1.7: rotina de banco chamada pela palavra A (PROCEDURE DIVISION USING de subprograma, fim de unidade)
 bkcall: sta TK

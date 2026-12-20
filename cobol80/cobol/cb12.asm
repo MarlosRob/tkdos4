@@ -313,7 +313,9 @@ ssort: jsr next
  jsr symfind
  bcs terr2
  jsr fsd
- bcs terr2
+ bcc ssd
+ jmp tsrt
+ssd:
  lda SP_
  sta SDSL
  lda SP_+1
@@ -673,3 +675,125 @@ rt1: lda #K_INTO
 rt2: jsr unget
  jmp mgo
 trt: jmp terr
+; ================= V2.4: SORT tabela [ON] ASCENDING|DESCENDING [KEY] [IS] nome ... (tabela da WORKING-STORAGE)
+; JSR r_calc / 11 17 / base / qtd / passo / deslocamento da chave / tamanho da chave / 0 sobe 1 desce / 0
+; vale a primeira chave; sem KEY a chave e o elemento inteiro
+TSB: .word 0
+TSL: .byte 0
+TKO: .byte 0
+TKL: .byte 0
+TDR: .byte 0
+TSY: .byte 0
+tsrt: lda SP_
+ sta W2
+ lda SP_+1
+ sta W2+1
+ jsr gext
+ bne ts0
+tserr: jmp terr2
+ts0: asl a
+ asl a
+ sta X0
+ tya
+ sec
+ sbc X0
+ sta TSY
+ ldy #4
+ lda (W2),y
+ sta TSB
+ iny
+ lda (W2),y
+ sta TSB+1
+ iny
+ lda (W2),y
+ sta TSL
+ sta TKL
+ lda #0
+ sta TKO
+ sta TDR
+ lda #16
+ jsr usem
+ lda #$20
+ jsr emit
+ lda #<R_r_calc
+ ldx #>R_r_calc
+ jsr emitw
+ lda #11
+ ldx #17
+ jsr emitw
+ lda TSB
+ ldx TSB+1
+ jsr emitw
+ ldy TSY
+ iny
+ iny
+ lda (W2),y
+ pha
+ iny
+ lda (W2),y
+ tax
+ pla
+ jsr emitw
+ ldy TSY
+ lda (W2),y
+ pha
+ iny
+ lda (W2),y
+ sta W2+1
+ pla
+ sta W2
+ ldy #6
+ lda (W2),y
+ pha
+ iny
+ lda (W2),y
+ tax
+ pla
+ jsr emitw
+ ; chaves: so a primeira vale
+ts1: jsr next
+ lda TT
+ cmp #T_KW
+ bne ts3
+ lda TK
+ cmp #K_ON
+ beq ts1
+ cmp #K_KEY
+ beq ts1
+ cmp #K_IS
+ beq ts1
+ cmp #K_ASCENDING
+ beq ts1
+ cmp #K_DESCENDING
+ bne ts9
+ lda TSY
+ bmi ts1
+ lda #1
+ sta TDR
+ jmp ts1
+ts3: cmp #T_ID
+ bne ts9
+ lda TSY
+ bmi ts1
+ jsr symfind
+ bcs tserr
+ ldy #4
+ lda (SP_),y
+ sec
+ sbc TSB
+ sta TKO
+ ldy #6
+ lda (SP_),y
+ sta TKL
+ lda #$FF
+ sta TSY
+ jmp ts1
+ts9: jsr unget
+ lda TKO
+ jsr emit
+ lda TKL
+ jsr emit
+ lda TDR
+ jsr emit
+ lda #0
+ jmp emit

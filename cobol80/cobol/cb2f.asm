@@ -16,7 +16,8 @@ FDID: .byte 0
 FDSP: .word 0
 PNDL: .byte 0
 PNDH: .byte 0
-PNDB: .fill 320,0
+; V2.4: lista pendente dos SELECT fora do codigo da fase 1 ($0C80-$0DBF, livre na fase 1; IDXB usa $0C00-$0C5F)
+PNDB = $0C80
 PNDE:
 mfsel: .asc "SELECT INVALIDO"
  .byte 0
@@ -60,12 +61,19 @@ fc1: jsr next
  beq fsel
  jmp unget
 fsel: jsr next
- lda TT
+ ; V2.4: SELECT OPTIONAL nome (aceito; o OPEN do TK-DOS 4 ja trata arquivo que falta)
+ lda #<wopt
+ ldx #>wopt
+ jsr tcmpid
+ bne fsel1
+ jsr next
+fsel1: lda TT
  cmp #T_ID
  beq fs0
 fserr: lda #<mfsel
  ldx #>mfsel
  jmp cerr
+wopt: .byte 8,$4F,$50,$54,$49,$4F,$4E,$41,$4C
 fs0: jsr symadd
  ldy #1
  lda #$FC
@@ -215,7 +223,14 @@ fs5a: stx X5
  lda #K_KEY
  jsr iskw
  beq fs5b
- jsr unget
+ ; V2.4: RECORD DELIMITER [IS] x: ignorado (o TK-DOS 4 grava linhas com fim de linha)
+ lda #K_DELIMITER
+ jsr iskw
+ bne fs5c
+ jsr optis
+ jsr next
+ jmp fs1
+fs5c: jsr unget
 fs5b: lda X5
  jmp fsnam
 fs6: cmp #K_FILE

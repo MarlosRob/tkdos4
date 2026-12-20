@@ -1,0 +1,11 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. A1.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 G.
+          05 GA PIC X(3) VALUE "ABC".
+          05 GN PIC 9(3) VALUE 5.
+       PROCEDURE DIVISION.
+           INITIALIZE G REPLACING ALPHANUMERIC DATA BY ALL "*".
+           DISPLAY "[" G "]".
+           STOP RUN.

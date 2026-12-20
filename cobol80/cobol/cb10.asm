@@ -14,11 +14,102 @@ wref: .byte 9,$52,$45,$46,$45,$52,$45,$4E,$43,$45
 wcont: .byte 7,$43,$4F,$4E,$54,$45,$4E,$54
 mcful: .asc "SUBPROGRAMAS DEMAIS"
  .byte 0
-scall: jsr next
+scall: lda #0
+ sta SCVF
+ jsr next
  lda TT
  cmp #T_STR
- beq sca1
- jmp opinv
+ beq sca0
+ cmp #T_ID
+ beq scv
+scvx: jmp opinv
+sca0: jsr scnm
+ jmp scf7
+; V2.4: CALL variavel: o nome do programa (CALL do disco) esta no campo; antes do CALL o programa
+; copia ate 11 letras do campo para um nome no formato da tabela (bit 7 ligado, maiusculas, $A0 no fim)
+SCVF: .byte 0
+SCVL: .byte 0
+SCVB: .word 0
+SCVA: .word 0
+scv: jsr operand
+ bcs scvx
+ lda NOPS
+ cmp #1
+ bne scvx
+ lda OPL
+ bne scvx
+ lda OPL+1
+ sta W2
+ lda OPL+2
+ sta W2+1
+ lda #0
+ sta NOPS
+ ldy #7
+ lda (W2),y
+ bne scvm
+ dey
+ lda (W2),y
+ beq scvx
+ cmp #12
+ bcc scvn
+scvm: lda #11
+scvn: sec
+ sbc #1
+ sta SCVL
+ ldy #4
+ lda (W2),y
+ sta SCVA
+ iny
+ lda (W2),y
+ sta SCVA+1
+ lda #0
+ sta BLKO
+ jsr openblk
+ lda OP
+ sta SCVB
+ lda OP+1
+ sta SCVB+1
+ ldx #11
+scv1: lda #$A0
+ jsr emit
+ dex
+ bne scv1
+ jsr rfclo
+ ; LDX #n / LDA campo,X / ORA #$80 / CMP #$E1 / BCC +2 / AND #$DF / STA nome,X / DEX / BPL
+ lda #$A2
+ ldx SCVL
+ jsr emitw
+ lda #$BD
+ jsr emit
+ lda SCVA
+ ldx SCVA+1
+ jsr emitw
+ lda #$09
+ ldx #$80
+ jsr emitw
+ lda #$C9
+ ldx #$E1
+ jsr emitw
+ lda #$90
+ ldx #$02
+ jsr emitw
+ lda #$29
+ ldx #$DF
+ jsr emitw
+ lda #$9D
+ jsr emit
+ lda SCVB
+ ldx SCVB+1
+ jsr emitw
+ lda #$CA
+ ldx #$10
+ jsr emitw
+ lda #$EF
+ jsr emit
+ inc SCVF
+ jmp scf7
+; nome em TB/TL -> entrada da tabela dos subprogramas (SCEL/SCEH), criada se nao existe
+scnm:
 sca1: ldx #0
 sca2: lda #$A0
  cpx TL
@@ -76,7 +167,8 @@ scf6: lda W2
  sta SCEL
  lda W2+1
  sta SCEH
- lda #0
+ rts
+scf7: lda #0
  sta SCN
  sta SCMD
  jsr next
@@ -91,6 +183,12 @@ sc4: jsr next
  jsr iskw
  bne sc5
  jsr next
+ lda #K_VALUE
+ jsr iskw
+ bne sc5
+ lda #1
+ sta SCMD
+ jmp sc4
 sc5: lda TT
  cmp #T_ID
  bne sc6
@@ -115,8 +213,9 @@ sc5b: lda #<wcont
  jmp sc4
 sc6: jsr operand
  bcs sc8
- ldx SCN
  lda SCMD
+ jsr ltmd
+ ldx SCN
  sta TPK,x
  inc SCN
  lda SCN
@@ -130,7 +229,13 @@ sc8: jsr unget
  lda #<R_r_call
  ldx #>R_r_call
  jsr emitw
- lda SCEL
+ lda SCVF
+ beq sc8v
+ lda SCVB
+ ldx SCVB+1
+ jsr emitw
+ jmp sc10
+sc8v: lda SCEL
  sta W2
  lda SCEH
  sta W2+1
@@ -352,8 +457,61 @@ nxsn = nxse-nxst
 ; entrada: JMP corpo / .byte np / np x .word descritor; resolve os CALL ja emitidos para este nome
 DPN: .byte 0
 DPI: .byte 0
+; V2.4: veio da fase 2 (cb4): PROCEDURE DIVISION USING num fonte sozinho = subprograma do CALL do disco
+dpsa: lda #K_USING
+ sta TK
+ inc SUBAL
+ inc SUBA2
+ lda OP
+ sta LGOP
+ lda OP+1
+ sta LGOP+1
+ lda #$03
+ sta $9001
+ lda #$90
+ sta $9002
+ lda #$20
+ jsr emit
+ lda #<R_r_init
+ ldx #>R_r_init
+ jsr emitw
+ lda #$4C
+ jsr emit
+ lda #<R_r_stop
+ ldx #>R_r_stop
+ jsr emitw
+ lda #0
+ tax
+ jsr emitw
+ lda #128
+ jsr usem
+ lda #<dpdum
+ sta CTE
+ lda #>dpdum
+ sta CTE+1
+ lda #0
+ sta dpdum+11
+ sta dpdum+12
+ jsr unget
+ jsr dpsub
+ ; o cabecalho fica depois dos descritores dos parametros: o endereco dele vai na palavra do lgo + 6
+ lda LGOP
+ clc
+ adc #6
+ sta W
+ lda LGOP+1
+ adc #0
+ sta W+1
+ ldy #0
+ lda dpdum+11
+ sta (W),y
+ iny
+ lda dpdum+12
+ sta (W),y
+ rts
 dpsub: jsr resetops
  lda #0
+ sta DPRF
  sta DPN
  jsr next
  lda #K_USING
@@ -364,7 +522,13 @@ dpsub: jsr resetops
 dps1: jsr next
  ; V2.3: RETURNING nome (FUNCTION-ID): o resultado e mais um parametro por referencia, o ultimo
  jsr isret
- beq dps1
+ bne dps1r
+ ; V2.4: guarda qual parametro e o resultado (o ufret copia o descritor dele na volta)
+ lda DPN
+ sta DPRX
+ inc DPRF
+ jmp dps1
+dps1r:
  ; V2.2: USING BY REFERENCE / BY CONTENT no cabecalho do subprograma (a V2.1 dava FALTA O PONTO (BY))
  lda #K_BY
  jsr iskw
@@ -390,6 +554,17 @@ dps2: jsr operand
 dps3: jsr unget
  jsr expper
  jsr fixops
+ lda DPRF
+ beq dps3b
+ lda DPRX
+ asl a
+ adc DPRX
+ tax
+ lda OPL+1,x
+ sta UFRD
+ lda OPL+2,x
+ sta UFRD+1
+dps3b:
  lda CTE
  sta W2
  lda CTE+1
@@ -554,3 +729,224 @@ sst3: lda sstw,x
  bne sst3
  rts
 sstw: .byte $20,$1B,$F0,$20,$43,$F0,$90,$FB
+
+DPRX: .byte 0
+DPRF: .byte 0
+; ================= V2.4: funcao do usuario num comando: nome(arg...) -> CALL "NOME" USING arg... resultado
+; O resultado e um campo de 64 bytes; depois do CALL o descritor dele recebe tamanho/tipo/escala que o
+; FUNCTION-ID deixou em $0ED0-$0ED5 (ufret). Saida: FNDL/FNDH = descritor do resultado.
+UFE: .byte 0
+UFI: .byte 0
+UFA: .word 0
+ufc: lda REPF
+ beq ufnd
+ ; FUNCTION nome sem ( : funcao sem argumentos
+ lda UFK
+ bne ufok
+ ldx LPOS
+ufp: cpx LLEN
+ bcs ufnd
+ lda LB,x
+ inx
+ cmp #$20
+ beq ufp
+ cmp #$28
+ beq ufok
+ufnd: lda #<mndef
+ ldx #>mndef
+ jmp cerr
+ufok: jsr scnm
+ lda NOPS
+ sta UFE
+ jsr next
+ lda TT
+ cmp #T_LP
+ beq uf1
+ jsr unget
+ jmp uf2
+uf1: jsr next
+ lda TT
+ cmp #T_RP
+ beq uf2
+ lda TT
+ cmp #T_OTH
+ beq uf1
+ ; f(g(x)): a funcao de dentro usa as mesmas variaveis; guarda as desta na pilha
+ lda UFE
+ pha
+ lda SCEL
+ pha
+ lda SCEH
+ pha
+ jsr operand
+ pla
+ sta SCEH
+ pla
+ sta SCEL
+ pla
+ sta UFE
+ bcs ufer
+ lda NOPS
+ sec
+ sbc UFE
+ cmp #16
+ bcc uf1
+ufer: jmp opinv
+; V2.4: literal no CALL ou na funcao: modo 2 = o r_call faz MOVE para o parametro (tamanho e tipo dele)
+UFMD: .fill 48,0
+LTM: .byte 0
+LTI: .byte 0
+ltmd: sta LTM
+ lda NOPS
+ sec
+ sbc #1
+ sta LTI
+ asl a
+ adc LTI
+ tax
+ lda OPL,x
+ cmp #1
+ bne lt1
+ lda #2
+ sta LTM
+lt1: lda LTM
+ rts
+; V2.4: modo de cada argumento antes do fixops: nome = 0 (referencia); literal ou resultado de conta = 2
+uf2: ldx UFE
+uf2a: cpx NOPS
+ beq uf2c
+ stx UFI
+ txa
+ asl a
+ adc UFI
+ tay
+ lda #0
+ sta UFMD,x
+ lda OPL,y
+ cmp #1
+ beq uf2b
+ cmp #2
+ bne uf2d
+uf2b: lda #2
+ sta UFMD,x
+uf2d: inx
+ jmp uf2a
+uf2c: lda #0
+ sta UFMD,x
+ jsr fixops
+ lda #0
+ sta BLKO
+ jsr openblk
+ lda OP
+ sta UFA
+ lda OP+1
+ sta UFA+1
+ ldx #64
+uf3: lda #$20
+ jsr emit
+ dex
+ bne uf3
+ lda OP
+ sta FNDL
+ lda OP+1
+ sta FNDH
+ lda UFA
+ ldx UFA+1
+ jsr emitw
+ lda #64
+ ldx #0
+ jsr emitw
+ lda #C_ALN
+ jsr emit
+ lda #0
+ jsr emit
+ lda #0
+ tax
+ jsr emitw
+ jsr rfclo
+ lda #2
+ ldx FNDL
+ ldy FNDH
+ jsr addop
+ ; JSR r_call / nome / n / n x (descritor, modo)
+ lda #$20
+ jsr emit
+ lda #<R_r_call
+ ldx #>R_r_call
+ jsr emitw
+ lda SCEL
+ sta W2
+ lda SCEH
+ sta W2+1
+ ldy #13
+ lda (W2),y
+ bne uf4
+ ldy #11
+ lda (W2),y
+ pha
+ iny
+ lda (W2),y
+ tax
+ pla
+ jsr ewch
+ ldy #11
+ sta (W2),y
+ txa
+ iny
+ sta (W2),y
+ jmp uf5
+uf4: ldy #11
+ lda (W2),y
+ pha
+ iny
+ lda (W2),y
+ tax
+ pla
+ jsr emitw
+uf5: lda NOPS
+ sec
+ sbc UFE
+ jsr emit
+ lda UFE
+uf6: sta UFI
+ cmp NOPS
+ beq uf7
+ tax
+ jsr opw
+ ldx UFI
+ lda UFMD,x
+ jsr emit
+ lda UFI
+ clc
+ adc #1
+ jmp uf6
+uf7: lda #128
+ jsr usem
+ ; LDX #5 / LDA $0ED0,X / STA desc+2,X / DEX / BPL
+ lda #$A2
+ ldx #5
+ jsr emitw
+ lda #$BD
+ jsr emit
+ lda #$D0
+ ldx #$0E
+ jsr emitw
+ lda #$9D
+ jsr emit
+ lda FNDL
+ clc
+ adc #2
+ pha
+ lda FNDH
+ adc #0
+ tax
+ pla
+ jsr emitw
+ lda #$CA
+ ldx #$10
+ jsr emitw
+ lda #$F7
+ jsr emit
+ lda UFE
+ sta NOPS
+ rts

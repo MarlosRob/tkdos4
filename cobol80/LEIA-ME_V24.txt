@@ -1,0 +1,70 @@
+COBOL-80 V2.4 PARA TK-DOS 4 (20/12/2026)
+========================================
+
+O QUE MUDOU
+- Funcao do usuario (FUNCTION-ID) dentro de conta: com
+  REPOSITORY. FUNCTION nome. o programa usa nome(a b) ou
+  FUNCTION nome(a b) em MOVE, COMPUTE, IF e DISPLAY, tambem uma
+  dentro da outra: DOBRO(DOBRO(2)). Literal como argumento e
+  convertido para o tipo do parametro (DOBRO(500)). Funcao sem
+  argumentos: FUNCTION nome. EXIT FUNCTION volta da funcao.
+- CALL com o nome do programa num campo: CALL WS-PROG USING a.
+  CALL ... USING BY VALUE x (vale como BY CONTENT).
+- 88 nome VALUE a FALSE b e 88 nome VALUE a WHEN SET TO FALSE IS b;
+  SET nome TO FALSE.
+- Nome de condicao com indice: IF ABERTA(I), SET FECHADA(I) TO TRUE,
+  NOT ABERTA(2), WHEN ABERTA(4).
+- Funcoes novas: SUM, MAX e MIN (lista ou tabela(ALL)), CHAR(n) e
+  DATE-OF-INTEGER(n). SORT de tabela da WORKING-STORAGE:
+  SORT tabela ON ASCENDING|DESCENDING KEY campo (vale a 1a chave;
+  sem KEY a chave e o elemento inteiro).
+- Constante 78 no OCCURS (OCCURS TAM TIMES); STRING sem DELIMITED
+  (= BY SIZE); END-IF solto depois do ponto; ACCEPT x FROM TIME STAMP
+  (= TIME); ACCEPT OMITTED (espera o ENTER); INITIALIZE ... REPLACING
+  ... BY "x" e BY ALL "x"; IS GLOBAL e IS EXTERNAL (ignorados, um
+  programa so); LEADING/TRAILING sem SIGN; 88 VALUE ALL SPACES;
+  PERFORM UNTIL EXIT (sai por EXIT PERFORM); pedaco de campo com
+  inicio nome+n (TXT(P + 1:2)); X IS >= a AND IS <= b; NOT ON SIZE
+  ERROR depois do ON SIZE ERROR; WORKING-STORAGE sem DATA DIVISION;
+  SELECT OPTIONAL; RECORD DELIMITER (ignorado).
+- Fonte com numero de sequencia uma coluna para a direita (espaco e 6
+  digitos) e comando que passa da coluna 72 (colunas 72 e 73 ocupadas,
+  vai ate a 80).
+- COBRT.LIB e COBFIL.LIB sao iguais as da V2.2/V2.3: programas antigos
+  nao precisam ser recompilados.
+
+LIMITES DESTA VERSAO
+- Argumento de funcao nova (SUM, MAX, MIN, CHAR, DATE-OF-INTEGER) e
+  nome, literal ou outra FUNCTION; conta dentro do argumento
+  (CHAR(ORD("A") + 5)) nao e aceita.
+- Literal como argumento de subprograma que vem do disco (.COM
+  separado) vai copiado letra a letra, como na V2.3; a conversao vale
+  para o subprograma compilado junto, no mesmo .COM.
+  Exemplo no disco 15: COBOL NOVOS24 leva a DOBRO junto e mostra
+  CONTA: 00242 (certo). Se antes alguem compilar a DOBRO sozinha
+  (DOBRO.COM no disco), o NOVOS24 usa a do disco e mostra CONTA: 02042
+  (errado). Apague o DOBRO.COM antes. Conserto: converter o literal
+  tambem no COBFIL.LIB (estimado 15-25 mil tokens).
+- tabela(ALL) so com tabela de 1 nivel de OCCURS.
+
+TESTES (SO NO SIMULADOR, NAO NO TK REAL)
+- Ver o relatorio da entrega.
+
+O QUE FICOU DE FORA (COM O MOTIVO E O CUSTO)
+- ALTERNATE RECORD KEY (8 programas, 6 do livro): precisa de um segundo
+  indice por arquivo no COBFIL (40-60 mil tokens, estimado).
+- Programa dentro de programa (3 do livro): o TK compila cada programa
+  de um arquivo separado; aninhado no mesmo fonte exige outra forma de
+  ler o fonte (25-35 mil tokens, estimado).
+- typedef (7 programas da RocketSoft): a fase 1 do compilador tem 11
+  bytes livres; precisa tirar codigo da fase 1 antes (15-20 mil tokens,
+  estimado).
+- Report Writer (3 do livro, capitulo 18): REPORT SECTION inteira,
+  grande demais para o TK.
+
+DISCOS (15)
+- COBOL.COM e COBOL.OVL novos nos discos com o compilador.
+- O COBOL.OVL cresceu 13 setores (49.152 bytes). Para manter 40.960 bytes
+  livres em todos os discos, o NOVOS18.CBL saiu do disco 06 e foi para
+  o disco 15 novo (V24), que leva tambem o exemplo NOVOS24.CBL e a
+  funcao DOBRO.CBL. Livres: 40.960 a 79.616 bytes (40 a 77,75 KB).

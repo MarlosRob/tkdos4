@@ -1,0 +1,20 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. B3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 TAB VALUE "PR030SP010RJ050MG020BA040".
+          05 UF OCCURS 5.
+             10 SIGLA PIC XX.
+             10 POP PIC 999.
+       01 DIG VALUE "52814".
+          05 D PIC 9 OCCURS 5.
+       PROCEDURE DIVISION.
+           SORT UF ON ASCENDING KEY SIGLA.
+           DISPLAY "SIGLA " TAB.
+           SORT UF ON DESCENDING KEY POP.
+           DISPLAY "POP   " TAB.
+           SORT D ASCENDING.
+           DISPLAY "DIG " DIG.
+           SORT D DESCENDING
+           DISPLAY "DIG " DIG.
+           STOP RUN.

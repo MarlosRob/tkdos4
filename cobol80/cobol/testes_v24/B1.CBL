@@ -1,0 +1,37 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. B1.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 TAB.
+          05 V PIC 9(3) OCCURS 5 VALUE 0.
+       01 R PIC S9(5).
+       01 A PIC 9(3) VALUE 7.
+       01 B PIC 9(3) VALUE 12.
+       01 D PIC 9(8).
+       01 N PIC 9(7).
+       01 C PIC X.
+       PROCEDURE DIVISION.
+           MOVE 10 TO V(1) MOVE 50 TO V(2) MOVE 5 TO V(3)
+           MOVE 30 TO V(4) MOVE 20 TO V(5).
+           COMPUTE R = FUNCTION SUM(V(ALL)).
+           DISPLAY "SUM " R.
+           COMPUTE R = FUNCTION MAX(V(ALL)).
+           DISPLAY "MAX " R.
+           COMPUTE R = FUNCTION MIN(V(ALL)) + 1.
+           DISPLAY "MIN+1 " R.
+           MOVE FUNCTION MAX(A B 9) TO R.
+           DISPLAY "MAX3 " R.
+           COMPUTE R = FUNCTION SUM(A, B) - FUNCTION MIN(A B).
+           DISPLAY "SUM-MIN " R.
+           DISPLAY "CHAR " FUNCTION CHAR(66) FUNCTION CHAR(67).
+           MOVE FUNCTION CHAR(FUNCTION ORD("A")) TO C.
+           DISPLAY "C " C.
+           COMPUTE N = FUNCTION INTEGER-OF-DATE(20261220).
+           MOVE FUNCTION DATE-OF-INTEGER(N) TO D.
+           DISPLAY "DATA " D.
+           MOVE FUNCTION DATE-OF-INTEGER(1) TO D.
+           DISPLAY "DIA1 " D.
+           COMPUTE N = FUNCTION INTEGER-OF-DATE(20240229) + 1.
+           MOVE FUNCTION DATE-OF-INTEGER(N) TO D.
+           DISPLAY "BISS " D.
+           STOP RUN.

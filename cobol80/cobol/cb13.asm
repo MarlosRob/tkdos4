@@ -2,10 +2,26 @@
 ; entrada: FNA = 0 (simbolo atual e a palavra FUNCTION) ou codigo da funcao (6 a 10) ja lido
 ; saida: FNRC = 0 literal pronto (op4), 1 LENGTH de nome (lo1 + op2a), 2 descritor FNDL/FNDH (addop)
 bfn: lda FNA
- bne bfn2
+ bne bfnz
  jsr next
  jsr fnname
- cmp #11
+ cmp #99
+ bne bfnq
+ lda #3
+ sta FNRC
+ rts
+; V2.4: SUM, MAX, MIN, CHAR, DATE-OF-INTEGER (codigos 20-24) no banco 7
+bfnz: cmp #20
+ bcs bfnq
+ jmp bfn2
+bfnq: cmp #20
+ bcc bfnq1
+ sta UFNC
+ lda #K_PROCEDURES
+ sta TK
+ jsr bkfind
+ jmp bkst2
+bfnq1: cmp #11
  bcs bfnx
  cmp #6
  bcs bfn2
@@ -587,3 +603,283 @@ ftg9: ora #0
 FNE: .byte 0
 FNCL: .byte 0
 FNCH: .byte 0
+
+; ================= V2.4: nome de condicao (88) com indice: X(i) poe o indice no campo pai
+; entrada: C8EL/C8EH = entrada do 88. Sem ( : C8SF=0. Com ( : registro do indice no inicio do LSTASH, C8SF=1
+C8SP: .word 0
+C8SV: .byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+c8sub: lda #0
+ sta C8SF
+ lda C8TK
+ sta TK
+ jsr next
+ lda TT
+ cmp #T_LP
+ beq c8s1
+ jmp unget
+c8s1: lda C8EL
+ sta W
+ lda C8EH
+ sta W+1
+ ldy #4
+ lda (W),y
+ sta SP_
+ sta W2
+ iny
+ lda (W),y
+ sta SP_+1
+ sta W2+1
+ jsr gext
+ beq c8se
+ sta SUBX
+ jsr resetops
+ jsr opsub
+ lda LSTL
+ sta C8SL
+ inc C8SF
+ ; guarda o registro do indice (o fixops troca os tipos dele; cada valor do 88 refaz o indice)
+ lda OPL+1
+ sta C8SP
+ sta W
+ lda OPL+2
+ sta C8SP+1
+ sta W+1
+ ldy #19
+c8s2: lda (W),y
+ sta C8SV,y
+ dey
+ bpl c8s2
+ rts
+c8se: jmp opinv
+; c8rec com indice: devolve o registro guardado e poe o operando 0 (campo pai com indice)
+c8rs: lda C8SP
+ sta W
+ lda C8SP+1
+ sta W+1
+ ldy #19
+c8r3: lda C8SV,y
+ sta (W),y
+ dey
+ bpl c8r3
+ lda C8SL
+ sta LSTL
+ lda #3
+ ldx C8SP
+ ldy C8SP+1
+ jmp addop
+; ================= SET nome-de-condicao TO TRUE|FALSE (era o settr do 2b). C=1 feito; C=0 nao e 88
+; FALSE: o 88 guarda [$FF][registro] depois da lista (88 x VALUE a [WHEN SET TO] FALSE [IS] b)
+C8K: .byte 0
+wfls: .byte 5,$46,$41,$4C,$53,$45
+qst88: jsr next
+ lda TT
+ cmp #T_ID
+ bne qst8
+ jsr symfind
+ bcs qst8
+ ldy #1
+ lda (SP_),y
+ cmp #88
+ bne qst8
+ lda SP_
+ sta C8EL
+ lda SP_+1
+ sta C8EH
+ jsr dofs
+ sta C8O
+ lda TK
+ sta C8TK
+ jsr c8sub
+ lda #K_TO
+ jsr expkw
+ jsr next
+ lda #K_TRUE
+ jsr iskw
+ beq qst3
+ lda #<wfls
+ ldx #>wfls
+ jsr tcmp
+ bne qsterr
+ jsr c8rd
+ sta C8K
+qstf1: jsr c8sk
+ jsr c8rd
+ beq qstf2
+ jsr c8sk
+qstf2: dec C8K
+ bne qstf1
+ jsr c8rd
+ cmp #$FF
+ beq qst4
+qsterr: lda #<mfnot
+ ldx #>mfnot
+ jmp cerr
+qst3: jsr c8rd
+qst4: jsr c8rec
+ lda #$20
+ jsr emit
+ lda #<R_r_move
+ ldx #>R_r_move
+ jsr emitw
+ ldx #1
+ jsr opw
+ ldx #0
+ jsr opw
+ sec
+ rts
+qst8: jsr unget
+ clc
+ rts
+; pula um registro gravado (tipo, tamanho, escala, sinal, descritor, bytes)
+c8sk: jsr c8rd
+ jsr c8rd
+ clc
+ adc #4
+ adc C8O
+ sta C8O
+ rts
+mfnot: .asc "88 SEM FALSE"
+ .byte 0
+
+; V2.4: SET veio da fase 2 (cb4) para o banco 6
+sset: jsr qst88
+ bcc sse0
+ rts
+sse0: jsr srcs
+ lda #K_TO
+ jsr iskw
+ beq sseto
+ lda #2
+ sta AMOD
+ lda #K_UP
+ jsr iskw
+ beq sse3
+ inc AMOD
+ lda #K_DOWN
+ jsr iskw
+ beq sse3
+ jmp opinv
+sse3:
+ lda #K_BY
+ jsr expkw
+ jsr next
+ jsr operand
+ bcc sse3b
+ jmp opinv
+sse3b: lda #0
+ sta SEFL
+ ldx #0
+sse4: sta TFLG,x
+ inx
+ cpx NOPS
+ bne sse4
+ jsr bcbeg
+ ldx #0
+sse5: stx EI
+ jsr bcpush
+ ldx NSRC
+ jsr bcpush
+ lda AMOD
+ jsr emit
+ ldx EI
+ jsr bcst
+ ldx EI
+ inx
+ cpx NSRC
+ bne sse5
+ lda #0
+ jmp emit
+sseto: jsr next
+ jsr operand
+ bcc sse6a
+ jmp opinv
+sse6a: jsr fixops
+ ldx #0
+sse6: stx OPI
+ lda #$20
+ jsr emit
+ lda #<R_r_move
+ ldx #>R_r_move
+ jsr emitw
+ ldx NSRC
+ jsr opw
+ ldx OPI
+ jsr opw
+ ldx OPI
+ inx
+ cpx NSRC
+ bne sse6
+ rts
+; ================= V2.4: tabela e nome das funcoes (vieram do 2b)
+FNPL: .byte 0
+FNPH: .byte 0
+fntab: .byte 7,$49,$4E,$54,$45,$47,$45,$52,1
+ .byte 3,$4D,$4F,$44,2
+ .byte 3,$4F,$52,$44,4
+ .byte 15,$49,$4E,$54,$45,$47,$45,$52,$2D,$4F,$46,$2D,$44,$41,$54,$45,5
+ .byte 7,$52,$45,$56,$45,$52,$53,$45,6
+ .byte 10,$55,$50,$50,$45,$52,$2D,$43,$41,$53,$45,8
+ .byte 10,$4C,$4F,$57,$45,$52,$2D,$43,$41,$53,$45,9
+ .byte 4,$54,$52,$49,$4D,10
+ .byte 3,$52,$45,$4D,11
+ .byte 6,$4E,$55,$4D,$56,$41,$4C,12
+ .byte 8,$4E,$55,$4D,$56,$41,$4C,$2D,$43,12
+ .byte 3,$53,$55,$4D,20
+ .byte 3,$4D,$41,$58,21
+ .byte 3,$4D,$49,$4E,22
+ .byte 4,$43,$48,$41,$52,23
+ .byte 15,$44,$41,$54,$45,$2D,$4F,$46,$2D,$49,$4E,$54,$45,$47,$45,$52,24
+ .byte 0
+; V2.4: FUNCTION nome-do-usuario(...) com REPOSITORY: codigo 99 (o banco devolve FNRC 3)
+fnnu: lda REPF
+ beq fnerr
+ lda #99
+ rts
+fnname: lda TT
+ cmp #T_KW
+ bne fnn1
+ lda TK
+ cmp #K_RANDOM
+ bne fnn0
+ lda #3
+ rts
+fnn0: cmp #K_LENGTH
+ bne fnerr
+ lda #7
+ rts
+fnn1: cmp #T_ID
+ bne fnerr
+ lda #<fntab
+ sta FNPL
+ lda #>fntab
+ sta FNPH
+fnn2: ldy #0
+ lda FNPL
+ sta W
+ lda FNPH
+ sta W+1
+ lda (W),y
+ beq fnnu
+ lda FNPL
+ ldx FNPH
+ jsr tcmp
+ beq fnn3
+ ldy #0
+ lda (W),y
+ clc
+ adc #2
+ adc FNPL
+ sta FNPL
+ bcc fnn2
+ inc FNPH
+ jmp fnn2
+fnn3: ldy #0
+ lda (W),y
+ tay
+ iny
+ lda (W),y
+ rts
+; entrada pelo fnex (2b): o TK da palavra foi guardado em FNTK
+fnnb: lda FNTK
+ sta TK
+ jmp fnname

@@ -1,3 +1,39 @@
+; V2.4: variaveis de cada chamada fora do modulo ($02C0-$02E6, fim da pagina 2: o buffer da linha do
+; ACCEPT so usa o comeco dela, e a funcao nunca roda no meio de um ACCEPT); o modulo fica menor sem as relocacoes
+FMX = $02C0
+FAD = $02C1
+FAC = $02C3
+FAS = $02C5
+FAO = $02C7
+FAB = $02C8
+FYL = $02DB
+FYH = $02DC
+FMM = $02DD
+FDD = $02DE
+FNL = $02DF
+FNH = $02E0
+FQL = $02E1
+FQH = $02E2
+FR = $02E3
+FLL = $02E4
+FLH = $02E5
+NVN = $02E7
+NVI = $02E8
+NVD = $02E9
+NVF = $02EA
+NVY = $02EB
+FDE = $02EC
+FLP = $02E6
+SRB = $02CA
+SRN = $02CC
+SRS = $02CE
+SRO = $02D0
+SRK = $02D1
+SRD = $02D2
+SRI = $02D3
+SRJ = $02D5
+SRP = $02D7
+SRA = $02D9
 ; ---- modulo FN (V1.4): FUNCTION em contas. r_calc codigo 11, depois o numero da funcao:
 ; 1 INTEGER (maior inteiro <= topo), 2 MOD (a b -> a - b*INTEGER(a/b)), 3 RANDOM (empilha 0 <= r < 1),
 ; 4 ORD (.word descritor: empilha codigo do 1o caractere + 1), 5 INTEGER-OF-DATE (topo AAAAMMDD -> dias desde 31/12/1600)
@@ -18,8 +54,22 @@ rfn3: cmp #11
  bne rfn4
  jmp fnnum
 rfn4: cmp #13
- bne rfn2
+ bne rfn5
  jmp fnrsd
+; V2.4: 14 MAX e 15 MIN (dois do topo), 16 ALL (tabela inteira), 23 CHAR (topo - 1), 24 DATE-OF-INTEGER
+rfn5: cmp #14
+ bcc rfn2
+ cmp #16
+ bcc fnmx
+ bne rfn6
+ jmp fnall
+rfn6: cmp #17
+ bne rfn6b
+ jmp fnsrt
+rfn6b: cmp #23
+ bne rfn7
+ jmp fnch
+rfn7: jmp fndoi
 rfn2: jmp fniod
 ; V2.3: REM (a b -> a - b*trunc(a/b), sinal do dividendo)
 fnrem: jsr fndup
@@ -90,7 +140,7 @@ fnp0: cmp #8
  ldx #>mstk
  jmp rterr
 fnp1: inc DSP
- jsr setp
+fnpz: jsr setp
  ldy #36
  lda #0
 fnp2: sta (Q1),y
@@ -184,20 +234,7 @@ fpu1: lda DGT,x
  bpl fpu1
  jmp nzs1
 ; ---- INTEGER-OF-DATE
-FYL: .byte 0
-FYH: .byte 0
-FMM: .byte 0
-FDD: .byte 0
-FNL: .byte 0
-FNH: .byte 0
-FQL: .byte 0
-FQH: .byte 0
-FR: .byte 0
-FLL: .byte 0
-FLH: .byte 0
-FLP: .byte 0
 fcuml: .byte 0,31,59,90,120,151,181,212,243,273,48,78
-fcumh: .byte 0,0,0,0,0,0,0,0,0,1,1,1
 ; 2 digitos do topo a partir de Y -> A
 fn2d: lda (Q1),y
  asl a
@@ -210,21 +247,9 @@ fn2d: lda (Q1),y
  clc
  adc (Q1),y
  rts
-fniod: jsr setp
- lda #0
- sta BIN
- sta BIN+1
- sta BIN+2
- sta BIN+3
- ldy #11
-fio1: sty U7
- lda (Q1),y
- jsr bmul10
- jsr setp
- ldy U7
- iny
- cpy #15
- bne fio1
+fniod: ldy #11
+ ldx #15
+ jsr fdgb
  lda BIN
  sta FYL
  lda BIN+1
@@ -248,17 +273,26 @@ fio1: sty U7
  beq fiz
  cmp #32
  bcc fio2
-fiz: lda #0
+fiz: jsr fbz
+ jmp fnpz
+; BIN = digitos do topo de Y ate X-1
+fdgb: stx FDE
+ jsr fbz
+fdg1: sty U7
+ lda (Q1),y
+ jsr bmul10
+ jsr setp
+ ldy U7
+ iny
+ cpy FDE
+ bne fdg1
+ rts
+fbz: jsr setp
+ lda #0
  sta BIN
  sta BIN+1
  sta BIN+2
  sta BIN+3
- jsr setp
- ldy #36
- lda #0
-fiz1: sta (Q1),y
- dey
- bpl fiz1
  rts
 fio2: ; bissexto(ano)?
  lda #0
@@ -366,8 +400,11 @@ fim2: asl U0
  adc fcuml,x
  sta FLL
  lda FLH
- adc fcumh,x
- sta FLH
+ adc #0
+ cpx #9
+ bcc fcu1
+ adc #0
+fcu1: sta FLH
  lda FLL
  clc
  adc FLP
@@ -446,11 +483,6 @@ frs3: sta (Q1),y
  jsr fnrnd
  jmp cadd
 ; V2.3: NUMVAL(campo): espacos, sinal (- ou CR/DB), digitos com ponto decimal -> numero
-NVN: .byte 0
-NVI: .byte 0
-NVD: .byte 0
-NVF: .byte 0
-NVY: .byte 0
 fnnum: jsr nxw
  sta D1
  stx D1+1
@@ -525,3 +557,352 @@ nvb9: ldy #0
  lda NVN
  sta (Q1),y
  jmp nzs1
+; ================= V2.4
+; MAX (A=14) / MIN (A=15) dos dois do topo: fica um so
+fnmx: sta FMX
+ jsr setp
+ ldy #0
+ lda (Q1),y
+ cmp (Q2),y
+ beq fmx2
+ lda (Q1),y
+ beq fmxg
+ bne fmxs
+fmx2: iny
+ lda (Q1),y
+ cmp (Q2),y
+ bne fmx3
+ cpy #36
+ bne fmx2
+ beq fmxs
+fmx3: ldy #0
+ lda (Q1),y
+ beq fmx4
+ bcs fmxs
+ bcc fmxg
+fmx4: bcs fmxg
+; topo menor (ou igual): MAX fica com o segundo
+fmxs: lda FMX
+ cmp #14
+ beq fmxa
+ bne fmxb
+fmxg: lda FMX
+ cmp #14
+ bne fmxa
+fmxb: ldy #36
+fmxc: lda (Q1),y
+ sta (Q2),y
+ dey
+ bpl fmxc
+fmxa: dec DSP
+ rts
+; ALL: .word descritor do 1o elemento / .word qtd / .word passo / .byte conta (2 soma, 14 MAX, 15 MIN)
+; empilha o 1o e junta os outros um a um; o endereco do descritor volta ao que era
+fnall: ldx #0
+fal0: jsr nxb
+ sta FAD,x
+ inx
+ cpx #7
+ bne fal0
+ jsr fadp
+ ldy #0
+ lda (Q3),y
+ sta FAB
+ iny
+ lda (Q3),y
+ sta FAB+1
+ jsr cpshd
+fa1: lda FAC
+ bne fa2
+ dec FAC+1
+fa2: dec FAC
+ lda FAC
+ ora FAC+1
+ beq fa9
+ jsr fadp
+ ldy #0
+ lda (Q3),y
+ clc
+ adc FAS
+ sta (Q3),y
+ iny
+ lda (Q3),y
+ adc FAS+1
+ sta (Q3),y
+ jsr cpshd
+ lda FAO
+ cmp #2
+ bne fa3
+ jsr cadd
+ clv
+ bvc fa1
+fa3: jsr fnmx
+ clv
+ bvc fa1
+fa9: jsr fadp
+ ldy #0
+ lda FAB
+ sta (Q3),y
+ iny
+ lda FAB+1
+ sta (Q3),y
+ rts
+fadp: lda FAD
+ sta Q3
+ sta D1
+ lda FAD+1
+ sta Q3+1
+ sta D1+1
+ rts
+; CHAR(n): o caractere de ordem n = codigo n-1 (tira 1 da parte inteira do topo)
+fnch: jsr setp
+ ldy #18
+fch1: lda (Q1),y
+ sec
+ sbc #1
+ bcs fch2
+ lda #9
+ sta (Q1),y
+ dey
+ bne fch1
+ rts
+fch2: sta (Q1),y
+ rts
+; DATE-OF-INTEGER(n): dias desde 31/12/1600 -> AAAAMMDD
+fndoi: ldy #1
+ ldx #19
+ jsr fdgb
+ lda #<1601
+ sta FYL
+ lda #>1601
+ sta FYH
+ ; anos: tira 365/366 enquanto sobrar mais que o ano
+fdo2: jsr fleap
+ lda #<365
+ clc
+ adc FLP
+ sta FLL
+ lda #>365
+ adc #0
+ sta FLH
+ jsr fdcmp
+ bcs fdo3
+ jsr fdsub
+ inc FYL
+ bne fdo2
+ inc FYH
+ bne fdo2
+ ; meses
+fdo3: lda #1
+ sta FMM
+fdo4: ldx FMM
+ lda fmdl-1,x
+ cpx #2
+ bne fdo5
+ clc
+ adc FLP
+fdo5: sta FLL
+ lda #0
+ sta FLH
+ jsr fdcmp
+ bcs fdo6
+ jsr fdsub
+ inc FMM
+ lda FMM
+ cmp #13
+ bcc fdo4
+fdo6: lda BIN
+ sta FDD
+ ; topo = AAAAMMDD (posicoes 11-18)
+ jsr setp
+ ldy #36
+ lda #0
+fdo7: sta (Q1),y
+ dey
+ bpl fdo7
+ ldy #11
+ ldx #3
+fdo8: lda #0
+ sta FR
+fdo9: lda FYL
+ sec
+ sbc fdpl,x
+ sta FNL
+ lda FYH
+ sbc fdph,x
+ bcc fdo10
+ sta FYH
+ lda FNL
+ sta FYL
+ inc FR
+ bne fdo9
+fdo10: lda FR
+ sta (Q1),y
+ iny
+ dex
+ bpl fdo8
+ lda FMM
+ jsr fdo2d
+ lda FDD
+fdo2d: ldx #0
+fd2a: cmp #10
+ bcc fd2b
+ sbc #10
+ inx
+ bne fd2a
+fd2b: pha
+ txa
+ sta (Q1),y
+ iny
+ pla
+ sta (Q1),y
+ iny
+ rts
+; C=1 se BIN > FLL/FLH (sobra mais dias que o periodo)
+fdcmp: lda FLL
+ cmp BIN
+ lda FLH
+ sbc BIN+1
+ lda #0
+ sbc BIN+2
+ rts
+fdsub: lda BIN
+ sec
+ sbc FLL
+ sta BIN
+ lda BIN+1
+ sbc FLH
+ sta BIN+1
+ lda BIN+2
+ sbc #0
+ sta BIN+2
+ rts
+; FLP = 1 se o ano FYL/FYH e bissexto
+fleap: lda #0
+ sta FLP
+ lda FYL
+ and #3
+ bne flp9
+ lda FYL
+ sta FNL
+ lda FYH
+ sta FNH
+ jsr fd100
+ lda FR
+ bne flp1
+ lda FQL
+ and #3
+ bne flp9
+flp1: inc FLP
+flp9: rts
+fmdl: .byte 31,28,31,30,31,30,31,31,30,31,30,31
+fdpl: .byte 1,10,100,<1000
+fdph: .byte 0,0,0,>1000
+; SORT de tabela: .word base / .word qtd / .word passo / .byte deslocamento, tamanho da chave, 0 sobe 1 desce
+; insercao com troca dos vizinhos (Q1 = elemento j-1, Q2 = elemento j)
+fnsrt: ldx #0
+srl0: jsr nxb
+ sta SRB,x
+ inx
+ cpx #9
+ bne srl0
+ lda #1
+ sta SRI
+ lda #0
+ sta SRI+1
+ lda SRB
+ clc
+ adc SRS
+ sta SRP
+ lda SRB+1
+ adc SRS+1
+ sta SRP+1
+sr1: lda SRI
+ cmp SRN
+ lda SRI+1
+ sbc SRN+1
+ bcc sr2
+ rts
+sr2: lda SRI
+ sta SRJ
+ lda SRI+1
+ sta SRJ+1
+ lda SRP
+ sta Q2
+ lda SRP+1
+ sta Q2+1
+sr3: lda SRJ
+ ora SRJ+1
+ beq sr8
+ lda Q2
+ sec
+ sbc SRS
+ sta Q1
+ lda Q2+1
+ sbc SRS+1
+ sta Q1+1
+ ; compara as chaves de Q1 e Q2
+ ldy SRO
+ ldx SRK
+sr4: lda (Q1),y
+ cmp (Q2),y
+ bne sr5
+ iny
+ dex
+ bne sr4
+ beq sr8
+sr5: ; C=1: Q1 > Q2
+ lda #0
+ rol a
+ eor SRD
+ beq sr8
+ ; troca os dois elementos
+ lda Q1
+ sta SRA
+ lda Q1+1
+ sta SRA+1
+ lda SRS
+ sta U2
+ lda SRS+1
+ sta U3
+ ldy #0
+sr6: lda (Q1),y
+ tax
+ lda (Q2),y
+ sta (Q1),y
+ txa
+ sta (Q2),y
+ iny
+ bne sr6a
+ inc Q1+1
+ inc Q2+1
+sr6a: lda U2
+ bne sr6b
+ dec U3
+sr6b: dec U2
+ lda U2
+ ora U3
+ bne sr6
+ ; desce: o elemento j agora e o antigo j-1
+ lda SRA
+ sta Q2
+ lda SRA+1
+ sta Q2+1
+ lda SRJ
+ bne sr7
+ dec SRJ+1
+sr7: dec SRJ
+ clv
+ bvc sr3
+sr8: inc SRI
+ bne sr9
+ inc SRI+1
+sr9: lda SRP
+ clc
+ adc SRS
+ sta SRP
+ lda SRP+1
+ adc SRS+1
+ sta SRP+1
+ clv
+ bvc sr1

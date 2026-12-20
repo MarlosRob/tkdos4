@@ -72,7 +72,7 @@ SUBA2: .byte 0
 msgr2: .byte $8D
  .asc "NAO GRAVADO: VAI NO .COM DE QUEM O CHAMA"
  .byte $8D,0
-mban: .asc "COBOL-80 PARA TK-DOS 4  V2.3"
+mban: .asc "COBOL-80 PARA TK-DOS 4  V2.4"
  .byte $8D,0
 mcomp: .asc "COMPILANDO "
  .byte 0

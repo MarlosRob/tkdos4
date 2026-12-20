@@ -45,7 +45,7 @@ sp2: lda Q1
 cpush: jsr nxw
  sta D1
  stx D1+1
- lda DSP
+cpshd: lda DSP
  bne cpu1
  sta OVF
 cpu1: cmp #8

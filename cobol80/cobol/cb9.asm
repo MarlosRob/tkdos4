@@ -641,7 +641,16 @@ sg1: jsr operand
  jmp sg1
 sg2: lda GK
  beq sgerr
- lda #K_DELIMITED
+ ; V2.4: sem DELIMITED (STRING a b INTO c) = DELIMITED BY SIZE
+ lda #K_INTO
+ jsr iskw
+ bne sg2d
+ jsr tpz
+ ldx GPOS
+ lda GK
+ sta TPV,x
+ jmp sgin
+sg2d: lda #K_DELIMITED
  jsr iskw
  bne sgerr
  jsr next
@@ -664,7 +673,7 @@ sg5: ldx GPOS
  lda #K_INTO
  jsr iskw
  bne sg0
- lda #0
+sgin: lda #0
  jsr tpb
  jsr topnd
  jsr wptr

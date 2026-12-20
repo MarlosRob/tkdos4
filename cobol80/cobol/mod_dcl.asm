@@ -267,7 +267,7 @@ cp2: lda CAP
  lda (Q1),y
  sta D1+1
  bit CDIR
- bpl cp5
+ bpl cpi
  iny
  lda (Q1),y
  bne cp4
@@ -281,6 +281,13 @@ cp2: lda CAP
  sta D2+1
  stx D1+1
 cp5: jsr cpy
+ jmp cp4
+; V2.4: ida com modo 2 (literal): MOVE para o parametro, com o tamanho e o tipo dele
+cpi: ldy #2
+ lda (Q1),y
+ cmp #2
+ bne cp5
+ jsr mvcore
 cp4: lda CAP
  clc
  adc #3

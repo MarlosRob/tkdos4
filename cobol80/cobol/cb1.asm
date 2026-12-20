@@ -216,6 +216,8 @@ cs1: lda $C0,x
  jsr getarg
 cunit: jsr srcopen
  lda #0
+ sta REPF
+ sta $0C60
  sta SYMT
  sta LVSP
  sta UNG
@@ -799,6 +801,25 @@ nl0: lda #0
  beq nlok
  cmp #7
  bcc nlfree
+ ; V2.4: espaco e 6 digitos (numero de sequencia uma coluna para a direita): tira o espaco
+ lda LB
+ cmp #$20
+ bne nl0b
+ ldx #6
+nl0a: lda LB,x
+ cmp #$30
+ bcc nl0b
+ cmp #$3A
+ bcs nl0b
+ dex
+ bne nl0a
+nl0s: lda LB+1,x
+ sta LB,x
+ inx
+ cpx LLEN
+ bne nl0s
+ dec LLEN
+nl0b:
  ; V1.8: letra nas colunas 1-6 numa linha anterior = fonte em formato livre
  lda FREEM
  bne nlfree
@@ -866,8 +887,20 @@ nlfix: lda #7
  lda LLEN
  cmp #73
  bcc nlok
- lda #72
- sta LLEN
+ ; V2.4: comando que passa da coluna 72 (colunas 72 e 73 ocupadas) continua ate a coluna 80
+ lda LB+71
+ cmp #$20
+ beq nlf72
+ lda LB+72
+ cmp #$20
+ beq nlf72
+ lda LLEN
+ cmp #81
+ bcc nlok
+ lda #80
+ bne nlfs
+nlf72: lda #72
+nlfs: sta LLEN
  ; V2.0: linha cujo primeiro caractere (fora da coluna 7) e * (sem >) e comentario; $SET e diretiva ignorada
 nlok: ldx LPOS
 nlk1: cpx LLEN
@@ -1190,32 +1223,9 @@ wdi3: lda #T_ID
  rts
 mgob: .byte $47,$4F,$42,$41,$43,$4B
 ; V2.3 RENAMES (usado pela fase 1): nome atual -> SP_; A/X = endereco, X4/X5 = fim; C=1 se nao e nome definido
-rnsym: lda TT
- cmp #T_ID
- bne rns9
- jsr symfind
- bcs rns9
- ldy #4
- lda (SP_),y
- ldy #6
- clc
- adc (SP_),y
- sta X4
- ldy #5
- lda (SP_),y
- ldy #7
- adc (SP_),y
- sta X5
- ldy #5
- lda (SP_),y
- tax
- dey
- lda (SP_),y
- clc
- rts
-rns9: sec
- rts
 GBF: .byte 0
+; V2.4: o fonte tem REPOSITORY (funcoes do usuario)
+REPF: .byte 0
 ; numero: X em LB, Y em TB: digitos [. digitos]
 numsc: lda #0
  sta X0

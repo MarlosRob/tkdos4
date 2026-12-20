@@ -54,10 +54,14 @@ xset: lda OP
 ; ---- EXIT [PERFORM]
 sexit: jsr next
  ; V1.7: EXIT PROGRAM: volta do subprograma; no programa principal nao faz nada
+ ; V2.4: tambem no subprograma sozinho (SUBAL) e EXIT FUNCTION
  lda #K_PROGRAM
  jsr iskw
- bne sxq
- lda CTU
+ beq sxq0
+ jsr isfn
+ bcs sxq
+sxq0: lda CTU
+ ora SUBAL
  beq sxq9
  jmp eret
 sxq9: rts
@@ -222,6 +226,8 @@ dci9: rts
 RFEL: .byte 0
 RFEH: .byte 0
 RFV: .byte 0
+RFOL: .byte 0
+RFOH: .byte 0
 RFVL: .byte 0
 RFVH: .byte 0
 RFSL: .byte 0
@@ -276,6 +282,11 @@ rf1: cmp #T_ID
  sta RFSL
  lda #0
  sta RFSH
+ ; V2.4: inicio nome + n / nome - n (banco 6)
+ lda #K_COLLATING
+ sta TK
+ jsr bkfind
+ jsr bkst2
 rf2: jsr next
  lda TT
  cmp #T_OTH
@@ -459,8 +470,8 @@ rf7: lda RFV
  lda RFVL
  ldx RFVH
  jsr emitw
- lda #0
- tax
+ lda RFOL
+ ldx RFOH
  jsr emitw
  lda #1
  ldx #0
@@ -642,21 +653,9 @@ FNBL: .byte 0
 FNBH: .byte 0
 FNDL: .byte 0
 FNDH: .byte 0
-FNPL: .byte 0
-FNPH: .byte 0
+FNTK: .byte 0
+UFNC: .byte 0
 sfunc: .byte 8,$46,$55,$4E,$43,$54,$49,$4F,$4E
-fntab: .byte 7,$49,$4E,$54,$45,$47,$45,$52,1
- .byte 3,$4D,$4F,$44,2
- .byte 3,$4F,$52,$44,4
- .byte 15,$49,$4E,$54,$45,$47,$45,$52,$2D,$4F,$46,$2D,$44,$41,$54,$45,5
- .byte 7,$52,$45,$56,$45,$52,$53,$45,6
- .byte 10,$55,$50,$50,$45,$52,$2D,$43,$41,$53,$45,8
- .byte 10,$4C,$4F,$57,$45,$52,$2D,$43,$41,$53,$45,9
- .byte 4,$54,$52,$49,$4D,10
- .byte 3,$52,$45,$4D,11
- .byte 6,$4E,$55,$4D,$56,$41,$4C,12
- .byte 8,$4E,$55,$4D,$56,$41,$4C,$2D,$43,12
- .byte 0
 mfnv: .asc "FUNCTION INVALIDA"
  .byte 0
 mfnx: .asc "ESTA FUNCTION SO VALE EM CONTA"
@@ -687,56 +686,19 @@ fnrq: jsr next
  bne fnerr
  rts
 ; nome da funcao (simbolo atual) -> A: 1 INTEGER 2 MOD 3 RANDOM 4 ORD 5 INTEGER-OF-DATE 6 REVERSE 7 LENGTH
-fnname: lda TT
- cmp #T_KW
- bne fnn1
- lda TK
- cmp #K_RANDOM
- bne fnn0
- lda #3
- rts
-fnn0: cmp #K_LENGTH
- bne fnerr
- lda #7
- rts
-fnn1: cmp #T_ID
- bne fnerr
- lda #<fntab
- sta FNPL
- lda #>fntab
- sta FNPH
-fnn2: ldy #0
- lda FNPL
- sta W
- lda FNPH
- sta W+1
- lda (W),y
- beq fnerr
- lda FNPL
- ldx FNPH
- jsr tcmp
- beq fnn3
- ldy #0
- lda (W),y
- clc
- adc #2
- adc FNPL
- sta FNPL
- bcc fnn2
- inc FNPH
- jmp fnn2
-fnn3: ldy #0
- lda (W),y
- tay
- iny
- lda (W),y
- rts
 ; operando de conta (sexpr): C=1 se nao e FUNCTION; C=0 ja tratado
 fnex: jsr isfn
  bcc fe0
  rts
 fe0: jsr next
- jsr fnname
+ lda TK
+ sta FNTK
+ lda #K_STANDARD_1
+ sta TK
+ jsr bkfind
+ jsr bkst2
+ cmp #20
+ bcs feop
  cmp #11
  bcs fe1
  cmp #6
@@ -846,11 +808,20 @@ fna4: jsr unget
 fna9: sec
  rts
 ; V2.3: FUNCTION em operando (REVERSE, LENGTH, UPPER-CASE, LOWER-CASE, TRIM) mora no banco 6 (cb13.asm)
-opfn: jsr isfn
+opfn: lda #0
+ sta UFK
+ jsr isfn
  bcc of1
- lda #<mndef
- ldx #>mndef
- jmp cerr
+ ; V2.4: nome nao definido seguido de ( num fonte com REPOSITORY = funcao do usuario (FUNCTION-ID):
+ ; o banco 3 monta o CALL na hora e devolve o descritor do resultado
+ofu: lda #K_ASCII
+ sta TK
+ jsr bkfind
+ jsr bkst2
+ lda #2
+ ldx FNDL
+ ldy FNDH
+ jmp addop
 of1: lda #0
 fnop2: sta FNA
  lda #K_PROMPT
@@ -861,6 +832,11 @@ fnop2: sta FNA
  beq of4
  cmp #1
  beq of5
+ cmp #3
+ bne of6
+ inc UFK
+ jmp ofu
+of6:
  lda #2
  ldx FNDL
  ldy FNDH
@@ -870,6 +846,7 @@ of5: jsr lo1
  jmp op2a
 FNA: .byte 0
 FNRC: .byte 0
+UFK: .byte 0
 ; C=0 se ha ( aberto na pilha da conta
 hasgp: ldx ESP
 hg1: beq hg9
@@ -882,41 +859,7 @@ hg8: clc
  rts
 hg9: sec
  rts
-; ================= V1.4: SET condicao-88 TO TRUE (chamado no inicio do SET)
-settr: jsr next
- lda TT
- cmp #T_ID
- bne st8
- jsr symfind
- bcs st8
- ldy #1
- lda (SP_),y
- cmp #88
- bne st8
- pla
- pla
- lda SP_
- sta C8EL
- lda SP_+1
- sta C8EH
- jsr dofs
- sta C8O
- jsr c8rd
- jsr c8rec
- lda #K_TO
- jsr expkw
- lda #K_TRUE
- jsr expkw
- lda #$20
- jsr emit
- lda #<R_r_move
- ldx #>R_r_move
- jsr emitw
- ldx #1
- jsr opw
- ldx #0
- jmp opw
-st8: jmp unget
+; V2.4: SET condicao TO TRUE/FALSE foi para o banco 6 (cb13, st88)
 
 
 ;================= V2.3: palavras fora da tabela na PROCEDURE DIVISION (gancho do lexico, depois de END-x)
@@ -967,3 +910,16 @@ isret: lda #<wret
  ldx #>wret
  jmp tcmpi
 wret: .byte 9,$52,$45,$54,$55,$52,$4E,$49,$4E,$47
+; V2.4: PERFORM UNTIL EXIT = laco sem fim (sai por EXIT PERFORM): a condicao e sempre falsa
+cndx: jsr next
+ lda #K_EXIT
+ jsr iskw
+ bne cnx1
+ lda CURFL
+ ldx CURFH
+ jsr ejch
+ sta CURFL
+ stx CURFH
+ rts
+cnx1: jsr unget
+ jmp cond

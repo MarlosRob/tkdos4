@@ -163,7 +163,8 @@ lv2: cmp #T_NUM
  jsr next
  lda TT
  cmp #T_STR
- bne lvno
+ ; V2.4: ALL SPACES / ALL ZEROS = a figurativa
+ bne lv3
  lda #4
  bne lv1
 lv3: jsr figdesc

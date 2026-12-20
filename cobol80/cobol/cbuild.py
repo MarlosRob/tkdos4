@@ -106,10 +106,11 @@ def build(verbose=True):
     PH3=['cb7.asm','bank.asm']
     BANKS=[('cb6.asm cb8.asm',[('OPEN','sopen'),('CLOSE','sclose'),('READ','sread'),('WRITE','swrite'),('REWRITE','srewr'),('DELETE','sdelt'),('START','sstart'),('INITIALIZE','sinit'),('DECLARATIVES','sdecl'),('USE','suse')]),
            ('cb9.asm',[('SEARCH','ssrch'),('INSPECT','sinsp'),('STRING','sstr'),('UNSTRING','sunst')]),
-           ('cb10.asm',[('STOP','sstop'),('CALL','scall'),('Q_RW_Q','scanc'),('USING','dpsub'),('PROGRAM','dnxu')]),
+           ('cb10.asm',[('STOP','sstop'),('CALL','scall'),('Q_RW_Q','scanc'),('USING','dpsub'),('LINKAGE','dpsa'),('ASCII','ufc'),('PROGRAM','dnxu')]),
            ('cb11.asm',[('EVALUATE','seval'),('ALTER','salter'),('DISPLAY','sdispx'),('ACCEPT','sacc')]),
            ('cb12.asm inj.asm',[('SORT','ssort'),('MERGE','ssort'),('RELEASE','srelz'),('RETURN','sretz')]),
-           ('cb13.asm',[('PROMPT','bfn')])]
+           ('cb13.asm',[('PROMPT','bfn'),('NATIVE','c8sub'),('STANDARD','c8rs'),('SET','sset'),('STANDARD_1','fnnb')]),
+           ('cb14.asm',[('PROCEDURES','bfnn'),('COLLATING','rfoff')])]
     def pooled(t,base):
         lines=t.split('\n'); st=set(m for l in lines for m in re.findall(r'\bst[axy]\s+(\w+)',re.sub(r';.*','',l))); out=[]; n=base
         for l in lines:
@@ -176,6 +177,8 @@ def build(verbose=True):
         for off,en in ent: assert sm[en]==bs['CM_'+en]
         body[org-0xC200:org-0xC200+ln]=im
     body=bytes(body); ovl1=body[ob-0xC200:]
+    if os.environ.get('DUMPSYM'):
+        import json; json.dump({'f1':bs,'f2':bs2,'f2b':bs3},open(os.environ['DUMPSYM'],'w'))
     end1=0xC200+len(body); end2=ph+len(p2)
     assert max(end1,end2)<=0xFFFA,'compilador grande demais: fase 1 ate $%04X, fase 2 ate $%04X'%(end1,end2)
     assert libbase+len(p3)<=0xC000,'fase 2b grande demais: ate $%04X'%(libbase+len(p3))

@@ -269,7 +269,44 @@ sacc: jsr tpres
  jmp sac2
 ksa1: cmp #T_ID
  beq ksa5
+ ; V2.4: ACCEPT OMITTED = espera o ENTER (le num campo de 1 byte que ninguem usa)
+ lda #K_OMITTED
+ jsr iskw
+ beq ksom
  jmp opinv
+OMA: .word 0
+ksom: lda #0
+ sta BLKO
+ jsr openblk
+ lda OP
+ pha
+ lda OP+1
+ pha
+ lda #$20
+ jsr emit
+ lda OP
+ sta OMA
+ lda OP+1
+ sta OMA+1
+ pla
+ tax
+ pla
+ jsr emitw
+ lda #1
+ ldx #0
+ jsr emitw
+ lda #C_ALN
+ jsr emit
+ lda #0
+ tax
+ jsr emitw
+ jsr emit
+ jsr rfclo
+ lda #2
+ ldx OMA
+ ldy OMA+1
+ jsr addop
+ jmp ksa6a
 ksa5: jsr operand
  jsr next
  lda #K_FROM
@@ -393,7 +430,17 @@ sdow: .byte 11,$44,$41,$59,$2D,$4F,$46,$2D,$57,$45,$45,$4B
 ;---- ACCEPT ... FROM DATE YYYYMMDD (ADK 3) / DAY YYYYDDD (ADK 4): ano com 4 digitos
 adyy: lda ADK
  cmp #2
- bcs ay9
+ bcc ay1
+ ; V2.4: TIME STAMP = TIME
+ bne ay9
+ jsr next
+ lda #<tstmp
+ ldx #>tstmp
+ jsr tcmpi
+ bne ay8
+ rts
+tstmp: .byte 5,$53,$54,$41,$4D,$50
+ay1:
  jsr next
  lda TT
  cmp #T_ID

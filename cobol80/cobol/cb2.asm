@@ -184,6 +184,8 @@ id2b: lda TK
  beq id3
  cmp #K_PROCEDURE
  beq id3
+ jsr isdsec
+ beq id3
  jmp id2
 id3: lda TK
  cmp #K_ENVIRONMENT
@@ -192,8 +194,13 @@ id3: lda TK
  bne id4
  jmp ddata
 id4: cmp #K_PROCEDURE
- bne iderr
+ bne id5
  jmp gproc
+; V2.4: WORKING-STORAGE/LINKAGE/FILE SECTION sem DATA DIVISION
+id5: jsr isdsec
+ bne iderr
+ jsr unget
+ jmp ddat0
 ideof: lda #<mfim
  ldx #>mfim
  jmp cerrn
@@ -242,8 +249,17 @@ dv1s: lda #K_SELECT
  jsr unget
  jsr fctls
  jmp dv1
+ ; V2.4: REPOSITORY (funcoes do usuario): nome(arg) nao definido vira chamada da funcao
+dv1x: lda #<srepo
+ ldx #>srepo
+ jsr tcmpid
+ bne dv1y
+ lda #1
+ sta REPF
+ jmp dv1
+srepo: .byte 10,$52,$45,$50,$4F,$53,$49,$54,$4F,$52,$59
  ; V1.8: CLASS nome IS "x" [THRU "y"] ... -> simbolo nivel $FA com a tabela: [n][de,ate]...
-dv1x: lda #<scls
+dv1y: lda #<scls
  ldx #>scls
  jsr tcmpid
  bne dv1a
@@ -748,10 +764,10 @@ dc7b: cmp #K_REDEFINES
  bne dc7c
  jmp dred
 dc7c: cmp #K_SIGN
- bne dc7d
+ bne dc7e
  jsr optis
  jsr next
- lda #K_LEADING
+dc7f: lda #K_LEADING
  jsr iskw
  bne dsg1
  lda #$08
@@ -774,6 +790,16 @@ dsg2: jsr next
  beq dsg5
 dsg4: jsr unget
 dsg5: jmp dc0
+; V2.4: LEADING/TRAILING sem SIGN; IS solto (IS GLOBAL, IS EXTERNAL)
+dc7e: cmp #K_LEADING
+ beq dc7f
+ cmp #K_TRAILING
+ beq dc7f
+ cmp #K_IS
+ bne dc7d
+ ; IS GLOBAL / IS EXTERNAL: a palavra depois do IS e ignorada (um programa so)
+ jsr next
+ jmp dc0
 dc7d: jmp dcerr
 ; VALUE literal/figurativa
 valcl: jsr litval
@@ -879,7 +905,30 @@ dcc1: jsr valcl
 dcc2: cmp #2
  beq dcc2b
  jmp dcerr
-dcc2b: lda EVNEG
+; V2.4: constante 78 inteira: guarda o valor (para OCCURS nome TIMES)
+dcc2b: lda EVSCL
+ ora EVNEG
+ bne dcc2c
+ jsr numv16
+ bcs dcc2c
+ ldx C78N
+ cpx #7
+ bcs dcc2c
+ txa
+ asl a
+ asl a
+ tay
+ lda ESYML
+ sta C78T,y
+ lda ESYMH
+ sta C78T+1,y
+ lda X0
+ sta C78T+2,y
+ lda X1
+ sta C78T+3,y
+ inc C78N
+dcc2c: ldx #0
+ lda EVNEG
  beq dcc3
  lda #$53
  jsr dcpc
@@ -1929,7 +1978,29 @@ s88c: jsr next
  jsr litval
  bcc s88d
  ; fim da lista
- jsr unget
+ ; V2.4: [WHEN SET TO] FALSE [IS] literal: grava $FF e o registro do falso depois da lista
+ lda #K_WHEN
+ jsr iskw
+ bne s88w
+ jsr next
+ jsr next
+ jsr next
+s88w: lda #<w88f
+ ldx #>w88f
+ jsr tcmpid
+ bne s88u
+ jsr next
+ lda #K_IS
+ jsr iskw
+ bne s88v
+ jsr next
+s88v: jsr litval
+ bcs s88x
+ lda #$FF
+ jsr sxb
+ jsr s88r
+ jsr next
+s88u: jsr unget
  lda ESYML
  sta W2
  lda ESYMH
@@ -1966,6 +2037,8 @@ s88f: lda ESYML
  adc #1
  sta (W2),y
  jmp s88c
+s88x: jmp dcerr
+w88f: .byte 5,$46,$41,$4C,$53,$45
 ; grava o literal atual (EV*) como registro
 s88r: lda EVTY
  jsr sxb
@@ -2224,9 +2297,13 @@ docc: lda ELVL
  jsr next
  lda TT
  cmp #T_NUM
- bne docer
- jsr numv16
+ beq docn
+ jsr c78
  bcs docer
+ bcc docn2
+docn: jsr numv16
+ bcs docer
+docn2:
  ; V2.3: OCCURS m TO n [TIMES] [DEPENDING ON nome]: reserva o maximo n
  jsr next
  lda #K_TO
@@ -2434,4 +2511,58 @@ mkrx: lda RTSL
  sta MYSL
  lda RTSH
  sta MYSH
+ rts
+; V2.4: voltou da parte A (fase 1 tem espaco)
+rnsym: lda TT
+ cmp #T_ID
+ bne rns9
+ jsr symfind
+ bcs rns9
+ ldy #4
+ lda (SP_),y
+ ldy #6
+ clc
+ adc (SP_),y
+ sta X4
+ ldy #5
+ lda (SP_),y
+ ldy #7
+ adc (SP_),y
+ sta X5
+ ldy #5
+ lda (SP_),y
+ tax
+ dey
+ lda (SP_),y
+ clc
+ rts
+rns9: sec
+ rts
+; V2.4: constante 78 pelo nome -> X0/X1 (C=0); a tabela vale so na fase 1 ($0C60: qtd, $0C61: 7 x [entrada, valor])
+C78N = $0C60
+C78T = $0C61
+c78: cmp #T_ID
+ bne c78e
+ jsr symfind
+ bcs c78e
+ ldx C78N
+c781: dex
+ bmi c78e
+ txa
+ asl a
+ asl a
+ tay
+ lda C78T,y
+ cmp SP_
+ bne c781
+ lda C78T+1,y
+ cmp SP_+1
+ bne c781
+ lda C78T+2,y
+ sta X0
+ lda C78T+3,y
+ sta X1
+ clc
+ rts
+c78e: sec
  rts

@@ -1,0 +1,34 @@
+COBOL-80 V2.4 PARA TK-DOS 4 - 15 DISCOS COM 40 KB LIVRES (20/12/2026)
+====================================================================
+
+O QUE MUDOU DESDE OS 14 DISCOS DA V2.2/V2.3
+- COBOL.COM e COBOL.OVL da V2.4 nos discos com o compilador
+  (COBFIL.LIB e COBRT.LIB iguais).
+- O COBOL.OVL cresceu 13 setores. Para nenhum disco ficar com menos de
+  40.960 bytes livres, o NOVOS18.CBL saiu do disco 06 e foi para o disco
+  15 novo (V24), copia do disco 13 TRABALHO com NOVOS18.CBL,
+  NOVOS24.CBL (exemplo da V2.4) e DOBRO.CBL (funcao do usuario).
+- Nada foi tirado dos discos: BASICDOS.SYS, DEFRAG e as ferramentas
+  continuam onde estavam.
+
+DISCOS E ESPACO LIVRE (medido com o tk4cli, antes de compilar)
+  01 BASICO       OLA, CALC, TABUADA, TELA              41.472
+  02 ARQUIVOS_A   AGENDA, ESTOQUE                       41.728
+  03 ARQUIVOS_B   CLIENTES, RELAT                       41.216
+  04 V20_A        NOTAS, DATAS, TEXTO, MODERNO          41.472
+  05 V20_B        NOVOS16, CHAMADA, SOMAR               42.496
+  06 V20_C        NOVOS20, NOVOS23                      40.960
+  07 V20_D        NOVOS17, SUBA, SUBB, PRIN             41.216
+  08 CURSO_A      LICOES 1 A 3                          40.960
+  09 CURSO_B      LICOES 4 E 5                          41.472
+  10 CURSO_C      LICOES 6 E 8 (EX8 + TARIFA)           40.960
+  11 CURSO_D      LICAO 7                               41.984
+  12 BANCO        banco simples (sem compilador)        52.480
+  13 TRABALHO     so o compilador                       45.056
+  14 UTILITARIOS  ferramentas do DOS e testes           79.616
+  15 V24          NOVOS18, NOVOS24, DOBRO               41.472
+- Cada .COM gerado ocupa espaco ate ser apagado (DEL).
+
+TESTES (SO NO SIMULADOR, NAO NO TK REAL)
+- Em cada disco: boot, EDIT abre e sai, compilar e rodar os exemplos,
+  DIR. Pede TK 64K.

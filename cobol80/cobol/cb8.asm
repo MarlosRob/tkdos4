@@ -98,8 +98,27 @@ zi5: lda #K_BY
  jsr next
  lda TT
  cmp #T_KW
- bne ziinv
+ bne zi5l
  lda TK
+ cmp #K_ALL
+ bne zi5f
+ ; V2.4: BY literal ou BY ALL literal: descritor do literal (como no MOVE)
+zi5l: jsr operand
+ bcs ziinv
+ jsr fixops
+ ldx NOPS
+ dex
+ stx X0
+ txa
+ asl a
+ adc X0
+ tay
+ dec NOPS
+ ldx OPL+1,y
+ lda OPL+2,y
+ tay
+ jmp zi6
+zi5f: lda TK
  ldx #<R_d_space
  ldy #>R_d_space
  cmp #K_SPACE
