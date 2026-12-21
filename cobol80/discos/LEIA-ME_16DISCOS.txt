@@ -1,0 +1,41 @@
+COBOL-80 V2.5 PARA TK-DOS 4 - 16 DISCOS (21/12/2026)
+====================================================
+
+O QUE MUDOU DESDE OS 15 DISCOS DA V2.4
+- COBOL.COM, COBOL.OVL, COBFIL.LIB e COBRT.LIB da V2.5 nos discos com o
+  compilador. No disco 12 BANCO so as duas LIB foram trocadas (os
+  programas do banco rodaram iguais aos da V2.4).
+- O compilador cresceu 15 setores por disco (COBOL.OVL +11, COBFIL.LIB
+  +4). O arranjo dos discos ficou o mesmo da V2.4 (escolha do Marlos em
+  21/12: 37 a 38 KB livres esta bom).
+- Disco 16 novo (V25): copia do disco 13 TRABALHO com NOVOS25.CBL, o
+  exemplo da V2.5 (chave alternativa, pedaco de campo depois de indice,
+  MEAN, SQRT e programa aninhado com IS INITIAL).
+- Nada foi tirado dos discos: BASICDOS.SYS, DEFRAG e as ferramentas
+  continuam onde estavam.
+
+DISCOS E ESPACO LIVRE (medido com o tk4cli, antes de compilar)
+  01 BASICO       OLA, CALC, TABUADA, TELA              37.632
+  02 ARQUIVOS_A   AGENDA, ESTOQUE                       37.888
+  03 ARQUIVOS_B   CLIENTES, RELAT                       37.376
+  04 V20_A        NOTAS, DATAS, TEXTO, MODERNO          37.632
+  05 V20_B        NOVOS16, CHAMADA, SOMAR               38.656
+  06 V20_C        NOVOS20, NOVOS23                      37.120
+  07 V20_D        NOVOS17, SUBA, SUBB, PRIN             37.376
+  08 CURSO_A      LICOES 1 A 3                          37.120
+  09 CURSO_B      LICOES 4 E 5                          37.632
+  10 CURSO_C      LICOES 6 E 8 (EX8 + TARIFA)           37.120
+  11 CURSO_D      LICAO 7                               38.144
+  12 BANCO        banco simples (sem compilador)        51.456
+  13 TRABALHO     so o compilador                       41.216
+  14 UTILITARIOS  ferramentas do DOS e testes           79.616
+  15 V24          NOVOS18, NOVOS24, DOBRO               37.632
+  16 V25          NOVOS25                               38.912
+- Cada .COM gerado ocupa espaco ate ser apagado (DEL).
+
+TESTES (SO NO SIMULADOR, NAO NO TK REAL)
+- Em cada disco: boot, EDIT abre e sai, compilar e rodar os exemplos,
+  DIR. Os 15 discos da V2.4 e os 15 da V2.5 rodaram o mesmo roteiro: a
+  tela de cada disco saiu igual (sem contar versao, tamanhos de
+  arquivo e bytes livres).
+  Disco 16: NOVOS25 compila e mostra a saida esperada. Pede TK 64K.
