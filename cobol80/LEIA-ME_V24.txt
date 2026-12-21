@@ -48,7 +48,15 @@ LIMITES DESTA VERSAO
 - tabela(ALL) so com tabela de 1 nivel de OCCURS.
 
 TESTES (SO NO SIMULADOR, NAO NO TK REAL)
-- Ver o relatorio da entrega.
+- 687 programas de projetos grandes: 468 compilam (V2.3: 399), nenhum
+  que compilava na V2.3 deixou de compilar. Livro da Apress: 81 de 113
+  (V2.3: 77). Internet: 234 de 576 (V2.3: 187). Coboldicas: 58 de 80
+  (V2.3: 57). 70 telas do Microsoft COBOL-80, PROG023A e PROG40: iguais
+  a V2.3. 15 discos: boot, EDIT, compilar e rodar os exemplos: iguais.
+- Programa que usa funcao (FUNCTION) fica 784 bytes maior que na V2.3,
+  porque leva o modulo de funcoes, que cresceu.
+- Programa com CALL pode ficar alguns bytes maior (EX8: 2.038 -> 2.052),
+  com a mesma saida.
 
 O QUE FICOU DE FORA (COM O MOTIVO E O CUSTO)
 - ALTERNATE RECORD KEY (8 programas, 6 do livro): precisa de um segundo

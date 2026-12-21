@@ -48,7 +48,15 @@ LIMITS OF THIS VERSION
 - table(ALL) works with single-level OCCURS tables only.
 
 TESTS (SIMULATOR ONLY, NOT ON THE REAL TK)
-- See the delivery report.
+- 687 programs from large projects: 468 compile (V2.3: 399); none that
+  compiled in V2.3 stopped compiling. Apress book: 81 of 113 (V2.3: 77).
+  Internet: 234 of 576 (V2.3: 187). Coboldicas: 58 of 80 (V2.3: 57).
+  70 Microsoft COBOL-80 screens, PROG023A and PROG40: same as V2.3.
+  15 disks: boot, EDIT, compile and run the examples: same.
+- A program that uses a FUNCTION is 784 bytes bigger than in V2.3,
+  because it carries the larger functions module.
+- A program with CALL may be a few bytes bigger (EX8: 2,038 -> 2,052),
+  with the same output.
 
 LEFT OUT (WITH REASON AND COST)
 - ALTERNATE RECORD KEY (8 programs, 6 from the book): needs a second
