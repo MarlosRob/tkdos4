@@ -39,13 +39,13 @@ TK-DOS 4 uses its own file system, named **TK4FS**, on the standard Disk II layo
 
 ## COBOL-80 for TK-DOS 4
 
-`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **2.4**, 20 Dec 2026,
+`cobol80/` holds a native COBOL-80 compiler that runs on the TK2000 under TK-DOS 4 (version **2.5**, 21 Dec 2026,
 built against TK-DOS 4 version p; needs a 64K TK2000). It compiles `.CBL` sources on the TK into `.COM` programs, with
 sequential, relative and indexed files, tables, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, subprograms with `CALL`,
-`SORT`/`MERGE`, `DECLARATIVES`, functions and screen handling. Fixed-format and free-format sources from the internet are accepted.
+`SORT`/`MERGE`, `DECLARATIVES`, functions and screen handling. Since V2.5: alternate record keys (`ALTERNATE RECORD KEY`, up to 2, with `DUPLICATES`), nested programs in the same source (`IS INITIAL`, `END PROGRAM`), `LINE`/`COLUMN` taken from fields and group `VALUE ZEROS/SPACES`. Fixed-format and free-format sources from the internet are accepted.
 The compiler calls the DOS at fixed addresses, so use the compiler and the DOS from the same release.
 Binaries and guides in `cobol80/bin/` (English edition in `cobol80/bin/EN/`, guide `COBOL80_TKDOS4_guide_EN.pdf`),
-sources in `cobol80/cobol/`, notes in `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt`, `cobol80/README_V23_EN.txt`, `cobol80/README_V24_EN.txt` and `cobol80/discos/README_15DISKS_EN.txt` (15 disks: examples, an 8-lesson COBOL course, a simple bank, a work disk, the DOS tools and the V2.4 example; at least 40,960 bytes free on every disk; since V2.3 XCOPY is only on disk 14). The 15 ready-made disk images (.dsk) are in `cobol80/discos/`; the plain TK-DOS 4 disks (Portuguese and English) are in `discos/`.
+sources in `cobol80/cobol/`, notes in `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt`, `cobol80/README_V23_EN.txt`, `cobol80/README_V24_EN.txt`, `cobol80/README_V25_EN.txt` and `cobol80/discos/README_15DISKS_EN.txt` (15 disks: examples, an 8-lesson COBOL course, a simple bank, a work disk, the DOS tools and the V2.4 example; the disks are still the V2.4 ones, the V2.5 binaries are in `cobol80/bin/`; at least 40,960 bytes free on every disk; since V2.3 XCOPY is only on disk 14). The 15 ready-made disk images (.dsk) are in `cobol80/discos/`; the plain TK-DOS 4 disks (Portuguese and English) are in `discos/`.
 Tested in the simulator; real-TK2000 testing is in progress.
 
 ## TK4DISCO: TK4FS disk images on Windows

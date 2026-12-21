@@ -181,6 +181,17 @@ CTEL = 14
 CTO = $6F66
 CTL = $6F68
 CT0 = $6F70
+; V2.5: programas aninhados (no mesmo fonte): NESTP = quantos PROGRAM-ID aninhados ja achados (ate 4,
+; nomes de 11 letras em NSLN, no formato da tabela do CALL); NESTF = esta unidade procura o PROGRAM-ID NESTN
+; (tamanho + letras) no fonte principal; DIEL/DIEH = fim dos dados copiados pelo IS INITIAL
+NESTP = $6F00
+NSLN = $6F01
+DIEL = $6F2E
+DIEH = $6F2F
+NESTF = $6F31
+NESTN = $6F32
+; V2.5: PROGRAM-ID ... IS INITIAL: os dados voltam ao valor inicial a cada CALL
+INIF = $6F3E
 CTMAX = 8
 SYMTE = $6FF0
 ; V2.0 SORT: arquivos SD (FCB de cada um), comuns as duas fases
@@ -197,6 +208,7 @@ cs1: lda $C0,x
  bpl cs1
  cld
  lda #0
+ sta INIF
  sta LINENO
  sta LINENO+1
  jsr ovload

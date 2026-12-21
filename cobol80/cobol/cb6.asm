@@ -321,6 +321,9 @@ qsr4: jsr next
  bne qsr5
  jsr optis
  jsr next
+ ; V2.5: READ ... KEY IS chave alternativa: numero da chave nos bits 4-5 das flags
+ jsr akey
+ jsr fflag
  jmp qsr6
 qsr5: jsr unget
 qsr6: jsr fphrase
@@ -421,7 +424,7 @@ qst3: jsr next
  cmp #T_EQ
  beq qst4
  cmp #T_KW
- bne qst8
+ bne qstk
  lda TK
  cmp #K_EQUAL
  beq qst4
@@ -430,7 +433,20 @@ qst5: cmp fthan,x
  beq qst3
  dex
  bpl qst5
-qst8: jmp qst10
+; V2.5: chave alternativa: numero da chave nos bits 4-5 da condicao
+qstk: jsr akey
+ ora FOPM
+ sta FOPM
+; V2.5: chave qualificada (KEY >= nome OF registro): o OF/IN e o nome de cima sao pulados
+qst8: jsr next
+ lda #K_OF
+ jsr iskw
+ beq qst8b
+ lda #K_IN
+ jsr iskw
+ bne qst9
+qst8b: jsr next
+ jmp qst8
 qst4: lda FOPM
  cmp #1
  bne qst3
@@ -442,3 +458,44 @@ qst10: lda FOPM
  jsr fphrase
  jmp femit
 fthan: .byte K_THAN,K_TO,K_OR,K_IS,0
+; V2.5: A = $10/$20 se o simbolo atual e a chave alternativa 1/2 do arquivo (FCB em TPV+1,2), senao 0
+akey: jsr symfind
+ bcs ak0
+ lda TPV+1
+ sta W
+ lda TPV+2
+ sta W+1
+ ldy #0
+ lda (W),y
+ and #$23
+ cmp #$23
+ bne ak0
+ ldy #19
+ lda (W),y
+ tax
+ dey
+ lda (W),y
+ sta W
+ stx W+1
+ ldx #$10
+ ldy #4
+ak1: lda (W),y
+ iny
+ sty X0
+ ldy #4
+ cmp (SP_),y
+ bne ak2
+ ldy X0
+ lda (W),y
+ ldy #5
+ cmp (SP_),y
+ bne ak2
+ txa
+ rts
+ak2: cpx #$20
+ beq ak0
+ ldx #$20
+ ldy #14
+ bne ak1
+ak0: lda #0
+ rts

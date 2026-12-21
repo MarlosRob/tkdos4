@@ -112,8 +112,44 @@ fs1: jsr next
  bne fs2
  jmp fsfim
 fs2: cmp #T_KW
+ beq fs2k
+ ; V2.5: SHARING WITH ALL OTHER | NO OTHER | READ ONLY (aceito e ignorado: o TK tem um usuario so)
+ cmp #T_ID
  bne fserr
+ ; V2.5: ALTERNATE [RECORD] [KEY] [IS] nome [WITH DUPLICATES] (ate 2 por arquivo)
+ lda #<walt
+ ldx #>walt
+ jsr tcmpp
+ bne fs2s
+ inc ALTF
+ jmp fs1
+fs2s: lda #<wshar
+ ldx #>wshar
+ jsr tcmpp
+ bne fserr
+fsh1: jsr next
+ lda TT
+ cmp #T_ID
+ beq fsh1
+ cmp #T_KW
+ bne fsh9
  lda TK
+ cmp #K_WITH
+ beq fsh1
+ cmp #K_ALL
+ beq fsh1
+ cmp #K_NO
+ beq fsh1
+ cmp #K_OTHER
+ beq fsh1
+ cmp #K_READ
+ beq fsh1
+fsh9: jsr unget
+ jmp fs1
+wshar: .byte 7,$53,$48,$41,$52,$49,$4E,$47
+walt: .byte 9,$41,$4C,$54,$45,$52,$4E,$41,$54,$45
+ALTF: .byte 0
+fs2k: lda TK
  cmp #K_ASSIGN
  bne fs3
  jsr next
@@ -219,7 +255,10 @@ fs5: ldx #2
  cmp #K_RECORD
  bne fs6
 fs5a: stx X5
- jsr next
+ lda ALTF
+ beq fs5x
+ jsr fsalt
+fs5x: jsr next
  lda #K_KEY
  jsr iskw
  beq fs5b
@@ -261,7 +300,57 @@ fs7: cmp #K_RESERVE
  beq fs7a
  jsr unget
 fs7a: jmp fs1
-fs8: jmp fserr
+fs8: cmp #K_WITH
+ bne fs8e
+ ; WITH DUPLICATES
+ jsr next
+ jmp fs1
+fs8e: jmp fserr
+; V2.5: chave alternativa: liga o bit 5 da organizacao, cria a extensao de 23 bytes (endereco em FCB+18,19:
+; +0 indice ativo, +1 chave de referencia, +2 quantas, 2 x 10 bytes: tamanho, endereco, e o resto para o COBFIL)
+fsalt: lsr ALTF
+ jsr fcbp
+ ldy #0
+ lda (W2),y
+ and #$20
+ bne fsa2
+ lda (W2),y
+ ora #$20
+ sta (W2),y
+ ldy #18
+ lda OP
+ sta (W2),y
+ iny
+ lda OP+1
+ sta (W2),y
+ ldy #22
+ lda #0
+fsa1: sta (OP),y
+ dey
+ bpl fsa1
+ lda OP
+ clc
+ adc #23
+ sta OP
+ bcc fsa2
+ inc OP+1
+ ; (o limite de memoria e conferido no proximo campo alocado)
+fsa2: ldy #18
+ lda (W2),y
+ sta W
+ iny
+ lda (W2),y
+ sta W+1
+ ldy #2
+ lda (W),y
+ cmp #2
+ bcs fsa9
+ adc #1
+ sta (W),y
+ adc #4
+ sta X5
+ rts
+fsa9: jmp fserr
 ; fim do SELECT: conferencias
 fsfim: jsr fcbp
  ldy #0
@@ -851,10 +940,16 @@ fr16: jsr fcbp
 fr17: jsr mkdd
  ldx #12
  lda X4
+ cmp #5
+ bcs fral
  cmp #4
  bne fr18
  ldx #20
-fr18: txa
+fr18: ldy #0
+ lda (W2),y
+ and #$20
+ sta X0
+ txa
  tay
  ldx #0
 fr19: lda TDD,x
@@ -862,7 +957,13 @@ fr19: lda TDD,x
  iny
  inx
  cpx #8
+ beq fr19x
+ ; V2.5: com chave alternativa, FCB+18,19 guarda a extensao (o RECORD KEY copia so 6 bytes)
+ cpy #18
  bne fr19
+ lda X0
+ beq fr19
+fr19x:
  lda X4
  cmp #3
  bne fr11j
@@ -900,6 +1001,28 @@ fr19: lda TDD,x
  sbc X1
  bcc frkx
 fr11j: jmp fr11
+; V2.5: chave alternativa 1/2 (tipo 5/6): tamanho e endereco na extensao
+fral: ldy #18
+ lda (W2),y
+ sta W
+ iny
+ lda (W2),y
+ sta W+1
+ ldy #3
+ lda X4
+ lsr a
+ bcs fra1
+ ldy #13
+fra1:
+ lda TDD+2
+ sta (W),y
+ iny
+ lda TDD
+ sta (W),y
+ iny
+ lda TDD+1
+ sta (W),y
+ jmp fr11
 frkx: lda #<mfkfr
  ldx #>mfkfr
  jmp cerrn

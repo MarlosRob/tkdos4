@@ -110,7 +110,7 @@ def build(verbose=True):
            ('cb11.asm',[('EVALUATE','seval'),('ALTER','salter'),('DISPLAY','sdispx'),('ACCEPT','sacc')]),
            ('cb12.asm inj.asm',[('SORT','ssort'),('MERGE','ssort'),('RELEASE','srelz'),('RETURN','sretz')]),
            ('cb13.asm',[('PROMPT','bfn'),('NATIVE','c8sub'),('STANDARD','c8rs'),('SET','sset'),('STANDARD_1','fnnb')]),
-           ('cb14.asm',[('PROCEDURES','bfnn'),('COLLATING','rfoff')])]
+           ('cb14.asm',[('PROCEDURES','bfnn'),('SYNCHRONIZED','srfm'),('COLLATING','rfoff'),('IDENTIFICATION','nscan'),('PROGRAM_ID','nsfind'),('INITIAL','dpini')])]
     def pooled(t,base):
         lines=t.split('\n'); st=set(m for l in lines for m in re.findall(r'\bst[axy]\s+(\w+)',re.sub(r';.*','',l))); out=[]; n=base
         for l in lines:
@@ -128,6 +128,22 @@ def build(verbose=True):
         return set(m.group(1) for m in re.finditer(r'(?m)^([A-Za-z_][A-Za-z0-9_]*)\s*(?::|=)',src))
     head=pre+req+teq+kinc
     n1,n2,n3=1,1,1
+    # V2.5: mensagens de erro da fase 1 vao para um bloco no fim do COBOL.OVL, lido so na hora do erro
+    # (o erro encerra a compilacao; o bloco ocupa a area da biblioteca, que nao e mais usada)
+    f1t={n:rd(n) for n in ('cb2.asm','hkey.asm','cb2f.asm','cb2m.asm')}
+    allf1=''.join(f1t.values()); MSGB=0xB600; mvm=[]
+    for m in re.finditer(r'(?m)^(m[A-Za-z0-9_]*): \.asc "([^"]*)"\n \.byte 0\n',f1t['cb2m.asm']+f1t['cb2f.asm']):
+        L=m.group(1)
+        # V2.5 (grupo D): tambem as mensagens que saem por cerrn (sem o simbolo)
+        for cr in ('cerr','cerrn'):
+            pat=' lda #<%s\n ldx #>%s\n jmp %s\n'%(L,L,cr)
+            if len(re.findall(r'\b%s\b'%L,allf1))==2*allf1.count(pat)+1 and allf1.count(pat)>0: mvm.append((L,m.group(2),m.group(0),pat))
+    for L,t,d,pat in mvm:
+        for n in f1t:
+            f1t[n]=f1t[n].replace(d,'').replace(pat,pat.replace('jmp cerrn\n','jmp cermn\n').replace('jmp cerr\n','jmp cerm\n'))
+    f1t['cb2m.asm']+='cerm: ldy #1\n .byte $2C\ncermn: ldy #0\n sty ERRTK\n pha\n txa\n pha\n lda #MSGOFF\n jsr ovat\n lda #MSGNS\n sta X4\n lda #>MSGB\n sta X5\n lda #$FF\n sta CURTRK\n jsr ovrd\n pla\n tax\n pla\n jmp ce0\n'
+    (mimg,mlo,msy),_=longbr(''.join('%s: .asc "%s"\n .byte 0\n'%(L,t) for L,t,d,pat in mvm),MSGB); assert mlo==MSGB
+    MQ='MSGB = $%04X\n'%MSGB+''.join('%s = $%04X\n'%(L,msy[L]) for L,t,d,pat in mvm); nmsg=(len(mimg)+255)//256
     l3=sorted(labs(''.join(rd(f) for f in PH3))|{'BKPOOL','bktok','bkno','bkoff','bkns'}); v3={k:libbase for k in l3}
     cmres='\n'
     for fn,msrc,ln,ent in cmi:
@@ -137,12 +153,12 @@ def build(verbose=True):
             cmres+='CM_%s:\n'%en
         if ln>o: cmres+=' .fill %d,0\n'%(ln-o)
     for it in range(8):
-        cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\n'%(n1,n2,n3,n1+n2+secs+n3+sum(bkn),libpg)
-        src=head+cnt+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+rd('cb2.asm').replace(' jmp compile\n jmp compile\n',' jmp compile\n jmp compile\n'+rd('hkey.asm'),1)+rd('cb2f.asm')+rd('cb2m.asm')+cmres
+        cnt='OVLN1 = %d\nOVLN2 = %d\nOVLN3 = %d\nOVLNP = %d\nP3PG = $%02X\nMSGOFF = %d\nMSGNS = %d\n'%(n1,n2,n3,n1+n2+secs+n3+sum(bkn)+nmsg,libpg,n1+n2+secs+n3+sum(bkn),nmsg)
+        src=head+cnt+MQ+rd('cb1.asm')+rd('cbmsg.asm')+'\nENDA:\n.page\nOVLBEG:\n'+rd('cb2c.asm')+ktab+'\nENDC:\n.page\n'+f1t['cb2.asm'].replace(' jmp compile\n jmp compile\n',' jmp compile\n jmp compile\n'+f1t['hkey.asm'],1)+f1t['cb2f.asm']+f1t['cb2m.asm']+cmres
         dupchk(src,'compilador fase 1')
         (body,blo,bs),nlb=longbr(src,0xC200); assert blo==0xC200
         ph=bs['PHBEG']; ob=bs['OVLBEG']
-        ph1labs=labs(rd('cb2.asm')+rd('hkey.asm')+rd('cb2f.asm')+rd('cb2m.asm'))
+        ph1labs=labs(allf1+f1t['cb2m.asm'])|labs(MQ)|{'MSGOFF','MSGNS'}
         skip=labs(head)|ph1labs
         eq=''.join('%s = $%04X\n'%(k,v) for k,v in sorted(bs.items()) if k not in skip and not k.startswith('_LB'))
         eq3=''.join('%s = $%04X\n'%(k,v3[k]) for k in l3)
@@ -183,7 +199,7 @@ def build(verbose=True):
     assert max(end1,end2)<=0xFFFA,'compilador grande demais: fase 1 ate $%04X, fase 2 ate $%04X'%(end1,end2)
     assert libbase+len(p3)<=0xC000,'fase 2b grande demais: ate $%04X'%(libbase+len(p3))
     for b in bimg: assert winb+len(b)<=0xC000,'banco grande demais: ate $%04X'%(winb+len(b))
-    ovl=ovl1+bytes(n1*256-len(ovl1))+p2+bytes(n2*256-len(p2))+b''.join(mods)+p3+bytes(n3*256-len(p3))+b''.join(b+bytes(k*256-len(b)) for b,k in zip(bimg,bkn))
+    ovl=ovl1+bytes(n1*256-len(ovl1))+p2+bytes(n2*256-len(p2))+b''.join(mods)+p3+bytes(n3*256-len(p3))+b''.join(b+bytes(k*256-len(b)) for b,k in zip(bimg,bkn))+mimg+bytes(nmsg*256-len(mimg))
     bodyA=body[:ob-0xC200]
     body=bodyA
     bs.update(bs2); bs.update(bs3)
@@ -221,8 +237,8 @@ ent: sta $C05B
     assert len(com)<=0x3000,'COBOL.COM passa de 12K: %d'%len(com)
     # biblioteca de arquivos COBFIL.LIB (RAM sob a ROM, $C200)
     # V2.1: CALL do disco (fxcal no COBFIL.LIB): enderecos do carregador e da biblioteca
-    xeq='X_LMVS = $%04X\nX_LMVN = $%04X\nX_LGOP = $%04X\nX_LSIG = $%04X\nX_PVEC = $%04X\nX_NV3 = %d\nX_LIBVEC = $%04X\nX_LIBPG = $%02X\nX_LIBSIG = $%04X\nX_XTR = $%04X\nX_XJV = $%04X\nX_RSTOP = $%04X\n'%(
-        lds['lmvs'],lds['lmvn'],lds['lgo']+1,lds['lsig'],lds['pvec'],NV3,vbase,libpg,libbase,cs['xtr'],cs['xjv'],cs['r_stop'])
+    xeq='X_LMVS = $%04X\nX_LMVN = $%04X\nX_LGOP = $%04X\nX_LSIG = $%04X\nX_PVEC = $%04X\nX_NV3 = %d\nX_LIBVEC = $%04X\nX_LIBPG = $%02X\nX_LIBSIG = $%04X\nX_XTR = $%04X\nX_XJV = $%04X\nX_RSTOP = $%04X\nX_MVCORE = $%04X\nX_D1 = $%02X\nX_D2 = $%02X\n'%(
+        lds['lmvs'],lds['lmvn'],lds['lgo']+1,lds['lsig'],lds['pvec'],NV3,vbase,libpg,libbase,cs['xtr'],cs['xjv'],cs['r_stop'],cs['mvcore'],cs['D1'],cs['D2'])
     lsrc=pre+xeq+rd('cobfil.asm'); dupchk(lsrc,'COBFIL.LIB')
     (lib,llo,ls),nll=longbr(lsrc,0xC200); assert llo==0xC200 and ls['poolb']<0xF000
     info=dict(cobrt=cobrt,libpg=libpg,ldr=len(ldr),libsyms=ls,lib=bytes(lib),libpool=ls['poolb'],mods=mtab,ovl=ovl,ovlbeg=ob,crt=len(crt),stub=len(st),tramp=len(tr),body=len(body),com=len(com),r_end=cs['r_end'],bsyms=bs,csyms=cs)

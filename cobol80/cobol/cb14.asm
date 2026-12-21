@@ -14,6 +14,16 @@ bfnn: lda #16
  sta BNE2
  lda #0
  sta BNM
+ sta BNRG
+ lda UFNC
+ cmp #27
+ bne bfn0
+ inc BNRG
+bfn0:
+ ; V2.5: SECONDS-PAST-MIDNIGHT (26) nao tem argumentos
+ lda UFNC
+ cmp #26
+ beq bn5
  jsr next
  lda TT
  cmp #T_LP
@@ -56,6 +66,8 @@ bn1: jsr next
 bn3: jsr operand
  bcc bn1
 bner: jmp opinv
+bner2: jmp opinv
+BNRG: .byte 0
 bn5: jsr fixops
  lda #0
  sta BLKO
@@ -212,11 +224,38 @@ bnnx: ldx BNI
  inx
  jmp bn8
 bn9: lda UFNC
+ ; V2.5: RANGE (27) = MAX - MIN: depois da passada do MAX faz a do MIN e subtrai
+ cmp #27
+ bne bn9a
+ lda #22
+ sta UFNC
+ ldx BNE2
+ jmp bn8
+bn9a: cmp #22
+ bne bn9b
+ lda BNRG
+ beq bn9b
+ lda #0
+ sta BNRG
+ lda #3
+ jsr emit
+ jmp bn10
+bn9b: lda UFNC
  cmp #23
  bcc bn10
  lda #11
  ldx UFNC
  jsr emitw
+ ; V2.5: MEAN (25): a soma e dividida pela quantidade de argumentos (tabela(ALL) nao vale)
+ lda UFNC
+ cmp #25
+ bne bn10
+ lda BNM
+ bne bner2
+ lda NOPS
+ sec
+ sbc BNE2
+ jsr emit
 bn10: lda #8
  jsr emit
  lda BNB
@@ -232,6 +271,10 @@ bn10: lda #8
  rts
 ; conta entre os argumentos: SUM 2 (soma), MAX 14, MIN 15
 bnopc: lda UFNC
+ cmp #27
+ beq bnob
+ cmp #25
+ beq bnoa
  cmp #21
  bcc bnoa
  beq bnob
@@ -322,3 +365,307 @@ rfo3: lda X0
  rts
 rfo8: jmp unget
 rfoe: jmp opinv
+
+; V2.5: nome(indice)(inicio:tamanho) com numeros: guarda inicio-1 e tamanho nos bytes +2/+3 do registro
+srfm: lda RFW0
+ sta W
+ lda RFW1
+ sta W+1
+ ; olha a linha sem ler o simbolo (quem chamou pode ter guardado o simbolo atual)
+ ldx LPOS
+srfp: cpx LLEN
+ bcs srf9
+ lda LB,x
+ inx
+ cmp #$20
+ beq srfp
+ cmp #$28
+ bne srf9
+ jsr next
+ lda W
+ pha
+ lda W+1
+ pha
+ jsr next
+ jsr numv16
+ bcs srfe
+ lda X0
+ beq srfe
+ pha
+ jsr next
+ ldx LPOS
+ lda LB-1,x
+ cmp #$3A
+ bne srfe
+ jsr next
+ jsr numv16
+ bcs srfe
+ jsr next
+ lda TT
+ cmp #T_RP
+ bne srfe
+ pla
+ tax
+ dex
+ pla
+ sta W+1
+ pla
+ sta W
+ ; copia a entrada inteira para depois do registro (LSTASH), com endereco + inicio-1, tamanho novo e
+ ; tipo alfanumerico; o registro passa a apontar a copia (descritor e conta do indice usam a copia)
+ stx RFTS
+ lda X0
+ sta RFTL
+ ldy #0
+ lda (W),y
+ sta W2
+ iny
+ lda (W),y
+ sta W2+1
+ lda LSTL
+ sta (W),y
+ dey
+ lda LSTL
+ sta (W),y
+ lda LSTH
+ iny
+ sta (W),y
+ lda LSTL
+ sta W
+ lda LSTH
+ sta W+1
+ ldy #0
+ lda (W2),y
+ sta RFTE
+ tay
+ dey
+rfc1: lda (W2),y
+ sta (W),y
+ dey
+ bpl rfc1
+ ldy #4
+ lda (W),y
+ clc
+ adc RFTS
+ sta (W),y
+ iny
+ lda (W),y
+ adc #0
+ sta (W),y
+ iny
+ lda RFTL
+ sta (W),y
+ iny
+ lda #0
+ sta (W),y
+ iny
+ sta (W),y
+ iny
+ sta (W),y
+ ldy #2
+ lda #C_ALN
+ sta (W),y
+ lda LSTL
+ clc
+ adc RFTE
+ sta LSTL
+ bcc rfc2
+ inc LSTH
+rfc2: lda LSTH
+ cmp #>LVST
+ bcc rfc3
+ lda #<mgrd
+ ldx #>mgrd
+ jmp cerrn
+rfc3: lda RFW0
+ sta W
+ lda RFW1
+ sta W+1
+ rts
+srf9: rts
+srfe: lda #<mrfm
+ ldx #>mrfm
+ jmp cerr
+
+; ================= V2.5: programas aninhados e IS INITIAL (chamados dos bancos 3 e da fase 2)
+NCI: .byte 0
+NCO: .byte 0
+NBUF: .fill 11,0
+ntab: .byte 0,11,22,33
+; fim de uma unidade num IDENTIFICATION/PROGRAM-ID: le o resto do fonte e guarda os nomes dos PROGRAM-ID
+nscan: lda W2
+ pha
+ lda W2+1
+ pha
+nsc0: jsr next
+nsc1: lda TT
+ beq nsc9
+ cmp #T_KW
+ bne nsc0
+ lda TK
+ cmp #K_PROGRAM_ID
+ bne nsc0
+ jsr next
+ lda TT
+ cmp #T_PER
+ bne nsc3
+ jsr next
+nsc3: jsr nsadd
+ jmp nsc0
+nsc9: pla
+ sta W2+1
+ pla
+ sta W2
+ rts
+nsadd: ldx #0
+na1: lda #$A0
+ cpx TL
+ bcs na2
+ lda TB,x
+ ora #$80
+ cmp #$E1
+ bcc na2
+ and #$DF
+na2: sta NBUF,x
+ inx
+ cpx #11
+ bne na1
+ lda #<NBUF
+ sta W2
+ lda #>NBUF
+ sta W2+1
+ jsr nsfind
+ bcc na9
+ lda NESTP
+ cmp #4
+ bcs na9
+ tax
+ lda ntab,x
+ tax
+ ldy #0
+na3: lda NBUF,y
+ sta NSLN,x
+ inx
+ iny
+ cpy #11
+ bne na3
+ inc NESTP
+na9: rts
+; C=0 se o nome de 11 letras em (W2) e de um programa aninhado do fonte
+nsfind: lda #0
+ sta NCI
+nf1: lda NCI
+ cmp NESTP
+ bcs nf8
+ tax
+ lda ntab,x
+ sta NCO
+ ldy #0
+nf2: ldx NCO
+ lda NSLN,x
+ cmp (W2),y
+ bne nf3
+ inc NCO
+ iny
+ cpy #11
+ bne nf2
+ clc
+ rts
+nf3: inc NCI
+ jmp nf1
+nf8: sec
+ rts
+; IS INITIAL: no inicio do corpo, JMP por cima de uma copia dos dados iniciais da unidade
+; (CTO ate DIEL/DIEH) e lacos que a copiam de volta para os dados a cada CALL
+DIL: .byte 0
+DIH: .byte 0
+DIGL: .byte 0
+DIGH: .byte 0
+DISL: .byte 0
+DISH: .byte 0
+dpini: lda #0
+ sta INIF
+ lda DIEL
+ sec
+ sbc CTO
+ sta DIL
+ lda DIEH
+ sbc CTO+1
+ sta DIH
+ ora DIL
+ beq di9
+ lda #$4C
+ jsr emit
+ lda OP
+ clc
+ adc DIL
+ tay
+ lda OP+1
+ adc DIH
+ tax
+ tya
+ clc
+ adc #2
+ bcc di0a
+ inx
+di0a: jsr emitw
+ lda OP
+ sta DIGL
+ lda OP+1
+ sta DIGH
+ lda CTO
+ sta W
+ sta DISL
+ lda CTO+1
+ sta W+1
+ sta DISH
+di1: ldy #0
+ lda (W),y
+ jsr emit
+ inc W
+ bne di2
+ inc W+1
+di2: lda W
+ cmp DIEL
+ bne di1
+ lda W+1
+ cmp DIEH
+ bne di1
+di3: ldx DIL
+ dex
+ lda DIH
+ beq di5
+ ldx #$FF
+di5: txa
+ pha
+ lda #$A2
+ jsr emit
+ pla
+ jsr emit
+ lda #$BD
+ jsr emit
+ lda DIGL
+ ldx DIGH
+ jsr emitw
+ lda #$9D
+ jsr emit
+ lda DISL
+ ldx DISH
+ jsr emitw
+ lda #$CA
+ jsr emit
+ lda #$E0
+ ldx #$FF
+ jsr emitw
+ lda #$D0
+ ldx #$F5
+ jsr emitw
+ inc DIGH
+ inc DISH
+ lda DIH
+ beq di9
+ dec DIH
+ lda DIH
+ ora DIL
+ bne di3
+di9: rts

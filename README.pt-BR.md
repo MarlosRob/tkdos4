@@ -40,13 +40,13 @@ O TK-DOS 4 usa um sistema de arquivos próprio, chamado **TK4FS**, no formato pa
 
 ## COBOL-80 para TK-DOS 4
 
-A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **2.4**, 20/12/2026,
+A pasta `cobol80/` tem um compilador COBOL-80 nativo que roda no TK2000 com o TK-DOS 4 (versão **2.5**, 21/12/2026,
 montado com o TK-DOS 4 versão p; precisa de TK2000 com 64K). Ele compila fontes `.CBL` no próprio TK e gera programas `.COM`,
 com arquivos sequenciais, relativos e indexados, tabelas, `INSPECT`/`STRING`/`UNSTRING`, `EVALUATE`, subprogramas com `CALL`, `SORT`/`MERGE`, `DECLARATIVES`, funções e
-controle de tela. Aceita fonte em formato fixo e em formato livre trazido da internet.
+controle de tela. Desde a V2.5: chaves alternativas (`ALTERNATE RECORD KEY`, até 2, com `DUPLICATES`), programas aninhados no mesmo fonte (`IS INITIAL`, `END PROGRAM`), `LINE`/`COLUMN` vindos de campos e `VALUE ZEROS/SPACES` em grupo. Aceita fonte em formato fixo e em formato livre trazido da internet.
 O compilador chama o DOS em endereços fixos, por isso use o compilador e o DOS da mesma entrega.
 
-- Edição em português: programas e guia em `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notas em `cobol80/LEIAME.txt`, `cobol80/LEIA-ME_V22.txt`, `cobol80/LEIA-ME_V23.txt`, `cobol80/LEIA-ME_V24.txt` e `cobol80/discos/LEIA-ME_15DISCOS.txt` (15 discos: exemplos, curso de COBOL em 8 lições, banco simples, disco de trabalho, ferramentas do DOS e o exemplo da V2.4; 40.960 bytes livres ou mais em todos os discos; desde a V2.3 o XCOPY fica só no disco 14). Os 15 discos prontos (.dsk) estão em `cobol80/discos/`; os discos do TK-DOS 4 puro (português e inglês) estão em `discos/`. Testado no simulador.
+- Edição em português: programas e guia em `cobol80/bin/` (`COBOL80_TKDOS4_guia.pdf`), notas em `cobol80/LEIAME.txt`, `cobol80/LEIA-ME_V22.txt`, `cobol80/LEIA-ME_V23.txt`, `cobol80/LEIA-ME_V24.txt`, `cobol80/LEIA-ME_V25.txt` e `cobol80/discos/LEIA-ME_15DISCOS.txt` (15 discos: exemplos, curso de COBOL em 8 lições, banco simples, disco de trabalho, ferramentas do DOS e o exemplo da V2.4; os discos ainda são os da V2.4, os programas da V2.5 estão em `cobol80/bin/`; 40.960 bytes livres ou mais em todos os discos; desde a V2.3 o XCOPY fica só no disco 14). Os 15 discos prontos (.dsk) estão em `cobol80/discos/`; os discos do TK-DOS 4 puro (português e inglês) estão em `discos/`. Testado no simulador.
 - Edição em inglês: mensagens do compilador e da execução em inglês em `cobol80/bin/EN/`, guia `cobol80/bin/COBOL80_TKDOS4_guide_EN.pdf`, notas em `cobol80/README_EN.txt`, `cobol80/README_V22_EN.txt` e `cobol80/README_14DISKS_EN.txt`. Monta-se com `LANG_CB=EN` (tabela `cobol80/cobol/lang_en_cb.py`, saída em `cobol80/cobol/en/`). Programa compilado por uma edição precisa do `COBRT.LIB` da mesma edição. Os programas de exemplo mostram os textos em português nas duas edições.
 - Fontes em `cobol80/cobol/`, geradores dos guias em `cobol80/ferramentas/` (`guia_pdf.py`, `guia_pdf_en.py`).
 

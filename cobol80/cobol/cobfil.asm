@@ -105,7 +105,14 @@ fi1: sta OPENT,x
 ; ---- despacho: tabela de enderecos-1
 fcall: sta OPC
  stx XR
- tsx
+ jsr fcw
+ ; V2.5: o FCB volta sempre com o indice principal ativo (tambem depois de erro)
+ pha
+ lda #0
+ jsr act
+ pla
+ rts
+fcw: tsx
  stx SPS
  ldy #F_ORG
  lda (FP),y
@@ -755,6 +762,7 @@ fodn: ldx OSL
  lda XR
  ldy #F_MODE
  sta (FP),y
+ jsr xopen
  lda #0
  rts
 ; byte A -> FCB,X
@@ -1072,6 +1080,42 @@ fcl8: jsr gorg
  sta IP
  stx IP+1
  jsr pdel
+ ; V2.5: tira tambem os indices alternativos
+ jsr hasx
+ bne fcl9
+ ldx #1
+fcx1: stx XJ
+ jsr gext
+ lda sltb-1,x
+ clc
+ adc #5
+ tay
+ lda (BP),y
+ sta IP
+ iny
+ lda (BP),y
+ sta IP+1
+ iny
+ lda (BP),y
+ sta MA
+ iny
+ lda (BP),y
+ sta MA+1
+ iny
+ lda (BP),y
+ sta MB
+ lda #0
+ sta MB+1
+ jsr mul16
+ lda MR
+ sta CN
+ lda MR+1
+ sta CN+1
+ jsr pdel
+ ldx XJ
+ inx
+ cpx #3
+ bne fcx1
 fcl9: ldx #0
 fcla: lda OPENT,x
  cmp FP
@@ -1206,12 +1250,7 @@ pa1: stx CAX
  sta JP+1
  lda OPENT,x
  sta JP
- cmp FP
- bne pa2
- lda JP+1
- cmp FP+1
- beq pa9
-pa2: ldy #F_ORG
+ ldy #F_ORG
  lda (JP),y
  and #3
  cmp #3
@@ -1219,20 +1258,50 @@ pa2: ldy #F_ORG
  ldy #F_MODE
  lda (JP),y
  beq pa9
- ldy #F_IB
+ lda JP
+ cmp FP
+ bne pa2
+ lda JP+1
+ cmp FP+1
+ beq pa4
+pa2: ldy #F_IB
+ jsr pone
+ ; V2.5: indices alternativos guardados na extensao (do proprio arquivo tambem: o ativo esta no FCB)
+pa4: ldy #F_ORG
  lda (JP),y
+ and #$20
+ beq pa9
+ ldy #19
+ lda (JP),y
+ tax
+ dey
+ lda (JP),y
+ sta JP
+ stx JP+1
+ ldy #8
+ jsr pone
+ ldy #18
+ jsr pone
+pa9: ldx CAX
+ inx
+ inx
+ cpx #16
+ bne pa1
+ rts
+; acerta o endereco (JP),y: soma CN (WB=0) ou subtrai (WB=1) se fica depois de IP
+pone: lda (JP),y
  sta MA
  iny
  lda (JP),y
  sta MA+1
+ dey
  lda MA
  cmp IP
  lda MA+1
  sbc IP+1
- bcc pa9
- ldy #F_IB
+ bcc po9
  lda WB
- bne pa3a
+ bne po3a
  lda MA
  clc
  adc CN
@@ -1241,14 +1310,14 @@ pa2: ldy #F_ORG
  lda MA+1
  adc CN+1
  sta (JP),y
- jmp pa9
-pa3a: lda MA
+ rts
+po3a: lda MA
  cmp IP
- bne pa3
+ bne po3
  lda MA+1
  cmp IP+1
- beq pa9
-pa3: lda MA
+ beq po9
+po3: lda MA
  sec
  sbc CN
  sta (JP),y
@@ -1256,12 +1325,7 @@ pa3: lda MA
  lda MA+1
  sbc CN+1
  sta (JP),y
-pa9: ldx CAX
- inx
- inx
- cpx #16
- bne pa1
- rts
+po9: rts
 ; endereco da entrada MID do indice -> IP
 eadr: lda MID
  sta MA
@@ -1530,7 +1594,11 @@ rl4: ldy #F_POS
  jsr stw
  jmp rok
 ; ---- indexado: entrada F_POS do indice
-rix: ldy #F_POS
+rix: jsr hasx
+ bne rix0
+ jsr getkr
+ jsr act
+rix0: ldy #F_POS
  jsr ldw
  sta MID
  stx MID+1
@@ -1572,7 +1640,8 @@ frdk: jsr cmrd
  cmp #1
  bne rk23
  jmp rl3
-rk3: jsr bsrch
+rk3: jsr keyref
+ jsr bsrch
  bcc rk23
  jmp rix2
 rk23: lda #$23
@@ -1858,61 +1927,16 @@ wx5a: ldy #F_NR
 wx6: jsr soff
  jsr mprec
  jsr wrrec
- ; entrada nova na posicao MID
- jsr eadr
- ldy #F_ES
- lda (FP),y
- sta CN
- lda #0
- sta CN+1
- jsr pins
- jsr kadr
- ldy #F_KL
- lda (FP),y
- sta CNT
- ldy #0
-wx7: lda (JP),y
- sta (IP),y
- iny
- cpy CNT
- bne wx7
- lda SLT
- clc
- adc #1
- sta (IP),y
- iny
- lda SLT+1
- adc #0
- sta (IP),y
- ldy #F_NI
- jsr ldw
- clc
- adc #1
- bcc wx8
- inx
-wx8: ldy #F_NI
- jsr stw
- ; POS anda se a entrada nova ficou antes
- ldy #F_POS
- lda MID
- cmp (FP),y
- iny
- lda MID+1
- sbc (FP),y
- bcs wx9
- ldy #F_POS
- jsr ldw
- clc
- adc #1
- bcc wx8a
- inx
-wx8a: ldy #F_POS
- jsr stw
+ jsr ient
 wx9: ldy #F_LP
  lda MID
  ldx MID+1
  jsr stw
+ jsr hasx
+ bne wx9b
  lda #0
+ jsr alto
+wx9b: lda #0
  rts
 ; ================= REWRITE (op 5) e DELETE (op 6): exigem I-O
 cmio: ldy #F_MODE
@@ -1982,7 +2006,11 @@ rw2: jsr gorg
  inc CUR+1
 rw3: jsr mprec
  jsr wrrec
- lda #0
+ jsr hasx
+ bne rw4
+ lda #2
+ jsr alto
+rw4: lda #0
  rts
 ; acha a vaga do REWRITE/DELETE: SLT e CUR = inicio da vaga; MID = entrada (indexado). C=1 -> A = estado
 fslot: ldy #F_ACC
@@ -1990,7 +2018,12 @@ fslot: ldy #F_ACC
  bne fs3
  ; acesso sequencial: a ultima lida
  jsr lastrd
- ldy #F_LP
+ ; V2.5: lida por chave alternativa: acha pela chave principal do registro
+ jsr hasx
+ bne fsq
+ jsr getkr
+ bne fs4
+fsq: ldy #F_LP
  jsr ldw
  sta SLT
  stx SLT+1
@@ -2058,7 +2091,15 @@ dl3: ; vaga para a lista de livres
  pla
  ldy #F_FH
  jsr stw
- jsr eadr
+ jsr edel
+ jsr hasx
+ bne dl5
+ lda #1
+ jsr alto
+dl5: lda #0
+ rts
+; ---- V2.5: tira a entrada MID do indice ativo
+edel: jsr eadr
  ldy #F_ES
  lda (FP),y
  sta CN
@@ -2073,13 +2114,15 @@ dl3: ; vaga para a lista de livres
  dex
 dl4: ldy #F_NI
  jsr stw
+ jsr iskr
+ bne dl5i
  ldy #F_POS
  lda MID
  cmp (FP),y
  iny
  lda MID+1
  sbc (FP),y
- bcs dl5
+ bcs dl5i
  ldy #F_POS
  jsr ldw
  sec
@@ -2088,8 +2131,8 @@ dl4: ldy #F_NI
  dex
 dl4a: ldy #F_POS
  jsr stw
-dl5: lda #0
- rts
+dl5i: rts
+
 ; ================= START (op 7): F_SK 0 =, 1 >, 2 >= (NOT LESS)
 fstart: jsr cmrd
  jsr gorg
@@ -2148,15 +2191,19 @@ st4: ldy #F_POS
  rts
 st23: lda #$23
  rts
-st5: jsr bsrch
+st5: jsr keyref
+ ldy #F_SK
+ lda (FP),y
+ and #3
+ sta (FP),y
+ jsr bsrch
  bcc st6
  ldy #F_SK
  lda (FP),y
  cmp #1
  bne st7
- inc MID
- bne st7
- inc MID+1
+ ; V2.5: > pula todas as iguais (chave alternativa repete)
+ jsr skeq
  jmp st7
 st6: ldy #F_SK
  lda (FP),y
@@ -2174,6 +2221,350 @@ st7: ldy #F_NI
  jsr stw
  lda #0
  rts
+; ---- V2.5: entrada nova (chave do registro, vaga SLT) na posicao MID do indice ativo
+ient: jsr eadr
+ ldy #F_ES
+ lda (FP),y
+ sta CN
+ lda #0
+ sta CN+1
+ jsr pins
+ jsr kadr
+ ldy #F_KL
+ lda (FP),y
+ sta CNT
+ ldy #0
+wx7: lda (JP),y
+ sta (IP),y
+ iny
+ cpy CNT
+ bne wx7
+ lda SLT
+ clc
+ adc #1
+ sta (IP),y
+ iny
+ lda SLT+1
+ adc #0
+ sta (IP),y
+ ldy #F_NI
+ jsr ldw
+ clc
+ adc #1
+ bcc wx8
+ inx
+wx8: ldy #F_NI
+ jsr stw
+ ; POS anda se a entrada nova ficou antes (so no indice da chave de referencia)
+ jsr iskr
+ bne wx9i
+ ldy #F_POS
+ lda MID
+ cmp (FP),y
+ iny
+ lda MID+1
+ sbc (FP),y
+ bcs wx9i
+ ldy #F_POS
+ jsr ldw
+ clc
+ adc #1
+ bcc wx8a
+ inx
+wx8a: ldy #F_POS
+ jsr stw
+wx9i: rts
+; ================= V2.5: chaves alternativas (ALTERNATE RECORD KEY)
+; bit 5 da organizacao: o FCB+18,19 aponta a extensao (23 bytes): +0 indice ativo (0 principal, 1/2),
+; +1 chave de referencia, +2 quantas, +3 e +13: tamanho, endereco no programa, desloc., inicio, entradas, tam. entrada.
+; Os indices alternativos ficam so na memoria (refeitos no OPEN lendo os registros); o arquivo nao muda.
+; O indice ativo fica nos campos do FCB (as rotinas do principal servem para os outros); a vaga troca com ele.
+XK: .byte 0
+XJ: .byte 0
+XO: .byte 0
+SB: .byte 0
+IXI: .word 0
+XT2: .word 0
+sltb: .byte 3,13
+soft: .byte 0,3,4,5,6,7,8,9
+ftab: .byte F_KL,F_KO,F_KO+1,F_IB,F_IB+1,F_NI,F_NI+1,F_ES
+; Z=1 se indexado com chave alternativa
+hasx: ldy #F_ORG
+ lda (FP),y
+ and #$23
+ cmp #$23
+ rts
+gext: ldy #18
+ lda (FP),y
+ sta BP
+ iny
+ lda (FP),y
+ sta BP+1
+ rts
+getkr: jsr gext
+ ldy #1
+ lda (BP),y
+ rts
+; Z=1 se o indice ativo e o da chave de referencia (ou nao ha alternativa)
+iskr: jsr hasx
+ bne ik1
+ jsr gext
+ ldy #0
+ lda (BP),y
+ iny
+ cmp (BP),y
+ rts
+ik1: lda #0
+ rts
+; troca os campos do FCB com a vaga X (1/2)
+swp: lda sltb-1,x
+ sta SB
+ jsr gext
+ ldx #7
+sw1: lda SB
+ clc
+ adc soft,x
+ tay
+ lda (BP),y
+ pha
+ ldy ftab,x
+ lda (FP),y
+ pha
+ lda SB
+ clc
+ adc soft,x
+ tay
+ pla
+ sta (BP),y
+ ldy ftab,x
+ pla
+ sta (FP),y
+ dex
+ bpl sw1
+ rts
+; ativa o indice A (0 principal)
+act: sta XK
+ jsr hasx
+ bne ac9
+ jsr gext
+ ldy #0
+ lda (BP),y
+ cmp XK
+ beq ac9
+ tax
+ beq ac1
+ jsr swp
+ac1: ldx XK
+ beq ac2
+ jsr swp
+ac2: jsr gext
+ lda XK
+ ldy #0
+ sta (BP),y
+ac9: rts
+; READ com chave / START: chave de referencia vem nos bits 4-5 do F_SK
+keyref: jsr hasx
+ bne kr9
+ ldy #F_SK
+ lda (FP),y
+ lsr a
+ lsr a
+ lsr a
+ lsr a
+ pha
+ jsr gext
+ pla
+ ldy #1
+ sta (BP),y
+ jsr act
+kr9: rts
+; MID anda enquanto a entrada for igual a chave (JP)
+skeq: ldy #F_NI
+ lda MID
+ cmp (FP),y
+ iny
+ lda MID+1
+ sbc (FP),y
+ bcs sk9
+ jsr eadr
+ jsr kcmp
+ bne sk9
+ inc MID
+ bne skeq
+ inc MID+1
+ jmp skeq
+sk9: rts
+; entrada nova no indice ativo: entre as iguais, pela ordem da vaga (= ordem em que foram gravadas,
+; enquanto nao houver vaga reaproveitada depois de DELETE)
+ains: jsr bsrch
+ai1: ldy #F_NI
+ lda MID
+ cmp (FP),y
+ iny
+ lda MID+1
+ sbc (FP),y
+ bcs ai9
+ jsr eadr
+ jsr kcmp
+ bne ai9
+ ldy #F_KL
+ lda (FP),y
+ tay
+ lda SLT
+ cmp (IP),y
+ iny
+ lda SLT+1
+ sbc (IP),y
+ bcc ai9
+ inc MID
+ bne ai1
+ inc MID+1
+ jmp ai1
+ai9: jmp ient
+; tira do indice ativo a entrada da vaga SLT
+adel: lda SLT
+ clc
+ adc #1
+ sta XT2
+ lda SLT+1
+ adc #0
+ sta XT2+1
+ lda #0
+ sta MID
+ sta MID+1
+ad1: ldy #F_NI
+ lda MID
+ cmp (FP),y
+ iny
+ lda MID+1
+ sbc (FP),y
+ bcs ad9
+ jsr eadr
+ ldy #F_KL
+ lda (FP),y
+ tay
+ lda (IP),y
+ cmp XT2
+ bne ad2
+ iny
+ lda (IP),y
+ cmp XT2+1
+ bne ad2
+ jmp edel
+ad2: inc MID
+ bne ad1
+ inc MID+1
+ jmp ad1
+ad9: rts
+; em cada indice alternativo: A=0 poe, 1 tira, 2 tira e poe (REWRITE)
+alto: sta XO
+ lda #1
+ao1: sta XJ
+ jsr act
+ lda XO
+ beq ao3
+ jsr adel
+ lda XO
+ cmp #2
+ bne ao4
+ao3: jsr ains
+ao4: jsr gext
+ ldy #2
+ lda (BP),y
+ cmp XJ
+ beq ao8
+ inc XJ
+ lda XJ
+ bne ao1
+ao8: lda #0
+ jmp act
+; OPEN: prepara as vagas e monta os indices alternativos lendo cada registro
+xopen: jsr hasx
+ bne xo9
+ jsr gext
+ ldy #0
+ tya
+ sta (BP),y
+ iny
+ sta (BP),y
+ ldx #1
+xo1: stx XJ
+ lda sltb-1,x
+ sta SB
+ ldy #F_RA
+ lda (FP),y
+ sta MA
+ iny
+ lda (FP),y
+ sta MA+1
+ ldy SB
+ iny
+ lda (BP),y
+ sec
+ sbc MA
+ pha
+ iny
+ lda (BP),y
+ sbc MA+1
+ iny
+ iny
+ sta (BP),y
+ dey
+ pla
+ sta (BP),y
+ iny
+ iny
+ lda PEND
+ sta (BP),y
+ iny
+ lda PEND+1
+ sta (BP),y
+ iny
+ lda #0
+ sta (BP),y
+ iny
+ sta (BP),y
+ ldy SB
+ lda (BP),y
+ clc
+ adc #2
+ pha
+ lda SB
+ clc
+ adc #9
+ tay
+ pla
+ sta (BP),y
+ ldx XJ
+ inx
+ cpx #3
+ bne xo1
+ lda #0
+ sta IXI
+ sta IXI+1
+xo2: ldy #F_NI
+ lda IXI
+ cmp (FP),y
+ iny
+ lda IXI+1
+ sbc (FP),y
+ bcs xo9
+ lda IXI
+ sta MID
+ lda IXI+1
+ sta MID+1
+ jsr eadr
+ jsr eslot
+ jsr soff
+ jsr mprec
+ jsr rdrec
+ lda #0
+ jsr alto
+ inc IXI
+ bne xo2
+ inc IXI+1
+ jmp xo2
+xo9: rts
 ; ================= V2.1: CALL do disco (fxcal, $C209). A/X = bloco do CALL no chamador:
 ; .word nome (11 bytes, $A0 no fim) / .byte n (bit 7 = tem ON EXCEPTION) / n x (.word descritor, .byte modo)
 ; Procura NOME.COM como o DOS procura programas, guarda no quadro (RAM sob a ROM, de cima para baixo a partir
@@ -2192,6 +2583,9 @@ HCL = 8
 HML = 40
 HMD = 72
 HVEC = 88
+; V2.5: tipo e escala de cada argumento (para o literal ir convertido como MOVE)
+HTY = 136
+HSC = 152
 CSP2 = $0FC7
 XN: .byte 0
 XI: .byte 0
@@ -2320,6 +2714,24 @@ xf6: lda XI
  lda XI
  clc
  adc #HMD
+ tay
+ pla
+ sta (MP),y
+ ldy #4
+ lda (FP),y
+ pha
+ iny
+ lda (FP),y
+ pha
+ lda XI
+ clc
+ adc #HSC
+ tay
+ pla
+ sta (MP),y
+ tya
+ sec
+ sbc #16
  tay
  pla
  sta (MP),y
@@ -2499,7 +2911,13 @@ xc1: lda XI
  cmp XT
  beq xc9
  jsr xpar
- jsr xmin
+ ; V2.5: literal (modo 2): MOVE do quadro para o parametro, com tipo e tamanho do parametro
+ jsr xmod
+ cmp #2
+ bne xc1c
+ jsr xlit
+ jmp xc1n
+xc1c: jsr xmin
  ldy #0
  lda (FP),y
  sta JP
@@ -2507,7 +2925,7 @@ xc1: lda XI
  lda (FP),y
  sta JP+1
  jsr xcpy
- jsr xnxt
+xc1n: jsr xnxt
  jmp xc1
  ; entra no chamado: o r_ret dele volta (pilha em CSP2) para dentro do XTR
 xc9: lda BP
@@ -2655,6 +3073,42 @@ xp2: lda (IP),y
  dex
  bne xp1
 xp9: rts
+; V2.5: xlit: descritor do literal no quadro (IP, tamanho do chamador, tipo e escala guardados) -> MOVE para FP
+xlit: lda IP
+ sta XLD
+ lda IP+1
+ sta XLD+1
+ lda XI
+ asl a
+ adc #HCL
+ tay
+ lda (MP),y
+ sta XLD+2
+ iny
+ lda (MP),y
+ sta XLD+3
+ lda XI
+ clc
+ adc #HTY
+ tay
+ lda (MP),y
+ sta XLD+4
+ tya
+ clc
+ adc #16
+ tay
+ lda (MP),y
+ sta XLD+5
+ lda #<XLD
+ sta X_D1
+ lda #>XLD
+ sta X_D1+1
+ lda FP
+ sta X_D2
+ lda FP+1
+ sta X_D2+1
+ jmp X_MVCORE
+XLD: .byte 0,0,0,0,0,0,0,0
 ; xcpy: CN bytes de (IP) para (JP); IP e JP andam
 xcpy: ldy #0
 xy1: lda CN

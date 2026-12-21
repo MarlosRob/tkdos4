@@ -82,7 +82,17 @@ sxq: lda #K_PERFORM
  sta PXCL
  stx PXCH
  rts
-sxp0: jmp unget
+; V2.5: EXIT SECTION = salto para o fim da secao atual
+sxp0: lda #K_SECTION
+ jsr iskw
+ bne sxp0u
+ lda SXCL
+ ldx SXCH
+ jsr ejch
+ sta SXCL
+ stx SXCH
+ rts
+sxp0u: jmp unget
 sxp1: lda EXDH
  bne sxp2
  lda #<mexp
@@ -923,3 +933,13 @@ cndx: jsr next
  rts
 cnx1: jsr unget
  jmp cond
+
+; V2.5: pedaco depois do indice (bancos 7 e fixops)
+RFW0: .byte 0
+RFW1: .byte 0
+RFTK: .byte 0
+RFTL: .byte 0
+RFTS: .byte 0
+RFTE: .byte 0
+SXCL: .byte 0
+SXCH: .byte 0

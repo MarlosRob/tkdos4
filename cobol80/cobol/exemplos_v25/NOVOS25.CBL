@@ -1,0 +1,63 @@
+      * NOVOS25: o que a V2.5 aceita a mais
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. NOVOS25.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT AMIGOS ASSIGN TO "AMIGOS.DAT"
+               ORGANIZATION IS INDEXED
+               ACCESS MODE IS DYNAMIC
+               RECORD KEY IS CODIGO
+               ALTERNATE RECORD KEY IS CIDADE WITH DUPLICATES
+               FILE STATUS IS ST.
+       DATA DIVISION.
+       FILE SECTION.
+       FD AMIGOS.
+       01 AMIGO.
+          05 CODIGO PIC 99.
+          05 NOME   PIC X(6).
+          05 CIDADE PIC X(4).
+       WORKING-STORAGE SECTION.
+       01 CONTROLE VALUE ZEROS.
+          05 ST     PIC XX.
+          05 FIM    PIC 9.
+       01 DADOS VALUE "01ANA   RIO 02BETO  SP  03CAIO  RIO 04DUDA  BH  ".
+          05 D OCCURS 4 PIC X(12).
+       01 I PIC 9.
+       01 R PIC Z9.9999.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT AMIGOS.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 4
+              MOVE D(I) TO AMIGO
+              WRITE AMIGO
+           END-PERFORM.
+           CLOSE AMIGOS.
+           OPEN INPUT AMIGOS.
+           MOVE "RIO" TO CIDADE.
+           START AMIGOS KEY IS EQUAL TO CIDADE.
+           DISPLAY "DO RIO EM DIANTE (CHAVE CIDADE):".
+           PERFORM UNTIL FIM = 1
+              READ AMIGOS NEXT RECORD AT END MOVE 1 TO FIM
+              END-READ
+              IF FIM = 0 DISPLAY "  " NOME " " CIDADE
+           END-PERFORM.
+           CLOSE AMIGOS.
+           DISPLAY "D(2)(3:4): " D(2)(3:4).
+           COMPUTE R = FUNCTION MEAN(2 3 7).
+           DISPLAY "MEDIA: " R.
+           COMPUTE R = FUNCTION SQRT(2).
+           DISPLAY "RAIZ DE 2: " R.
+           CALL "CONTA".
+           CALL "CONTA".
+           STOP RUN.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CONTA IS INITIAL.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 VEZES PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+           ADD 1 TO VEZES.
+           DISPLAY "CONTA (IS INITIAL): " VEZES.
+           EXIT PROGRAM.
+       END PROGRAM CONTA.
+       END PROGRAM NOVOS25.

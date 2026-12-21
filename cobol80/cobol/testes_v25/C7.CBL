@@ -1,0 +1,19 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. C7.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 A PIC 9(3) VALUE 4.
+       01 B PIC 9(3) VALUE 15.
+       01 R PIC 9(7)V9(4).
+       PROCEDURE DIVISION.
+           COMPUTE R = FUNCTION RANGE(A, 9, B).
+           DISPLAY "RANGE " R.
+           COMPUTE R = FUNCTION SQRT(2).
+           DISPLAY "SQRT2 " R.
+           COMPUTE R = FUNCTION SQRT(1234567).
+           DISPLAY "SQRTB " R.
+           MOVE FUNCTION SQRT(B) TO R.
+           DISPLAY "SQRT15 " R.
+           COMPUTE R = FUNCTION SQRT(0).
+           DISPLAY "SQRT0 " R.
+           STOP RUN.

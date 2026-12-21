@@ -69,7 +69,15 @@ rfn6: cmp #17
 rfn6b: cmp #23
  bne rfn7
  jmp fnch
-rfn7: jmp fndoi
+rfn7: cmp #24
+ bne rfn8
+ jmp fndoi
+rfn8: cmp #25
+ bne rfn9
+ jmp fnmean
+rfn9: cmp #26
+ bne fnsqr
+ jmp fnspm
 rfn2: jmp fniod
 ; V2.3: REM (a b -> a - b*trunc(a/b), sinal do dividendo)
 fnrem: jsr fndup
@@ -906,3 +914,112 @@ sr9: lda SRP
  sta SRP+1
  clv
  bvc sr1
+; ================= V2.5
+; MEAN: 11,25,n: o topo (soma) dividido por n
+fnmean: jsr nxb
+ pha
+ jsr fnbz
+ pla
+ sta BIN
+ jsr fnpsh
+ jsr fnput
+ jmp cdiv
+; SECONDS-PAST-MIDNIGHT: 11,26: hora*3600 + minuto*60 + segundo do relogio do TK-DOS 4 ($8006)
+fnspm: jsr fnbz
+ ldx $8008
+ lda #<3600
+ ldy #>3600
+ jsr fnsa
+ ldx $8007
+ lda #60
+ ldy #0
+ jsr fnsa
+ ldx #1
+ lda $8006
+ ldy #0
+ jsr fnsa
+ jsr fnpsh
+ jmp fnput
+; BIN += (Y,A) * X
+fnsa: cpx #0
+ beq fns9
+ sta FQL
+ sty FQH
+fns1: lda BIN
+ clc
+ adc FQL
+ sta BIN
+ lda BIN+1
+ adc FQH
+ sta BIN+1
+ bcc fns2
+ inc BIN+2
+fns2: dex
+ bne fns1
+fns9: rts
+fnbz: lda #0
+ sta BIN
+ sta BIN+1
+ sta BIN+2
+ sta BIN+3
+ rts
+; SQRT: 11,28: raiz do topo pelo metodo de Newton, x = (x + a/x) / 2, comecando em 10^(metade dos digitos inteiros)
+fnsqr: jsr setp
+ ldy #1
+fsq1: lda (Q1),y
+ bne fsq2
+ iny
+ cpy #19
+ bne fsq1
+ ; parte inteira zero: comeca em 1
+ ldy #18
+fsq2: tya
+ eor #$FF
+ sec
+ adc #20
+ lsr a
+ sta FQL
+ jsr fnbz
+ lda #1
+ sta BIN
+fsq3: dec FQL
+ bmi fsq4
+ jsr fsx10
+ jmp fsq3
+fsq4: jsr fnpsh
+ jsr fnput
+ ; zero: a raiz e zero (evita dividir por zero)
+ jsr setp
+ ldy #36
+fsq5: lda (Q2),y
+ bne fsq6
+ dey
+ bne fsq5
+ dec DSP
+ rts
+fsq6: lda #10
+ sta FQH
+fsq7: jsr fndup
+ jsr fndup
+ jsr cdiv
+ jsr cadd
+ jsr fnbz
+ lda #2
+ sta BIN
+ jsr fnpsh
+ jsr fnput
+ jsr cdiv
+ dec FQH
+ bne fsq7
+ ; tira o a de baixo: copia o topo para o segundo
+fsq9: jsr setp
+ ldy #36
+fsq8: lda (Q1),y
+ sta (Q2),y
+ dey
+ bpl fsq8
+ dec DSP
+ rts
+; BIN = BIN * 10
+fsx10: lda #0
+ jmp bmul10

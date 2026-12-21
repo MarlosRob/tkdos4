@@ -792,9 +792,17 @@ osb11: iny
 osb12: lda LSTH
  cmp #>LVST
  bcs osgrd
+ lda W
+ sta RFW0
+ lda W+1
+ sta RFW1
+ lda #K_SYNCHRONIZED
+ sta TK
+ jsr bkfind
+ jsr bkst2
  lda #3
- ldx W
- ldy W+1
+ ldx RFW0
+ ldy RFW1
  jmp addop
 osgrd: lda #<mgrd
  ldx #>mgrd
@@ -981,7 +989,7 @@ fsb5: jsr ldrec
  lda (W2),y
  stx W2
  sta W2+1
- jsr emdesc
+fsb5e: jsr emdesc
  sta X0
  stx X1
  jsr ldrec

@@ -492,7 +492,15 @@ dq1: jsr next
  sta DFLG
  inc ITC
  jmp dq1
-dq1b: lda #K_ERASE
+; V2.5: "a" & "b": o & so junta
+dq1b: lda TT
+ cmp #T_OTH
+ bne dq1e
+ ldx LPOS
+ lda LB-1,x
+ cmp #$26
+ beq dq1
+dq1e: lda #K_ERASE
  jsr iskw
  bne dq1c
  lda #0
@@ -601,17 +609,29 @@ cpos: lda CLL
  lda #0
  jsr tpb
  lda CLL
+ ldx CLLI
  jsr cps1
  lda CLC
  bne cp2
  lda CLL
  beq cp2
  lda #1
-cp2: jsr cps1
+cp2: ldx CLCI
+ jsr cps1
  lda #1
 cp9: rts
-cps1: beq cps2
+cps1: cmp #0
+ beq cps2
+ ; V2.5: LINE/COLUMN campo ($FF): tipo 2 com o operando X
+ cmp #$FF
+ bne cps3
+ txa
  pha
+ lda #2
+ jsr tpb
+ pla
+ jmp tpx
+cps3: pha
  lda #0
  jsr tpb
  pla
@@ -686,15 +706,41 @@ pcer: jsr next
 pcer2: lda #16
  bne pcf
 pcln: jsr next
+ jsr pcvar
+ bcc pcl9
  jsr pnum
  lda X0
  sta CLL
  jmp pc1
 pccl: jsr next
+ jsr pcvar
+ bcc pcc9
  jsr pnum
  lda X0
  sta CLC
  jmp pc1
+pcc9: stx CLCI
+ sta CLC
+ jmp pc1
+pcl9: stx CLLI
+ sta CLL
+ jmp pc1
+; V2.5: LINE/COLUMN com campo: C=0, A=$FF, X = numero do operando
+pcvar: lda TT
+ cmp #T_ID
+ bne pcv9
+ jsr operand
+ bcs pcv8
+ ldx NOPS
+ dex
+ lda #$FF
+ clc
+ rts
+pcv8: jmp pserr
+pcv9: sec
+ rts
+CLLI: .byte 0
+CLCI: .byte 0
  ; AT llcc
 pcat: jsr next
  lda TT
@@ -778,6 +824,9 @@ ctab: .byte 6,67,79,76,85,77,78,1
  .byte 13,82,69,86,69,82,83,69,45,86,73,68,69,79,6
  .byte 9,85,78,68,69,82,76,73,78,69,6
  .byte 5,66,76,73,78,75,6
+ ; V2.5: REVERSED e BLINKING (Micro Focus), aceitos
+ .byte 8,82,69,86,69,82,83,69,68,6
+ .byte 8,66,76,73,78,75,73,78,71,6
  .byte 0
 CLL = MDI
 CLC = MPG

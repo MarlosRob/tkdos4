@@ -422,10 +422,33 @@ nu5: lda mcbl,x
  bne nu5
  lda #$A0
 nu6: cpy #20
- bcs nu7
+ bcs nu6x
  sta SRCN,y
  iny
  bne nu6
+ ; V2.5: aninhado: o fonte e o principal (nome base + .CBL)
+nu6x: lda NESTF
+ beq nu7
+ ldy #0
+nn1: cpy BASEL
+ beq nn2
+ lda BASEN,y
+ sta SRCN,y
+ iny
+ bne nn1
+nn2: ldx #0
+nn3: lda mcbl,x
+ sta SRCN,y
+ iny
+ inx
+ cpx #4
+ bne nn3
+ lda #$A0
+nn4: cpy #20
+ bcs nu7
+ sta SRCN,y
+ iny
+ bne nn4
 nu7: lda LGOP
  sta CTG
  lda LGOP+1
@@ -510,6 +533,10 @@ dpsa: lda #K_USING
  sta (W),y
  rts
 dpsub: jsr resetops
+ lda OP
+ sta DIEL
+ lda OP+1
+ sta DIEH
  lda #0
  sta DPRF
  sta DPN
@@ -611,20 +638,84 @@ dps4: sta DPI
  clc
  adc #1
  jmp dps4
-dps5: rts
+dps5: lda INIF
+ beq dpx9
+ ; subprograma sozinho (CALL do disco): os dados comecam em R_END
+ lda CTU
+ bne dps5u
+ lda #<R_END
+ sta CTO
+ lda #>R_END
+ sta CTO+1
+dps5u:
+ ; V2.5: IS INITIAL: os parametros (LINKAGE) recebem os valores do CALL: a copia para antes do primeiro deles
+ ldx #0
+dil1: cpx DPN
+ beq dil9
+ stx DPI
+ txa
+ asl a
+ adc DPI
+ tax
+ lda OPL+1,x
+ sta W
+ lda OPL+2,x
+ sta W+1
+ ldy #0
+ lda (W),y
+ cmp DIEL
+ iny
+ lda (W),y
+ sbc DIEH
+ bcs dil2
+ lda (W),y
+ sta DIEH
+ dey
+ lda (W),y
+ sta DIEL
+dil2: ldx DPI
+ inx
+ bne dil1
+dil9: lda #K_INITIAL
+ sta TK
+ jsr bkfind
+ jmp bkst2
+dpx9: rts
 
 ; ---- V2.1: subprograma ainda nao compilado (entrada em W2). Se ha NOME.COM no disco, ou se nao ha NOME.CBL,
 ; o CALL vai buscar NOME.COM na hora de rodar: o nome (11 bytes) entra no codigo, as palavras da cadeia
 ; passam a apontar para ele e a entrada fica marcada 2 (C=1). Ha so NOME.CBL: C=0 (compila junto, como na V1.7).
 XSE: .byte 0
-xsel: lda #<xmcom
+xsel: lda #0
+ sta NESTF
+ lda #<xmcom
  ldx #>xmcom
  jsr xfnd
  bcc xs2
  lda #<mcbl
  ldx #>mcbl
  jsr xfnd
+ bcs xsn
+ rts
+; V2.5: nem NOME.COM nem NOME.CBL, e o fonte tem programa aninhado: compila do fonte principal
+xsn: lda #K_PROGRAM_ID
+ sta TK
+ jsr bkfind
+ jsr bkst2
  bcs xs2
+ ldy #0
+xn1: lda (W2),y
+ cmp #$A0
+ beq xn2
+ and #$7F
+ sta NESTN+1,y
+ iny
+ cpy #11
+ bne xn1
+xn2: sty NESTN
+ lda #1
+ sta NESTF
+ clc
  rts
 xs2: ldy #11
  lda (W2),y
@@ -712,12 +803,23 @@ sstop: lda GBF
  beq sst1
  lda #0
  sta GBF
+ jsr skret
  jmp eret
 sst1: jsr next
  lda #K_RUN
  jsr iskw
  bne sst2
+ jsr skret
  jmp estop
+; V2.5: STOP RUN / GOBACK RETURNING valor: o valor e o codigo de volta para o sistema; no TK nao ha quem leia
+skret: jsr next
+ lda TT
+ cmp #T_ID
+ bne skr9
+ jsr isret
+ bne skr9
+ jmp next
+skr9: jmp unget
  ; V1.7: STOP literal: mostra o literal e espera uma tecla (depois segue)
 sst2: jsr unget
  jsr sdisp

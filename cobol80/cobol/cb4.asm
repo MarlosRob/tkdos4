@@ -98,7 +98,19 @@ pl1b: jsr numid
  bne pl2
  jsr para
  jmp pl
-pl2: lda #K_END
+; V2.5: IDENTIFICATION/PROGRAM-ID no meio da PROCEDURE: comeca um programa aninhado; esta unidade termina aqui
+pl2: lda #K_IDENTIFICATION
+ jsr iskw
+ beq plnst
+ lda #K_PROGRAM_ID
+ jsr iskw
+ bne pl2k
+plnst: lda #K_IDENTIFICATION
+ sta TK
+ jsr bkfind
+ jsr bkst2
+ jmp pend
+pl2k: lda #K_END
  jsr iskw
  bne pl2e
  jsr next
@@ -244,6 +256,12 @@ ppend: jsr pxfix
  sta CURPH
 pp1: rts
 psend: jsr ppend
+ lda SXCL
+ ldx SXCH
+ jsr patch
+ lda #0
+ sta SXCL
+ sta SXCH
  lda CURSL
  ora CURSH
  beq pse1

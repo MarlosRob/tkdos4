@@ -42,6 +42,7 @@ compile: jsr mkrun
  sta CTN
  sta CTM
  sta CTU
+ sta NESTP
  sta CIX
  sta CTP
  sta CSL
@@ -138,20 +139,50 @@ cp0a: cmp #T_ID
  beq cp1
  cmp #T_STR
  beq cp1
+ ; V2.5: nome que e palavra reservada (PROGRAM-ID. Dynamic)
+ cmp #T_KW
+ beq cp1
  lda #<mnome
  ldx #>mnome
  jmp cerr
+; V2.5: programa aninhado: pula o fonte ate o PROGRAM-ID com o nome procurado
+cp1: lda NESTF
+ beq cp1a
+ ; a tabela do CALL guarda 11 letras: nome maior compara so as 11 primeiras
+ lda #11
+ cmp TL
+ bcs cp1n
+ sta TL
+cp1n: lda #<NESTN
+ ldx #>NESTN
+ jsr tcmpp
+ beq cp1m
+nsk: jsr next
+ lda TT
+ beq ideof
+ cmp #T_KW
+ bne nsk
+ lda TK
+ cmp #K_PROGRAM_ID
+ bne nsk
+ jmp cp00
+cp1m: lda #0
+ sta NESTF
 ; V1.5: ponto depois do nome do programa e opcional
-cp1: jsr next
+cp1a: jsr next
  lda TT
  cmp #T_PER
  beq idp
  cmp #T_EOF
  beq ideof
  cmp #T_KW
- bne cp1
- lda TFIRST
- beq cp1
+ bne cp1a
+ lda TK
+ cmp #K_INITIAL
+ bne cp1b
+ sta INIF
+cp1b: lda TFIRST
+ beq cp1a
  jsr unget
 ; paragrafos opcionais da IDENTIFICATION (texto livre ate o proximo paragrafo)
 idp: jsr next
@@ -1044,8 +1075,22 @@ usg3: lda #<ubsh
 usg4: lda #<ublg
  ldx #>ublg
  jsr tcmpp
- bne usg9
+ bne usg5
  lda #$39
+ bne usgb
+; V2.5: BINARY-DOUBLE = COMP com PIC S9(18)
+usg5: lda #<ubdb
+ ldx #>ubdb
+ jsr tcmpp
+ bne usg9
+ ldx #5
+usg6: lda updb,x
+ sta TB,x
+ dex
+ bpl usg6
+ lda #6
+ sta TL
+ bne usgc
 usgb: pha
  ldx #4
 usgb1: lda upim,x
@@ -1056,7 +1101,7 @@ usgb1: lda upim,x
  sta TB+3
  lda #5
  sta TL
- jsr pic
+usgc: jsr pic
  lda #1
  sta EPIC
 usg0: ldx #$80
@@ -1064,6 +1109,8 @@ usg0: ldx #$80
  rts
 usg9: sec
  rts
+ubdb: .byte 13,$42,$49,$4E,$41,$52,$59,$2D,$44,$4F,$55,$42,$4C,$45
+updb: .byte $53,$39,$28,$31,$38,$29
 wfid: .byte 11,$46,$55,$4E,$43,$54,$49,$4F,$4E,$2D,$49,$44
 tcmpp: sta W
  stx W+1
@@ -1118,8 +1165,17 @@ dngr: ; grupo
  cmp #77
  beq dnpic
  lda EVTY
+ beq dngr2
+ ; V2.5: grupo com VALUE figurativa (ZEROS, SPACES...): os filhos sem VALUE recebem a figurativa
+ cmp #3
  bne dnsup3
- ldy #2
+ lda ELVL
+ sta GFL
+ lda EVDL
+ sta GFDL
+ lda EVDH
+ sta GFDH
+dngr2: ldy #2
  lda #C_GRP
  sta (SP_),y
  jsr mkext
@@ -1297,7 +1353,23 @@ dn3n: lda OP+1
  cmp GVL
  bcs dn3n0
 dn3sk: jmp dn5x
-dn3n0: ldy #2
+dn3n0: lda GFDH
+ beq dn3n1
+ lda ELVL
+ cmp #50
+ bcs dn3gx
+ cmp GFL
+ beq dn3gx
+ bcc dn3gx
+ ; enche os bytes com a figurativa (como no grupo), mesmo se o filho e numerico
+ lda #C_ALN
+ sta TDD+4
+ lda GFDL
+ ldx GFDH
+ jmp dn5
+dn3gx: lda #0
+ sta GFDH
+dn3n1: ldy #2
  lda (SP_),y
  and #7
  cmp #C_NUM
@@ -1478,6 +1550,9 @@ VPSH: .byte 0
 VPA: .word 0
 VPN: .byte 0
 GVL: .byte 0
+GFL: .byte 0
+GFDL: .byte 0
+GFDH: .byte 0
 GVH: .byte 0
 vpconv: lda VPSH
  beq vpc9
@@ -2347,7 +2422,17 @@ dcdp: jsr next
  lda TT
  cmp #T_ID
  bne docer
- jmp doc1
+ ; V2.5: DEPENDING ON nome OF|IN grupo: a qualificacao e pulada
+dcq: jsr next
+ lda #K_OF
+ jsr iskw
+ beq dcq1
+ lda #K_IN
+ jsr iskw
+ bne dcq2
+dcq1: jsr next
+ jmp dcq
+dcq2: jmp doc1x
 doc9: jsr unget
  jmp dc0
 doc2: jsr next

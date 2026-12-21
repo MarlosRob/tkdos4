@@ -1,0 +1,16 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. C3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 A PIC 9(3) VALUE 4.
+       01 B PIC 9(3) VALUE 5.
+       01 R PIC 9(5)V99.
+       01 S PIC 9(9).
+       PROCEDURE DIVISION.
+           COMPUTE R = FUNCTION MEAN(1, 2, 3, 4, 5).
+           DISPLAY "MEAN " R.
+           MOVE FUNCTION MEAN(A, B) TO R.
+           DISPLAY "MEAN2 " R.
+           MOVE FUNCTION SECONDS-PAST-MIDNIGHT TO S.
+           DISPLAY "SPM " S.
+           STOP RUN.

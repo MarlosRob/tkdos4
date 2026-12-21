@@ -1,0 +1,14 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. D4.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 99 VALUE 18.
+       01 C PIC 99 VALUE 7.
+       PROCEDURE DIVISION.
+       P1.
+           DISPLAY "A" LINE L COLUMN 10.
+           ADD 2 TO L.
+           DISPLAY "B" LINE L COLUMN C.
+           DISPLAY "C" LINE 12 COLUMN C.
+           DISPLAY "FIM" LINE 14 COLUMN 1.
+           STOP RUN.

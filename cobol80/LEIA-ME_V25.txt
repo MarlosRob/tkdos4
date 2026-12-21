@@ -1,0 +1,72 @@
+COBOL-80 V2.5 PARA TK-DOS 4 (21/12/2026)
+========================================
+
+O QUE MUDOU
+- ALTERNATE RECORD KEY no arquivo indexado (ate 2 chaves alternativas
+  por arquivo, com ou sem WITH DUPLICATES):
+  READ arquivo KEY IS chave-alternativa, START arquivo KEY IS
+  =|>|>=|NOT < chave-alternativa e READ NEXT na ordem dessa chave.
+  WRITE, REWRITE e DELETE mantem as chaves alternativas.
+  O indice alternativo fica so na memoria e e refeito no OPEN lendo
+  os registros: o arquivo no disco tem o mesmo formato da V2.4.
+  Registros com a mesma chave alternativa saem na ordem em que foram
+  gravados.
+- Programa dentro de programa no mesmo fonte (IDENTIFICATION DIVISION
+  dentro de outro programa, ate END PROGRAM): o CALL "NOME" acha o
+  programa no proprio fonte e compila junto, no mesmo .COM.
+  PROGRAM-ID nome IS INITIAL: os dados voltam ao valor inicial a cada
+  CALL. Nome do programa pode ser palavra reservada (PROGRAM-ID. Dynamic).
+- Literal como argumento de subprograma que vem do disco (.COM
+  separado) agora vai convertido para o tipo do parametro, como no
+  subprograma compilado junto (o limite da V2.4 foi consertado no
+  COBFIL.LIB).
+- Pedaco de campo depois de indice: TABELA(I)(3:2).
+- Funcoes novas: MEAN, RANGE, SQRT e SECONDS-PAST-MIDNIGHT.
+- Grupo com VALUE ZEROS / SPACES (os campos de dentro recebem a
+  figurativa).
+- DISPLAY e ACCEPT com LINE campo e COLUMN campo (posicao vinda de
+  variavel); REVERSED e BLINKING aceitos (o TK nao tem esses efeitos).
+- EXIT SECTION; STOP RUN RETURNING n e GOBACK RETURNING n; DISPLAY
+  "A" & "B" (literais juntados); BINARY-DOUBLE; DEPENDING ON nome OF
+  grupo; START ... KEY nome OF registro; SELECT ... SHARING (aceito).
+
+LIMITES DESTA VERSAO
+- ALTERNATE sem WITH DUPLICATES aceita chave repetida (nao da erro 22).
+- Programa aninhado que usa dado GLOBAL do programa de fora nao e
+  aceito (o TK compila cada programa como uma unidade separada).
+  CALL com o nome numa variavel nao acha programa aninhado.
+- Ate 4 programas aninhados por fonte; nomes comparados pelas 11
+  primeiras letras.
+
+TESTES (SO NO SIMULADOR, NAO NO TK REAL)
+Cada numero: o que mede / o que nao mede / onde foi testado.
+- 687 programas de 16 projetos grandes: V2.4 compilava 467, V2.5
+  compila 491 (+24, nenhum perdido). Mede: compila sem erro. Nao mede:
+  se roda certo. Onde: simulador.
+- Livro da Apress (113 programas, dentro dos 687): 81 -> 88. Mesmo
+  rotulo.
+- Coboldicas: 56 -> 57 de 80 (ganhou PROGVSAM). Internet (Rosetta Code
+  e 2 repositorios): 231 -> 238 de 576. Nenhum perdido. Mede: compila
+  e grava o .COM. Nao mede: saida. Onde: simulador.
+- 70 testes do manual Microsoft COBOL-80: 70 telas iguais as da V2.4.
+  PROG023A e PROG40: tela final igual a da V2.4, linha a linha. CALLT
+  (subprogramas): saida igual. Mede: texto da tela. Nao mede: TK real.
+  Onde: simulador.
+- Chaves alternativas: livro 17-4 + 17-5 com 21 filmes (por diretor,
+  por titulo, READ KEY JAWS) e teste D2 (WRITE/READ/REWRITE/DELETE)
+  conferidos contra o resultado esperado. Onde: simulador.
+- Programas aninhados: livro 16-1 (Steady 5/7, Dynamic 5/12), 16-9
+  (36/23/23, conferido com conta em Python) e 16-2 com subprograma do
+  disco (1000004 valido, 1234567 invalido). Onde: simulador.
+- Tamanhos: COBOL.OVL 51.968 bytes (V2.4: 49.152), COBFIL.LIB 7.021
+  (V2.4: 6.090). Programas da V2.4 rodam sem recompilar (COBRT.LIB
+  mudou 1 byte, assinatura igual). Onde: medido nos arquivos.
+- Nada foi testado no TK real.
+
+O QUE FICOU DE FORA (COM O MOTIVO)
+- typedef e "::" (7 programas da RocketSoft): a fase 1 do compilador
+  ficou com 1 byte livre; precisaria dividir a fase 1 em mais pedacos.
+- Tabela de nomes maior (programas com TABELA DE NOMES CHEIA): nao ha
+  memoria livre durante a compilacao; precisaria de uma tabela no disco.
+- COPY ... REPLACING: a parte A do compilador tem 2 bytes livres.
+- Report Writer (REPORT SECTION): grande demais para o TK.

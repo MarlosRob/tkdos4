@@ -67,6 +67,10 @@ fi1: cmp #2
  jsr nxw
  sta FINTO
  stx FINTO+1
+ ; V2.5: READ ... KEY IS chave alternativa (bits 4-5) vai para o COBFIL pelo F_SK
+ lda FFL
+ and #$30
+ sta FCND
  jmp fi9
 fi2: cmp #4
  beq fi2a
